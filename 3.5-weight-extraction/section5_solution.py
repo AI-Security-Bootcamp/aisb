@@ -519,6 +519,12 @@ def test_compare_weights(
 
 test_compare_weights(compare_weights, W_extracted, true_weights)
 
+"""
+### Extensions to try
+- What if you only have access to topk logits instead of the full logits?
+- What if you don't have access to the logits? (this is quiet expensive, so just extract one logit with the method listed in appendix F)
+"""
+
 # %%
 """
 ## Summary
