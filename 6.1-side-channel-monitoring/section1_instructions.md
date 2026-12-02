@@ -686,9 +686,6 @@ highest current in each interval.
 | Minimum/maximum envelope | Smallest/largest raw sample in each nonoverlapping 0.1 ms bin, timestamped at its center. |
 | Raw `scope.npy` | Every ADC sample at 0.4 ns. Inspect a short slice in Matplotlib. This track is too big for Perfetto to render. |
 
-Timing uncertainty is 100 µs for the first instrument's calibrated settings.
-The second instrument's recordings are marked **uncalibrated**.
-
 ### Exercise 6.1.5: Count Layers from Current Activity
 
 > **Difficulty**: 3/5
