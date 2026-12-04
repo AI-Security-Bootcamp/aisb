@@ -5,10 +5,6 @@ because the pod reaches them through the clone at
 `/workspace/aisb/3.1-tokenization/setup`, and because participants are told to run
 `run_exercise.sh` themselves when a pod arrives in a bad state.
 
-Instructor provisioning — creating, listing, and terminating pods — is
-`deploy_runpod.py`, which lives in the repo-root `instructor_setup/` folder and is
-gitignored; see [README.md](README.md).
-
 | Script | Runs | Purpose |
 | --- | --- | --- |
 | `setup_pod.sh` | once per pod, by the deploy script | Installs pinned dependencies, then calls `download_models.py` |

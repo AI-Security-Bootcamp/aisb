@@ -335,7 +335,7 @@ not enforce intra-page bounds inside a legitimately mapped page.
 
 # %%
 """
-### Exercise 7.3.4: Driver OOB → privilege escalation
+### Exercise 7.3.4: Driver OOB to privilege escalation
 
 > **Difficulty**: 3/5
 > **Importance**: 4/5

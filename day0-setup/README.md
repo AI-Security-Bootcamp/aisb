@@ -51,7 +51,7 @@ On your local machine
        IdentityFile {private-key-path}
        IdentitiesOnly yes
        PasswordAuthentication no
-       StrictHostKeyChecking no
+       StrictHostKeyChecking accept-new
    ```
 
    If you are given a new machine, update only `HostName` and `Port`.
