@@ -14,8 +14,9 @@ The Day 0 prerequisite check verifies your environment setup.
 
 ### Connecting to your RunPod machine
 
-All exercises run on a remote RunPod machine provided. Set up VS Code to connect to
-the machine over SSH:
+Most exercises run on a remote RunPod machine provided by the instructors. Day 2
+uses a separate VM instead; see [Connecting to the Day 2 VM](#connecting-to-the-day-2-vm).
+Set up VS Code to connect to the machine over SSH:
 
 On your local machine
 
@@ -75,6 +76,59 @@ On your local machine
    aren't installed remotely yet).
 
    ![Install Jupyter extension](resources/jupyter.png)
+
+### Connecting to the Day 2 VM
+
+The Day 2 sections ([2.2](../2.2-monitoring/section2_instructions.md) and
+[2.3](../2.3-control-protocols/section3_instructions.md)) run on a separate virtual
+machine, not on your RunPod machine. It has Docker, which 2.2 uses to run generated
+code in sandbox containers, and its own Python environment, `.venv-day2`, because the
+Day 2 packages conflict with the ones used on other days.
+
+The instructors will give you the VM's IP address. Connect the same way as above, with
+these differences:
+
+1. Add a **second** entry to your SSH config, so the `aisb` entry for your RunPod
+   machine stays as it is. Replace `{ip}` with the VM's IP address and
+   `{private-key-path}` with the absolute path to the SSH key the instructors give you
+   for the VM:
+
+   ```
+   Host aisb-day2
+       HostName {ip}
+       User participant
+       IdentityFile {private-key-path}
+       IdentitiesOnly yes
+       PasswordAuthentication no
+       StrictHostKeyChecking accept-new
+   ```
+
+   The VM uses the default SSH port, so there is no `Port` line.
+
+2. Test the connection with `ssh aisb-day2`, then connect VS Code with
+   **Remote-SSH: Connect to Host...** and pick `aisb-day2`.
+3. Open the `aisb` folder in your home directory (`~/aisb`).
+4. Install the **Jupyter** extension on the VM ("Install in SSH"), as on the RunPod
+   machine.
+5. Select the Day 2 interpreter: in the command palette, run
+   **Python: Select Interpreter** and pick `.venv-day2/bin/python`. If it is not
+   listed, choose **Enter interpreter path...** and browse to `.venv-day2/bin/python`
+   inside `~/aisb`.
+6. Check that `~/aisb/.env` exists. The instructors normally write the OpenRouter key
+   there when they set up the VM. If the file is missing, copy `.env.example` to `.env`
+   and add the key, as on Day 1.
+7. The VM is a new machine, so set up git again before you commit. Run this in a
+   terminal in `~/aisb`, replacing the placeholders:
+
+   ```bash
+   git config pull.rebase true
+   git config --type bool push.autoSetupRemote true
+   git config user.name "<your names>"
+   git config user.email "<your email>"
+   ```
+
+   Your Day 2 answer files exist only on this VM. Commit and push them as described in
+   [Using git](../README.md#using-git) before the end of the day.
 
 ## Prerequisites
 

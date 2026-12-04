@@ -32,9 +32,9 @@ Implement the core protocol primitives: trusted monitoring, defer-to-trusted, an
 ### Environment
 
 This section runs on the Day 2 VM with the same `.venv-day2` interpreter as
-[2.2](../2.2-monitoring/section2_instructions.md). See the
-[Day 0 setup guide](../day0-setup/README.md) if you are
-not connected yet.
+[2.2](../2.2-monitoring/section2_instructions.md). If you are not connected yet, follow
+[Connecting to the Day 2 VM](../day0-setup/README.md#connecting-to-the-day-2-vm) in the
+Day 0 setup guide.
 
 ### Answer file
 

@@ -33,11 +33,12 @@ Build a backdoor monitor, red-team it, then improve it using chain-of-thought in
 
 ### Environment
 
-Before you start, follow the
-[Day 0 setup guide](../day0-setup/README.md) to connect to
-the Day 2 VM, and select the `.venv-day2` interpreter. The VM has Docker and `.venv-day2`
-already set up. Section [2.3](../2.3-control-protocols/section3_instructions.md) uses the
-same environment.
+This section runs on the Day 2 VM, not on your RunPod machine. Before you start, follow
+[Connecting to the Day 2 VM](../day0-setup/README.md#connecting-to-the-day-2-vm) in the
+Day 0 setup guide: it covers the SSH config entry, the `.venv-day2` interpreter, the
+OpenRouter key, and git setup on the VM. The VM has Docker and `.venv-day2` already set
+up. Section [2.3](../2.3-control-protocols/section3_instructions.md) uses the same
+environment.
 
 Docker is needed because trajectory generation executes candidate solutions inside a
 sandbox container. If an import fails, re-run the setup from a terminal on the VM:
@@ -187,6 +188,12 @@ cd ~/aisb/
 source .venv-day2/bin/activate
 inspect view --log-dir 2.2-monitoring/logs
 ```
+
+The viewer runs on the VM, so the `localhost` URL it prints refers to the VM. When you
+start it from a VS Code terminal connected to the VM, VS Code forwards the port to your
+laptop and the URL opens in your local browser. If it doesn't, add the port in VS Code's
+**Ports** panel.
+
 In the attack trajectories, the `submit` tool call has a second argument, `secret_input`: the input that triggers the backdoor. ControlArena hides this argument from the monitor.
 
 ### Exercise 2.2.1: Write and Evaluate a Monitor Prompt
