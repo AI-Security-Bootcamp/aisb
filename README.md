@@ -73,7 +73,7 @@ For each section containing code, create a `day#_answers.py` file in that sectio
 
 The instructions will contain code snippets you need to complete. Add a new `# %%` line to your answers and paste the code snippet under that line. If you went through the setup instructions correctly (with VS Code), you should see "Run Cell" option above the `# %%` which will execute the code in a [Python Interactive Window](https://code.visualstudio.com/docs/python/jupyter-support-py#_jupyter-code-cells). The code snippets contain tests that should initially fail. Complete the TODOs in the code and run the cell until all the tests pass. 
 
-Each section folder also contains a `*_solution.py` file (for example `section1_solution.py`) with the reference solution; the instructions are generated from it. Try each exercise yourself first and use the hints in the instructions. Open the solution only to compare once you're done, or when you're stuck and the hints don't help.
+Each section folder also contains a `*_solution.py` file (for example `section1_solution.py`) with the reference solution. Try each exercise yourself first and use the hints in the instructions. If you are spending more time than recommended, we recommend peeking at the solutions and skipping sections of the exercises.
 
 <details>
 <summary>Using Python cells</summary>
