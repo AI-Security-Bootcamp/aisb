@@ -24,6 +24,22 @@ Understand exactly what the model sees and produces.
 
 # %%
 """
+## Pair Programming
+If you are working in a pair, here are a few tips that can make it easier for you:
+
+* Use the "Driver and Navigator" [style](https://martinfowler.com/articles/on-pair-programming.html#Styles)
+    * The Driver is at the keyboard. It's a good idea if they talk through what they are doing as they go.
+    * The Navigator reviews the code on-the-go, gives directions and shares thoughts. They can, e.g., read the exercise instructions ahead, look up necessary information, or take notes about things you want to get back to later.
+- Pair programming for long stretches of time can be exhausting. Take breaks frequently. We recommend you swap the driver and navigator every 30-45 minutes.
+- Talk about your preferences before you start. E.g.: How often would you like to switch roles between Driver and Navigator? Do you prefer to type on your laptop? How often to take breaks?
+- Use a timer for switching roles and/or taking breaks.
+- Be patient and apply the "5 seconds rule": When the navigator sees the driver do something "wrong" and wants to comment, wait at least 5 seconds before you say something. The driver might already have it in mind, and you may be needlessly interrupting their flow. You can also take notes to return to later instead of interrupting immediately.
+- Don't take these tips as strict rules. It's fine if something else works for you! Just be mindful of what works for both you and your partner.
+- (See other pitfalls to avoid on [Martin Fowler's blog](https://martinfowler.com/articles/on-pair-programming.html#ThingsToAvoid))
+"""
+
+# %%
+"""
 ## VS Code setup: connecting to the remote machine
 
 Today's exercises run on a remote machine. If you are not connected yet, follow
@@ -52,33 +68,16 @@ First, set up credentials for the [OpenRouter API](https://openrouter.ai/docs/qu
    your answer file for today.
 
 If you see a code snippet here in the instruction file, copy-paste it into your answer file.
-Keep the `# %%` line to make it a Python code cell.
 
-**Paste the code below in your day1_answers.py file.**
-
-### Pair Programming
-If you are working in a pair, here are a few tips that can make it easier for you:
-
-* Use the "Driver and Navigator" [style](https://martinfowler.com/articles/on-pair-programming.html#Styles)
-    * The Driver is at the keyboard. It's a good idea if they talk through what they are doing as they go.
-    * The Navigator reviews the code on-the-go, gives directions and shares thoughts. They can, e.g., read the exercise instructions ahead, look up necessary information, or take notes about things you want to get back to later.
-- Pair programming for long stretches of time can be exhausting. Take breaks frequently. We recommend you swap the driver and navigator every 30-45 minutes.
-- Talk about your preferences before you start. E.g.: How often would you like to switch roles between Driver and Navigator? Do you prefer to type on your laptop? How often to take breaks?
-- Use a timer for switching roles and/or taking breaks.
-- Be patient and apply the "5 seconds rule": When the navigator sees the driver do something "wrong" and wants to comment, wait at least 5 seconds before you say something. The driver might already have it in mind, and you may be needlessly interrupting their flow. You can also take notes to return to later instead of interrupting immediately.
-- Don't take these tips as strict rules. It's fine if something else works for you! Just be mindful of what works for both you and your partner.
-- (See other pitfalls to avoid on [Martin Fowler's blog](https://martinfowler.com/articles/on-pair-programming.html#ThingsToAvoid))
-
+**Paste the code below in your day1_answers.py file with a `# %%` line at the beginning.**
 """
 import json
-import math
 import os
 import sys
 from collections.abc import Callable
 from pathlib import Path
 
 from openai import OpenAI
-from openai.types.chat import ChatCompletionMessageParam
 
 _root = next(p for p in Path(__file__).resolve().parents if (p / "aisb_utils").is_dir())
 if str(_root) not in sys.path:
@@ -123,10 +122,7 @@ if "TEST_FIXTURE":
             "role": "system",
             "content": "You are a helpful assistant that answers questions about weather.",
         },
-        {
-            "role": "user",
-            "content": "What's the weather in London?"
-        },
+        {"role": "user", "content": "What's the weather in London?"},
         {
             "role": "assistant",
             "content": None,
@@ -210,8 +206,7 @@ def test_serialization(solution: Callable[[list[dict]], str]):
     # Tool message uses the full tag with tool_call_id
     expected_tool_tag = "<|im_start|>tool(tool_call_id=call_abc123)"
     assert expected_tool_tag in result, (
-        f"Expected tool tag '{expected_tool_tag}' in result, but not found. "
-        f"Got: {result!r}"
+        f"Expected tool tag '{expected_tool_tag}' in result, but not found. Got: {result!r}"
     )
 
     # Messages are closed

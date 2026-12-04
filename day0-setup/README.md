@@ -78,7 +78,7 @@ On your local machine
 
 ## Prerequisites
 
-Review the prerequisites and setup instructions below to ensure you have the required skills and tools to complete the bootcamp.
+Review the [prerequisites](../PREREQUISITES.md) to ensure you have the required skills and tools to complete the bootcamp. It includes a self-test for each required skill.
 
 ## In-person instructions
 If you're attending the bootcamp in person, you will spend most of the days pair programming with your assigned partner on the exercises for the given day.
