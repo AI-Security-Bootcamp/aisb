@@ -107,6 +107,18 @@ install_packages() {
     step "install system packages"
     apt_install git curl "$@"
     usermod -aG docker "$USER_NAME"
+    block_metadata_from_containers
+}
+
+# Containers must not reach the GCE metadata server: it holds the OpenRouter and
+# GitHub keys, and Day 2's sandboxes run model-written code. DOCKER-USER is the
+# chain Docker leaves for admin rules and keeps when it restarts. iptables rules
+# do not survive a reboot, so this runs on every boot once Docker is installed.
+block_metadata_from_containers() {
+    command -v iptables >/dev/null || return 0
+    iptables -N DOCKER-USER 2>/dev/null || true
+    iptables -C DOCKER-USER -d 169.254.169.254 -j DROP 2>/dev/null \
+        || iptables -I DOCKER-USER -d 169.254.169.254 -j DROP
 }
 
 # Install the participants' GitHub key the same way deploy_runpod.py does:
@@ -243,6 +255,7 @@ setup_day7() {
 # ─────────────────────────────────────────────────────────────────────────────
 
 if [ -f "$STATE_DIR/ready" ]; then
+    block_metadata_from_containers
     report "ready"
     exit 0
 fi

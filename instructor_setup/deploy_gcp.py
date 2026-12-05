@@ -205,8 +205,13 @@ def setup_statuses(vms: list[VM]) -> dict[str, str]:
         return dict(zip((vm.name for vm in vms), pool.map(setup_status, vms)))
 
 
+# Statuses of a VM that is still on its way to `ready`. Anything else (ready,
+# failed, or a GCE state such as stopped, suspended, or terminated) is final.
+UNFINISHED = {"provisioning", "staging", "repairing", "booting", "installing", "rebooting"}
+
+
 def is_finished(status: str) -> bool:
-    return status == "ready" or status.startswith("failed") or status == "terminated"
+    return status.split(":")[0] not in UNFINISHED
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -250,9 +255,16 @@ def find_openrouter_key(explicit: str | None) -> str:
     env_file = REPO_ROOT / ".env"
     if env_file.exists():
         for line in env_file.read_text().splitlines():
-            key, _, value = line.partition("=")
-            if key.strip() == "OPENROUTER_API_KEY" and value.strip():
-                return value.strip().strip("'\"")
+            key, _, value = line.strip().removeprefix("export ").partition("=")
+            if key.strip() != "OPENROUTER_API_KEY":
+                continue
+            value = value.strip()
+            if value[:1] in ("'", '"'):
+                value = value[1:].split(value[0], 1)[0]  # quoted: inside the quotes
+            else:
+                value = value.split(" #", 1)[0].strip()  # unquoted: drop a comment
+            if value:
+                return value
     sys.exit("Day 2 needs an OpenRouter key: pass --openrouter-key, set "
              "OPENROUTER_API_KEY, or add it to the repo-root .env.")
 

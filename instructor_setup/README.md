@@ -274,7 +274,7 @@ Two labs cannot run in a RunPod pod, because a pod is itself a container:
 | VM | `e2-standard-4`, Ubuntu 24.04 | `g2-standard-4` (1x NVIDIA L4), Ubuntu 22.04 |
 | Gets | Docker, `~/aisb`, `.venv-day2`, `~/aisb/.env` with the OpenRouter key | NVIDIA driver, Docker, the vulnerable stack from `module1/setup.txt` |
 | Ready means | Docker runs and the Day 2 tests import cleanly | The reference exploit escaped to the host (then its build is removed) |
-| Setup time | ~10 minutes | ~15 minutes (includes a reboot for the driver) |
+| Setup time (estimate, not yet measured) | ~10 minutes | ~15 minutes (includes a reboot for the driver) |
 
 Both days: participants log in as `participant` (passwordless sudo, in the `docker`
 group) with the shared key, the repo is in `~/aisb`, and the VS Code server
@@ -297,6 +297,10 @@ started again.
 - A project: `gcloud config set project PROJECT_ID`, or pass `--project` to every command.
   To have a coding agent run the deployment with a service account instead, see
   [setup guide §0.4](setup_guide.md#04-variant-a-coding-agent-runs-the-gcp-setup).
+- **Organization policies**, if the project belongs to an organization: VMs need
+  external IPs (blocked by `constraints/compute.vmExternalIpAccess`), and an
+  enforced OS Login (`constraints/compute.requireOsLogin`) may stop the
+  `participant` login. A standalone project for the bootcamp avoids both.
 - **Day 7:** quota for one L4 GPU per VM in the region (*IAM & Admin → Quotas*,
   `NVIDIA_L4_GPUS` and `GPUS_ALL_REGIONS`). New projects often start at 0, and
   increases can take a day or two, so request them early.
@@ -355,6 +359,8 @@ Common failures:
 - **`ZONE_RESOURCE_POOL_EXHAUSTED`** (usually Day 7): the zone is out of L4s. Retry
   with another zone, e.g. `--zone us-central1-b`, `us-east4-a`, or `europe-west4-a`.
 - **`Quota ... exceeded`**: raise the quota named in the error, or create fewer VMs.
+- **A Day 7 VM got a new IP**: GPU VMs cannot live-migrate, so GCP restarts them for
+  host maintenance, and a restart brings a new IP. `status` shows the current one.
 
 ### Security notes
 
@@ -370,6 +376,9 @@ Common failures:
   deploy key, so revoke it on GitHub after the cohort.
 - **The Day 2 OpenRouter key** is stored in the VM's metadata and in `~/aisb/.env`,
   where participants need it. Deleting the VMs removes both.
+- **Containers cannot reach the metadata server**, which holds the OpenRouter and
+  git keys: a firewall rule on each VM stops code in Day 2's sandboxes from
+  reading them.
 - **Day 7 VMs are deliberately vulnerable** (container toolkit 1.17.7, runc 1.1.0,
   automatic upgrades disabled). Delete them as soon as the lab ends.
 
