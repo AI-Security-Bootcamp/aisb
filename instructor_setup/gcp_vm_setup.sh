@@ -114,11 +114,18 @@ install_packages() {
 # GitHub keys, and Day 2's sandboxes run model-written code. DOCKER-USER is the
 # chain Docker leaves for admin rules and keeps when it restarts. iptables rules
 # do not survive a reboot, so this runs on every boot once Docker is installed.
+# The metadata server is also the VM's DNS resolver, so DNS (port 53) to it
+# stays open; without that, nothing in a container can resolve a hostname.
 block_metadata_from_containers() {
     command -v iptables >/dev/null || return 0
     iptables -N DOCKER-USER 2>/dev/null || true
-    iptables -C DOCKER-USER -d 169.254.169.254 -j DROP 2>/dev/null \
-        || iptables -I DOCKER-USER -d 169.254.169.254 -j DROP
+    local rule
+    # -I inserts at the top, so the DROP ends up below the two DNS exceptions.
+    for rule in "-j DROP" "-p udp --dport 53 -j RETURN" "-p tcp --dport 53 -j RETURN"; do
+        # shellcheck disable=SC2086  # $rule is deliberately split into words
+        iptables -C DOCKER-USER -d 169.254.169.254 $rule >/dev/null 2>&1 \
+            || iptables -I DOCKER-USER -d 169.254.169.254 $rule
+    done
 }
 
 # Install the participants' GitHub key the same way deploy_runpod.py does:
