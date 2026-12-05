@@ -300,9 +300,8 @@ python instructor_setup/deploy_gcp.py create --day 7 --count 12 \
 **London: add `--zone europe-west2-b,europe-west2-a`.**
 
 A VM only reports `ready` after the reference exploit has escaped to its host;
-the script then removes that build so participants start from scratch. If the
-zone is out of L4 GPUs, retry with a fallback zone listed in the
-[README](README.md#gcp-vms-days-2-and-7).
+the script then removes that build so participants start from scratch. If a
+zone is out of L4 GPUs, `create` moves on to the next zone in the list.
 
 ### Hand out connection info
 
