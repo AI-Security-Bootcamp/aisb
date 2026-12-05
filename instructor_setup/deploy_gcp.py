@@ -11,6 +11,8 @@ Two labs cannot run in a RunPod pod, because a pod is itself a container:
               deliberately vulnerable stack from module1/setup.txt
 
 Each pair gets its own VM and logs in as `participant` with the shared key.
+With --git-private-key, participants push their answers as on the RunPod days.
+Every VM deletes itself after 5 days of running, in case nobody deletes it.
 
 This script only drives the GCP API, through `gcloud`. Everything that happens
 on a VM lives in gcp_vm_setup.sh, which each VM runs at boot. The VM reports its
@@ -18,8 +20,10 @@ progress back, so `status` can show it without SSH.
 
 Usage:
     # Create one VM per pair and wait until every one is ready (10-15 minutes).
-    python instructor_setup/deploy_gcp.py create --day 2 --count 10 --ssh-key ~/.ssh/aisb_key
-    python instructor_setup/deploy_gcp.py create --day 7 --count 10 --ssh-key ~/.ssh/aisb_key
+    python instructor_setup/deploy_gcp.py create --day 2 --count 10 \
+        --ssh-key ~/.ssh/aisb_key --git-private-key ~/.ssh/aisb_key
+    python instructor_setup/deploy_gcp.py create --day 7 --count 10 \
+        --ssh-key ~/.ssh/aisb_key --git-private-key ~/.ssh/aisb_key
 
     # Setup progress, IPs, and the SSH line to hand each pair.
     python instructor_setup/deploy_gcp.py status --ssh-key ~/.ssh/aisb_key
@@ -71,6 +75,11 @@ NETWORK_TAG = "aisb"
 DAY_LABEL = "aisb-day"
 SSH_USER = "participant"
 
+# A forgotten VM deletes itself after running this long (gcloud duration
+# syntax), so nobody pays for, or leaves exposed, a lab VM for weeks. DELETE
+# rather than STOP: a stopped VM still bills its disk and keeps its keys.
+MAX_RUN_DURATION = "5d"
+
 # How long `create` and `status --wait` wait for the VMs to finish setup.
 SETUP_TIMEOUT_SECONDS = 45 * 60
 POLL_SECONDS = 30
@@ -112,16 +121,17 @@ TEST_SECTION_TIMEOUT = 3600
 # gcloud helpers
 # ─────────────────────────────────────────────────────────────────────────────
 
-def gcloud(*args: str, show_output: bool = False) -> str:
+def gcloud(*args: str, show_output: bool = False, failure_hint: str = "") -> str:
     """Run a gcloud command and return its stdout; exit with its error on failure.
 
     show_output streams gcloud's output instead of capturing it, for long
-    operations whose progress is worth watching.
+    operations whose progress is worth watching. failure_hint is added to the
+    error message, to say what state things were left in.
     """
     cmd = ["gcloud", *args, "--quiet"]
     if show_output:
         if subprocess.run(cmd, check=False).returncode != 0:
-            sys.exit(f"\ngcloud {' '.join(args[:3])} failed (see above).")
+            sys.exit(f"\ngcloud {' '.join(args[:3])} failed (see above). {failure_hint}".rstrip())
         return ""
     result = subprocess.run(cmd, capture_output=True, text=True, check=False)
     if result.returncode != 0:
@@ -223,6 +233,14 @@ def read_public_key(private_key: str) -> str:
     return result.stdout.strip()
 
 
+def read_git_key(path: str) -> str:
+    """The private key participants push with (a GitHub deploy key)."""
+    key_file = Path(path).expanduser()
+    if not key_file.is_file():
+        sys.exit(f"--git-private-key: no such file {key_file}")
+    return key_file.read_text()
+
+
 def find_openrouter_key(explicit: str | None) -> str:
     """--openrouter-key, else $OPENROUTER_API_KEY, else the repo-root .env."""
     if explicit:
@@ -267,15 +285,18 @@ def next_vm_names(day: str, count: int) -> list[str]:
 
 
 def create_vms(names: list[str], day: str, zone: str, machine_type: str,
-               public_key: str, branch: str, openrouter_key: str | None) -> None:
+               public_key: str, branch: str, openrouter_key: str | None,
+               git_private_key: str | None, failure_hint: str = "") -> None:
     """Create VMs in one gcloud call; each then sets itself up at boot."""
     config = DAYS[day]
     with tempfile.TemporaryDirectory() as tmp:
-        # Settings travel as metadata files, so the OpenRouter key never appears
-        # on a command line (where `ps` or shell history could show it).
+        # Settings travel as metadata files, so the keys never appear on a
+        # command line (where `ps` or shell history could show them).
         values = {"aisb-day": day, "aisb-branch": branch, "aisb-ssh-public-key": public_key}
         if openrouter_key:
             values["aisb-openrouter-key"] = openrouter_key
+        if git_private_key:
+            values["aisb-git-private-key"] = git_private_key
         files = {"startup-script": str(VM_SETUP_SCRIPT)}
         for key, value in values.items():
             path = Path(tmp) / key
@@ -295,12 +316,13 @@ def create_vms(names: list[str], day: str, zone: str, machine_type: str,
             "--no-service-account", "--no-scopes",
             # Lets gcp_vm_setup.sh publish its progress for `status`.
             "--metadata=enable-guest-attributes=TRUE",
+            f"--max-run-duration={MAX_RUN_DURATION}", "--instance-termination-action=DELETE",
             "--metadata-from-file=" + ",".join(f"{k}={v}" for k, v in files.items()),
         ]
         if config.gpu:
             # GPU VMs cannot live-migrate during host maintenance.
             args.append("--maintenance-policy=TERMINATE")
-        gcloud(*args, show_output=True)
+        gcloud(*args, show_output=True, failure_hint=failure_hint)
 
 
 def wait_for_setup(names: list[str]) -> None:
@@ -357,16 +379,21 @@ def cmd_create(args: argparse.Namespace) -> None:
     machine_type = args.machine_type or config.machine_type
     public_key = read_public_key(args.ssh_key)
     openrouter_key = find_openrouter_key(args.openrouter_key) if args.day == "2" else None
+    git_private_key = read_git_key(args.git_private_key) if args.git_private_key else None
     if args.count < 1:
         sys.exit("--count must be at least 1.")
     names = next_vm_names(args.day, args.count)
 
     print(f"Day {args.day}: {len(names)} x {machine_type} in {args.zone}, branch {args.branch}")
     print(f"  {names[0]} .. {names[-1]}")
+    print(f"  Each VM deletes itself after {MAX_RUN_DURATION} of running, if not deleted first.")
+    if not git_private_key:
+        print("  No --git-private-key: participants can pull but not push their answers.")
     confirm("Create these VMs? They are billed until deleted.", args.yes)
 
     ensure_network(args.ssh_source_ranges)
-    create_vms(names, args.day, args.zone, machine_type, public_key, args.branch, openrouter_key)
+    create_vms(names, args.day, args.zone, machine_type, public_key, args.branch,
+               openrouter_key, git_private_key)
     if args.no_wait:
         print("\nCreated. `status --wait` follows the setup.")
         return
@@ -394,22 +421,41 @@ def cmd_logs(args: argparse.Namespace) -> None:
 
 
 def cmd_replace(args: argparse.Namespace) -> None:
-    """Delete a VM and recreate it with the same name and settings.
+    """Replace a broken VM with a fresh one that has the same settings.
 
-    The settings are read back from the VM itself, so no flags are needed. The
-    new VM gets a new IP, which the pair puts in their SSH config.
+    The new VM is created and set up first, and the old one is deleted only once
+    the new one is ready, so a GPU stockout, a quota error, or a failed setup
+    never leaves the pair without a VM. The settings are read back from the old
+    VM, so no flags are needed. The new VM takes the day's next number and a new
+    IP, which the pair puts in their SSH config.
     """
-    vm = find_vm(args.name)
-    inst = json.loads(gcloud("compute", "instances", "describe", vm.name,
-                             f"--zone={vm.zone}", "--format=json"))
+    old = find_vm(args.name)
+    inst = json.loads(gcloud("compute", "instances", "describe", old.name,
+                             f"--zone={old.zone}", "--format=json"))
     meta = {item["key"]: item["value"] for item in inst["metadata"].get("items", [])}
+    if "aisb-ssh-public-key" not in meta:
+        sys.exit(f"{old.name} was not created by this script; delete it and use `create`.")
+    zone = args.zone or old.zone
+    new_name = next_vm_names(old.day, 1)[0]
 
-    confirm(f"Delete and recreate {vm.name} ({vm.ip})?", args.yes)
-    gcloud("compute", "instances", "delete", vm.name, f"--zone={vm.zone}", show_output=True)
-    create_vms([vm.name], vm.day, vm.zone, vm.machine_type, meta["aisb-ssh-public-key"],
-               meta["aisb-branch"], meta.get("aisb-openrouter-key"))
-    wait_for_setup([vm.name])
-    print_status([v for v in list_vms() if v.name == vm.name], None)
+    confirm(f"Create {new_name} in {zone} to replace {old.name} ({old.ip}), "
+            f"then delete {old.name} once {new_name} is ready?", args.yes)
+    create_vms([new_name], old.day, zone, old.machine_type, meta["aisb-ssh-public-key"],
+               meta.get("aisb-branch", DEFAULT_BRANCH), meta.get("aisb-openrouter-key"),
+               meta.get("aisb-git-private-key"),
+               failure_hint=f"{old.name} is untouched. If the zone is out of GPUs, retry with "
+                            f"`--zone`; if quota is the limit, `delete {old.name}` first, "
+                            f"then `create --count 1`.")
+    wait_for_setup([new_name])
+
+    new = [vm for vm in list_vms() if vm.name == new_name]
+    if new and setup_status(new[0]) == "ready":
+        gcloud("compute", "instances", "delete", old.name, f"--zone={old.zone}", show_output=True)
+        print(f"Deleted {old.name}.")
+    else:
+        print(f"{new_name} is not ready, so {old.name} was kept. Check `logs {new_name}`; "
+              f"delete whichever VM you do not need.")
+    print_status(new, None)
 
 
 def cmd_test(args: argparse.Namespace) -> None:
@@ -424,10 +470,21 @@ def cmd_test(args: argparse.Namespace) -> None:
     if vm.day != "2":
         sys.exit("`test` is for Day 2. Day 7 VMs test the exploit during setup: "
                  "a Day 7 VM only reaches `ready` once the reference exploit worked.")
-    remote = (f"cd ~/aisb && .venv-day2/bin/pip install -q {TEST_TOOLING} && "
-              f".venv-day2/bin/python aisb_utils/test_solutions.py --day 2 "
-              f"--timeout {TEST_SECTION_TIMEOUT}")
-    cmd = ["ssh", *SSH_OPTIONS, "-i", str(Path(args.ssh_key).expanduser()),
+    remote = (
+        "cd ~/aisb || exit 1\n"
+        # test_solutions.py deletes each answers file itself, but a killed run
+        # (Ctrl-C, or a dropped connection, which `ssh -t` turns into SIGHUP)
+        # could leave one behind, holding every solution, on a VM participants
+        # use. This shell removes them however the run ends.
+        "trap 'rm -f 2.*/*_answers.py' EXIT\n"
+        "trap 'exit 130' HUP INT TERM\n"
+        f".venv-day2/bin/pip install -q {TEST_TOOLING} || exit 1\n"
+        f".venv-day2/bin/python aisb_utils/test_solutions.py --day 2 --timeout {TEST_SECTION_TIMEOUT}\n"
+        # An explicit exit keeps bash from replacing itself with Python (and
+        # dropping the traps) when Python is the last command.
+        "exit $?\n"
+    )
+    cmd = ["ssh", "-t", *SSH_OPTIONS, "-i", str(Path(args.ssh_key).expanduser()),
            f"{SSH_USER}@{vm.ip}", remote]
     sys.exit(subprocess.run(cmd, check=False).returncode)
 
@@ -480,6 +537,9 @@ def parse_args() -> argparse.Namespace:
                         help="shared participant private key; its .pub goes on the VMs")
     create.add_argument("--openrouter-key",
                         help="Day 2 only (default: $OPENROUTER_API_KEY or the repo-root .env)")
+    create.add_argument("--git-private-key",
+                        help="GitHub deploy key installed on each VM so participants can push "
+                             "their answers, as with deploy_runpod.py (default: read-only clone)")
     create.add_argument("--branch", default=DEFAULT_BRANCH, help="repo branch to clone (default: main)")
     create.add_argument("--zone", default=DEFAULT_ZONE, help=f"default: {DEFAULT_ZONE}")
     create.add_argument("--machine-type", help="override the day's default machine type")
@@ -501,8 +561,9 @@ def parse_args() -> argparse.Namespace:
     logs.add_argument("--lines", type=int, default=60, help="how many lines (default: 60)")
     logs.set_defaults(func=cmd_logs)
 
-    replace = commands.add_parser("replace", help="recreate a broken VM with the same settings")
+    replace = commands.add_parser("replace", help="swap a broken VM for a fresh one, same settings")
     replace.add_argument("name")
+    replace.add_argument("--zone", help="create the new VM here (default: the old VM's zone)")
     replace.add_argument("--yes", "-y", action="store_true", help="skip the confirmation")
     replace.set_defaults(func=cmd_replace)
 

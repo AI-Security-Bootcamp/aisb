@@ -277,8 +277,17 @@ Two labs cannot run in a RunPod pod, because a pod is itself a container:
 | Setup time | ~10 minutes | ~15 minutes (includes a reboot for the driver) |
 
 Both days: participants log in as `participant` (passwordless sudo, in the `docker`
-group) with the shared key, the repo is cloned over HTTPS into `~/aisb`, and the
-VS Code server extensions are pre-installed.
+group) with the shared key, the repo is in `~/aisb`, and the VS Code server
+extensions are pre-installed.
+
+**Pushing answers works as on the RunPod days** when you pass `--git-private-key`:
+the key is installed as `~/.ssh/id_github` for `github.com` and the repo is cloned
+over SSH, so participants' `git push` goes through that deploy key. Without it,
+the repo is cloned read-only over HTTPS.
+
+**Every VM deletes itself after 5 days of running**, in case nobody deletes it
+(`MAX_RUN_DURATION` in `deploy_gcp.py`). The timer restarts if a VM is stopped and
+started again.
 
 ### Prerequisites
 
@@ -294,13 +303,16 @@ VS Code server extensions are pre-installed.
 - **Day 2:** an OpenRouter key, from `--openrouter-key`, `$OPENROUTER_API_KEY`, or
   the repo-root `.env`.
 - The shared participant key (see the [setup guide](setup_guide.md#02-ssh-key)).
-  Only its public half goes on the VMs; nothing else is needed, because the repo is public.
+  `--ssh-key` puts only its public half on the VMs. `--git-private-key` (usually the
+  same file) installs the private key for pushing; the deploy key on GitHub must
+  allow write access for pushes to work.
 
 ### Lifecycle
 
 ```bash
 # Create one VM per pair and wait until every one is ready
-python instructor_setup/deploy_gcp.py create --day 2 --count 10 --ssh-key ~/.ssh/aisb_key
+python instructor_setup/deploy_gcp.py create --day 2 --count 10 \
+    --ssh-key ~/.ssh/aisb_key --git-private-key ~/.ssh/aisb_key
 
 # At any time: setup progress, IPs, and the SSH line to hand each pair
 python instructor_setup/deploy_gcp.py status --ssh-key ~/.ssh/aisb_key
@@ -325,12 +337,18 @@ Participants connect as in the [Day 0 guide](../day0-setup/README.md), with
 
 ```bash
 python instructor_setup/deploy_gcp.py logs aisb-day2-03      # setup log, no SSH needed
-python instructor_setup/deploy_gcp.py replace aisb-day2-03   # same name and settings, new IP
+python instructor_setup/deploy_gcp.py replace aisb-day2-03   # fresh VM, same settings
 ```
 
 `status` shows where a failed VM stopped (`failed: <step>`). The full log is also
 on the VM in `/var/log/aisb-setup.log`. Rebooting a VM re-runs the steps that did
 not finish.
+
+`replace` creates the new VM first (the day's next number, e.g. `aisb-day2-13`, with
+a new IP) and deletes the old one only once the new one is ready. If creation or
+setup fails, the old VM stays, so a pair is never left without one. Add
+`--zone` to put the new VM in another zone. Uncommitted work on the old VM is lost
+when it is deleted, so have the pair push first if they can.
 
 Common failures:
 
@@ -347,6 +365,9 @@ Common failures:
   SSH to the venue with `--ssh-source-ranges 203.0.113.0/24` on `create`.
 - **The shared key reaches every VM.** Any participant can SSH into another pair's
   VM. That is acceptable for throwaway VMs, but delete them after the session.
+- **The git key is readable by every participant** (on disk and in the VM's
+  metadata), as on the RunPod days. Anyone holding it can push to the repo as the
+  deploy key, so revoke it on GitHub after the cohort.
 - **The Day 2 OpenRouter key** is stored in the VM's metadata and in `~/aisb/.env`,
   where participants need it. Deleting the VMs removes both.
 - **Day 7 VMs are deliberately vulnerable** (container toolkit 1.17.7, runc 1.1.0,

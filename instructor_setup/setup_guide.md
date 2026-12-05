@@ -90,16 +90,20 @@ this project. Keep the key file out of the repo and never paste it into a chat.
 | --- | --- | --- |
 | `GCP_SA_KEY_JSON` | the whole contents of `aisb-deployer-key.json` | everything |
 | `OPENROUTER_API_KEY` | the bootcamp's OpenRouter key | `create --day 2` |
+| `AISB_GIT_PRIVATE_KEY` | the participants' GitHub deploy key (private half) | pushing answers |
 
 - **Claude Code on the web:** cloud environment menu in the session's title bar →
   Edit → environment variables. A new session picks them up. Anyone who uses that
   environment can read them, so keep it a personal environment.
 - **A local agent:** export them in the shell that starts the agent.
 
-The agent never needs the participant private key to create VMs: give it a path
-like `--ssh-key ~/.ssh/aisb_key` where only `aisb_key.pub` exists (the public key
-is not secret). `test` does need the private key and outbound SSH, which cloud
-sandboxes often block, so run `test` from your laptop.
+For `--ssh-key`, the agent only needs the public key: give it a path like
+`~/.ssh/aisb_key` where only `aisb_key.pub` exists (the public key is not secret).
+For participants to push their answers, it also needs the private deploy key for
+`--git-private-key`. Pass it as a third variable, `AISB_GIT_PRIVATE_KEY`, which
+the agent writes to a file with mode 600 before running `create`. `test` needs
+the private key and outbound SSH, which cloud sandboxes often block, so run
+`test` from your laptop.
 
 **3. The agent signs in once per machine.** gcloud stores the credential in
 `~/.config/gcloud`, so later commands on the same machine stay signed in:
@@ -184,8 +188,11 @@ host, so each pair gets a GCP VM.
 
 ```bash
 python instructor_setup/deploy_gcp.py create --day 2 --count 12 \
-    --ssh-key ~/.ssh/aisb_key
+    --ssh-key ~/.ssh/aisb_key --git-private-key ~/.ssh/aisb_key
 ```
+
+`--git-private-key` lets participants push their answers, exactly as on the RunPod
+days. Every VM deletes itself after 5 days of running if nobody deletes it.
 
 The OpenRouter key comes from `--openrouter-key`, `$OPENROUTER_API_KEY`, or the
 repo-root `.env`. `create` waits until every VM is ready, then prints the table.
@@ -320,7 +327,7 @@ GPU VM with the deliberately vulnerable stack from
 
 ```bash
 python instructor_setup/deploy_gcp.py create --day 7 --count 12 \
-    --ssh-key ~/.ssh/aisb_key
+    --ssh-key ~/.ssh/aisb_key --git-private-key ~/.ssh/aisb_key
 ```
 
 A VM only reports `ready` after the reference exploit has escaped to its host;
@@ -375,7 +382,7 @@ python instructor_setup/deploy_runpod.py \
 
 ```bash
 python instructor_setup/deploy_gcp.py logs aisb-day2-03      # why it failed
-python instructor_setup/deploy_gcp.py replace aisb-day2-03   # same name, new IP
+python instructor_setup/deploy_gcp.py replace aisb-day2-03   # new VM first, then deletes the old
 ```
 
 ### Tear down everything

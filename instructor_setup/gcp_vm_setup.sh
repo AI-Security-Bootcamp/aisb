@@ -7,9 +7,9 @@
 #
 # What a participant gets, on both days:
 #   - user `participant` with the shared SSH key, passwordless sudo, and Docker
-#   - the bootcamp repo in ~/aisb, cloned over HTTPS (it is public, so no
-#     deploy key is needed, and VS Code can forward the participant's own
-#     GitHub credentials when they push their answers)
+#   - the bootcamp repo in ~/aisb. With a git key it is cloned over SSH with
+#     that key, exactly as on the RunPod pods, so participants push their
+#     answers the same way as on other days; without one, over HTTPS, read-only
 #   - the VS Code server extensions, so Remote-SSH works on first connect
 # Day 2 adds .venv-day2 and ~/aisb/.env; Day 7 adds the NVIDIA driver and the
 # deliberately vulnerable container stack from module1/setup.txt.
@@ -19,6 +19,7 @@
 #   aisb-branch          repo branch to clone
 #   aisb-ssh-public-key  public half of the shared participant key
 #   aisb-openrouter-key  Day 2 only; written to ~/aisb/.env
+#   aisb-git-private-key optional GitHub deploy key, for pushing answers
 #
 # Progress is published as the guest attribute aisb/status, which
 # `deploy_gcp.py status` reads without SSH: "installing: <step>", "rebooting",
@@ -30,7 +31,8 @@ exec > >(tee -a /var/log/aisb-setup.log) 2>&1
 
 USER_NAME=participant
 HOME_DIR=/home/$USER_NAME
-REPO_URL=https://github.com/AI-Security-Bootcamp/aisb.git
+REPO_HTTPS_URL=https://github.com/AI-Security-Bootcamp/aisb.git
+REPO_SSH_URL=git@github.com:AI-Security-Bootcamp/aisb.git
 REPO_DIR=$HOME_DIR/aisb
 STATE_DIR=/var/lib/aisb
 METADATA=http://metadata.google.internal/computeMetadata/v1/instance
@@ -44,6 +46,11 @@ NVIDIA_DRIVER=580-server
 
 metadata() {
     curl -fsS -H "Metadata-Flavor: Google" "$METADATA/attributes/$1"
+}
+
+# Like metadata, but prints nothing (and succeeds) when the key is not set.
+optional_metadata() {
+    metadata "$1" 2>/dev/null || true
 }
 
 # Publish a status string that deploy_gcp.py can read through the GCP API.
@@ -102,10 +109,32 @@ install_packages() {
     usermod -aG docker "$USER_NAME"
 }
 
+# Install the participants' GitHub key the same way deploy_runpod.py does:
+# ~/.ssh/id_github, used for github.com only.
+install_git_key() {
+    step "install the GitHub key"
+    local ssh_dir="$HOME_DIR/.ssh"
+    (umask 077 && printf '%s\n' "$1" > "$ssh_dir/id_github")
+    if ! grep -qs "IdentityFile ~/.ssh/id_github" "$ssh_dir/config"; then
+        printf '%s\n' "Host github.com" "    HostName github.com" "    User git" \
+            "    IdentityFile ~/.ssh/id_github" "    IdentitiesOnly yes" >> "$ssh_dir/config"
+    fi
+    ssh-keyscan -t rsa,ecdsa,ed25519 github.com > "$ssh_dir/known_hosts" 2>/dev/null
+    chmod 600 "$ssh_dir/config" "$ssh_dir/known_hosts"
+    chown "$USER_NAME:" "$ssh_dir/id_github" "$ssh_dir/config" "$ssh_dir/known_hosts"
+}
+
 clone_repo() {
+    local url=$REPO_HTTPS_URL git_key
+    git_key=$(optional_metadata aisb-git-private-key)
+    if [ -n "$git_key" ]; then
+        install_git_key "$git_key"
+        url=$REPO_SSH_URL
+    fi
+
     step "clone the bootcamp repo"
     if [ ! -d "$REPO_DIR/.git" ]; then
-        as_participant git clone --branch "$(metadata aisb-branch)" "$REPO_URL" "$REPO_DIR"
+        as_participant git clone --branch "$(metadata aisb-branch)" "$url" "$REPO_DIR"
     fi
 }
 
