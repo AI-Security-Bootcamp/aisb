@@ -228,6 +228,9 @@ def confirm(question: str, assume_yes: bool) -> None:
 def read_public_key(private_key: str) -> str:
     """The public half of the shared participant key."""
     path = Path(private_key).expanduser()
+    # An agent may only be given the public key (setup guide §0.4).
+    if path.suffix == ".pub":
+        return path.read_text().strip()
     pub = path.with_name(path.name + ".pub")
     if pub.exists():
         return pub.read_text().strip()

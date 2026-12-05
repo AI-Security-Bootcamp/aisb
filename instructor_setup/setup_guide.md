@@ -70,6 +70,7 @@ sign in through a browser, so it uses a **service account**.
 **1. Create the service account and a key** (once, as a project owner):
 
 ```bash
+gcloud services enable compute.googleapis.com   # Compute Admin cannot enable APIs
 gcloud iam service-accounts create aisb-deployer
 gcloud projects add-iam-policy-binding <PROJECT_ID> \
     --member="serviceAccount:aisb-deployer@<PROJECT_ID>.iam.gserviceaccount.com" \
