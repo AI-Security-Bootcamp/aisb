@@ -527,8 +527,9 @@ def cmd_test(args: argparse.Namespace) -> None:
         # test_solutions.py deletes each answers file itself, but a killed run
         # (Ctrl-C, or a dropped connection, which `ssh -t` turns into SIGHUP)
         # could leave one behind, holding every solution, on a VM participants
-        # use. This shell removes them however the run ends.
-        "trap 'rm -f 2.*/*_answers.py' EXIT\n"
+        # use. This shell removes them however the run ends. Only the generated
+        # section*_answers.py: participants keep their work in day2_answers.py.
+        "trap 'rm -f 2.*/section*_answers.py' EXIT\n"
         "trap 'exit 130' HUP INT TERM\n"
         f".venv-day2/bin/pip install -q {TEST_TOOLING} || exit 1\n"
         f".venv-day2/bin/python aisb_utils/test_solutions.py --day 2 --timeout {TEST_SECTION_TIMEOUT}\n"

@@ -414,7 +414,7 @@ SMOKE={smoke_seconds}
 
 # The answers files hold every solution, so sweep them whatever happens -- a
 # failed section, a killed ssh, or the timeout below.
-trap 'rm -f "$HOME"/{shlex.quote(dest)}/2.*/*_answers.py' EXIT
+trap 'rm -f "$HOME"/{shlex.quote(dest)}/2.*/section*_answers.py' EXIT
 
 echo "--- Build tooling for the answers build ---"
 "$PY" -m pip install --quiet {TEST_SOLUTIONS_BUILD_TOOLING}
