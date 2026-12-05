@@ -55,11 +55,7 @@ pillow
 # exercises 4.2 / 4.4). Install those two sections in a SEPARATE virtual
 # environment using requirements-control-arena.txt — see that file for details.
 inspect-ai==0.3.244
-# inspect-ai does not cap agent-client-protocol either. Its 1.0 release removed
-# acp.helpers, which inspect-ai 0.3.244 imports on `import inspect_ai`, so a
-# fresh install fails with "No module named 'acp.helpers'". 0.12.1 is the last
-# release that has it.
-agent-client-protocol<1.0
+agent-client-protocol<1.0  # 1.0 removed acp.helpers, which inspect-ai 0.3.244 imports
 
 # --- Day 4 fine-tuning --- 4.2 verified; optional 4.4 best-effort
 peft==0.13.2
