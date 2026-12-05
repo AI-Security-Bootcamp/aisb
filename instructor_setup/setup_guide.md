@@ -159,7 +159,7 @@ python instructor_setup/deploy_gcp.py create --day 2 --count 12 \
     --ssh-key ~/.ssh/aisb_key --git-private-key ~/.ssh/aisb_key
 ```
 
-VMs default to Oregon for SF. **London: add `--zone europe-west2-b`.**
+VMs default to Oregon for SF. **London: add `--zone europe-west2-b,europe-west2-a`.**
 
 The OpenRouter key comes from `--openrouter-key`, `$OPENROUTER_API_KEY`, or the
 repo-root `.env`. `create` waits until every VM is ready, then prints the table.
@@ -297,7 +297,7 @@ python instructor_setup/deploy_gcp.py create --day 7 --count 12 \
     --ssh-key ~/.ssh/aisb_key --git-private-key ~/.ssh/aisb_key
 ```
 
-**London: add `--zone europe-west2-b`.**
+**London: add `--zone europe-west2-b,europe-west2-a`.**
 
 A VM only reports `ready` after the reference exploit has escaped to its host;
 the script then removes that build so participants start from scratch. If the

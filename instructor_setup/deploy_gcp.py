@@ -90,19 +90,25 @@ class DayConfig:
     image_family: str  # in the ubuntu-os-cloud image project
     disk_gb: int
     gpu: bool
-    zone: str  # default; London cohorts pass --zone (see README.md)
 
 
 # Both days default to Oregon, close to the SF venue: VS Code over SSH feels
-# every millisecond of latency, and one region means one set of quota.
+# every millisecond of latency, and one region means one set of quota. The
+# zones are tried in order, because a single zone often runs out of L4s.
+# London cohorts pass --zone (see README.md).
+DEFAULT_ZONES = ["us-west1-b", "us-west1-a", "us-west1-c"]
+
 DAYS = {
     # Up to 8 Docker sandboxes run in parallel (2.3 sets max_sandboxes=8), but
     # model calls go to OpenRouter, so a 4-vCPU / 16 GB VM is plenty.
-    "2": DayConfig("e2-standard-4", "ubuntu-2404-lts-amd64", 50, gpu=False, zone="us-west1-b"),
+    "2": DayConfig("e2-standard-4", "ubuntu-2404-lts-amd64", 50, gpu=False),
     # g2-standard-4 comes with one NVIDIA L4. 7.2 was verified on an A10, which
     # GCP does not offer; the bug is in the container toolkit, not the GPU.
-    "7": DayConfig("g2-standard-4", "ubuntu-2204-lts", 50, gpu=True, zone="us-west1-b"),
+    "7": DayConfig("g2-standard-4", "ubuntu-2204-lts", 50, gpu=True),
 }
+
+# How gcloud reports a zone that has no capacity left for the machine type.
+STOCKOUT_ERRORS = ("ZONE_RESOURCE_POOL_EXHAUSTED", "STOCKOUT", "does not have enough resources")
 
 SSH_OPTIONS = [
     # Throwaway VMs whose IPs get recycled: do not pin their host keys.
@@ -301,10 +307,14 @@ def next_vm_names(day: str, count: int) -> list[str]:
     return [f"aisb-day{day}-{n:02d}" for n in range(start, start + count)]
 
 
-def create_vms(names: list[str], day: str, zone: str, machine_type: str,
+def create_vms(names: list[str], day: str, zones: list[str], machine_type: str,
                public_key: str, branch: str, openrouter_key: str | None,
                git_private_key: str | None, failure_hint: str = "") -> None:
-    """Create VMs in one gcloud call; each then sets itself up at boot."""
+    """Create VMs, each of which then sets itself up at boot.
+
+    The zones are tried in order: whichever VMs a zone has no capacity for move
+    on to the next zone. Any other error stops here.
+    """
     config = DAYS[day]
     with tempfile.TemporaryDirectory() as tmp:
         # Settings travel as metadata files, so the keys never appear on a
@@ -321,8 +331,7 @@ def create_vms(names: list[str], day: str, zone: str, machine_type: str,
             files[key] = str(path)
 
         args = [
-            "compute", "instances", "create", *names,
-            f"--zone={zone}",
+            "compute", "instances", "create",
             f"--machine-type={machine_type}",
             f"--image-family={config.image_family}", "--image-project=ubuntu-os-cloud",
             f"--boot-disk-size={config.disk_gb}GB", "--boot-disk-type=pd-balanced",
@@ -339,7 +348,27 @@ def create_vms(names: list[str], day: str, zone: str, machine_type: str,
         if config.gpu:
             # GPU VMs cannot live-migrate during host maintenance.
             args.append("--maintenance-policy=TERMINATE")
-        gcloud(*args, show_output=True, failure_hint=failure_hint)
+
+        remaining = list(names)
+        for zone in zones:
+            print(f"Creating {len(remaining)} VM(s) in {zone}...")
+            result = subprocess.run(["gcloud", *args, *remaining, f"--zone={zone}", "--quiet"],
+                                    capture_output=True, text=True, check=False)
+            print(result.stdout, end="")
+            if result.returncode == 0:
+                return
+            if not any(error in result.stderr for error in STOCKOUT_ERRORS):
+                sys.exit(f"{result.stderr.strip()}\n\ngcloud compute instances create failed. "
+                         f"{failure_hint}".rstrip())
+            # gcloud creates each VM separately, so some may exist already.
+            created = {vm.name for vm in list_vms(day)}
+            remaining = [name for name in remaining if name not in created]
+            if not remaining:
+                return
+            print(f"  {zone} is out of capacity for {machine_type}.")
+        sys.exit(f"No capacity left in {', '.join(zones)} for {len(remaining)} VM(s): "
+                 f"{', '.join(remaining)}. Retry later or pass other zones with --zone. "
+                 f"{failure_hint}".rstrip())
 
 
 def wait_for_setup(names: list[str]) -> None:
@@ -401,8 +430,10 @@ def cmd_create(args: argparse.Namespace) -> None:
         sys.exit("--count must be at least 1.")
     names = next_vm_names(args.day, args.count)
 
-    zone = args.zone or config.zone
-    print(f"Day {args.day}: {len(names)} x {machine_type} in {zone}, branch {args.branch}")
+    zones = args.zone.split(",") if args.zone else DEFAULT_ZONES
+    print(f"Day {args.day}: {len(names)} x {machine_type} in {zones[0]}, branch {args.branch}")
+    if len(zones) > 1:
+        print(f"  If {zones[0]} runs out of capacity: {', '.join(zones[1:])}")
     print(f"  {names[0]} .. {names[-1]}")
     print(f"  Each VM deletes itself after {MAX_RUN_DURATION} of running, if not deleted first.")
     if not git_private_key:
@@ -410,7 +441,7 @@ def cmd_create(args: argparse.Namespace) -> None:
     confirm("Create these VMs? They are billed until deleted.", args.yes)
 
     ensure_network(args.ssh_source_ranges)
-    create_vms(names, args.day, zone, machine_type, public_key, args.branch,
+    create_vms(names, args.day, zones, machine_type, public_key, args.branch,
                openrouter_key, git_private_key)
     if args.no_wait:
         print("\nCreated. `status --wait` follows the setup.")
@@ -453,17 +484,20 @@ def cmd_replace(args: argparse.Namespace) -> None:
     meta = {item["key"]: item["value"] for item in inst["metadata"].get("items", [])}
     if "aisb-ssh-public-key" not in meta:
         sys.exit(f"{old.name} was not created by this script; delete it and use `create`.")
-    zone = args.zone or old.zone
+    # Default: the old VM's zone, then the other zones in its region, which
+    # share its quota.
+    region = old.zone.rsplit("-", 1)[0]
+    zones = (args.zone.split(",") if args.zone else
+             [old.zone] + [z for z in DEFAULT_ZONES if z != old.zone and z.startswith(region)])
     new_name = next_vm_names(old.day, 1)[0]
 
-    confirm(f"Create {new_name} in {zone} to replace {old.name} ({old.ip}), "
+    confirm(f"Create {new_name} in {zones[0]} to replace {old.name} ({old.ip}), "
             f"then delete {old.name} once {new_name} is ready?", args.yes)
-    create_vms([new_name], old.day, zone, old.machine_type, meta["aisb-ssh-public-key"],
+    create_vms([new_name], old.day, zones, old.machine_type, meta["aisb-ssh-public-key"],
                meta.get("aisb-branch", DEFAULT_BRANCH), meta.get("aisb-openrouter-key"),
                meta.get("aisb-git-private-key"),
-               failure_hint=f"{old.name} is untouched. If the zone is out of GPUs, retry with "
-                            f"`--zone`; if quota is the limit, `delete {old.name}` first, "
-                            f"then `create --count 1`.")
+               failure_hint=f"{old.name} is untouched. If quota is the limit, "
+                            f"`delete {old.name}` first, then `create --count 1`.")
     wait_for_setup([new_name])
 
     new = [vm for vm in list_vms() if vm.name == new_name]
@@ -559,9 +593,10 @@ def parse_args() -> argparse.Namespace:
                         help="GitHub deploy key installed on each VM so participants can push "
                              "their answers, as with deploy_runpod.py (default: read-only clone)")
     create.add_argument("--branch", default=DEFAULT_BRANCH, help="repo branch to clone (default: main)")
-    create.add_argument("--zone", help="default: "
-                        + ", ".join(sorted({c.zone for c in DAYS.values()}))
-                        + " (near SF); for London use europe-west2-b")
+    create.add_argument("--zone",
+                        help="zones to try in order, comma-separated (default: "
+                             f"{','.join(DEFAULT_ZONES)}, near SF; for London: "
+                             "europe-west2-b,europe-west2-a)")
     create.add_argument("--machine-type", help="override the day's default machine type")
     create.add_argument("--ssh-source-ranges",
                         help="comma-separated CIDRs allowed to SSH in, e.g. the venue's "
@@ -583,7 +618,8 @@ def parse_args() -> argparse.Namespace:
 
     replace = commands.add_parser("replace", help="swap a broken VM for a fresh one, same settings")
     replace.add_argument("name")
-    replace.add_argument("--zone", help="create the new VM here (default: the old VM's zone)")
+    replace.add_argument("--zone", help="zones to try in order, comma-separated (default: the "
+                                        "old VM's zone, then the others in its region)")
     replace.add_argument("--yes", "-y", action="store_true", help="skip the confirmation")
     replace.set_defaults(func=cmd_replace)
 

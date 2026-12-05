@@ -274,10 +274,9 @@ Participants log in as `participant` (sudo, Docker) with the shared key, and wor
 in `~/aisb`. With `--git-private-key` they push their answers as on the RunPod
 days. Every VM deletes itself after 5 days of running, in case nobody deletes it.
 
-VMs go to Oregon (`us-west1-b`) by default, close to the SF venue. **For London,
-add `--zone europe-west2-b`** to every `create`. Both zones have L4 GPUs, so one
-region serves both days. If a zone is out of L4s, fall back to `us-west1-a` or
-`us-central1-a` (SF), `europe-west2-a` or `europe-west4-a` (London).
+VMs go to Oregon (`us-west1`) by default, close to the SF venue. **For London,
+add `--zone europe-west2-b,europe-west2-a`** to every `create`. Zones often run
+out of L4s, so `create` and `replace` try the listed zones in turn.
 
 ### Prerequisites
 
@@ -330,9 +329,8 @@ python instructor_setup/deploy_gcp.py replace aisb-day2-03   # fresh VM, same se
 ```
 
 `replace` creates the new VM (next number, new IP) and deletes the old one only once
-the new one is ready. If the zone is out of L4s (`ZONE_RESOURCE_POOL_EXHAUSTED`),
-retry `create` or `replace` with a fallback `--zone` from above. GCP may
-restart a Day 7 VM for host maintenance, which changes its IP; `status` shows it.
+the new one is ready. GCP may restart a Day 7 VM for host maintenance, which
+changes its IP; `status` shows it.
 
 ### Security notes
 
