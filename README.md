@@ -77,7 +77,9 @@ Each section folder also contains a `*_solution.py` file (for example `section1_
 
 <details>
 <summary>Using Python cells</summary>
+
 If you add more code at the bottom of the file and follow it with another `# %%`, this will create another cell which can be run independently in the same session. Cells can be run many times and in any order you choose; the session will maintain variables and state until it is restarted. 
+
 </details>
 
 ### Using git

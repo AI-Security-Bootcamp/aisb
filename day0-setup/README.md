@@ -14,8 +14,8 @@ The Day 0 prerequisite check verifies your environment setup.
 
 ### Connecting to your RunPod machine
 
-All exercises run on a remote RunPod machine provided. Set up VS Code to connect to
-the machine over SSH:
+Use these steps for the RunPod machine provided by the instructors. For other
+lab hosts, follow the section's setup instructions.
 
 On your local machine
 
@@ -95,7 +95,9 @@ The instructions will contain code snippets you need to complete. Add a new `# %
 
 <details>
 <summary>Using Python cells</summary>
+
 If you add more code at the bottom of the file and follow it with another `# %%`, this will create another cell which can be run independently in the same session. Cells can be run many times and in any order you choose; the session will maintain variables and state until it is restarted.
+
 </details>
 
 ### Using git

@@ -1,10 +1,10 @@
-### Overview
+# Prerequisites
 
 This bootcamp is intensive and fast-paced.  **The bootcamp does not teach programming or command-line basics**; you're expected to arrive with these skills already in place.
 
-If you're unsure whether you're ready, use the self-assessment tests below. If you can answer most questions confidently and complete the practical exercises without significant struggle, you're good to go. If not, invest time in the learning resources before the bootcamp starts.
+Complete the [prerequisites doc](https://docs.google.com/document/d/1z6a5HQhstpTxYKxjVo5oBzOOW9Yfs9Lt1swc4_pgQNo/edit?usp=sharing). Use the checks below to identify gaps.
 
-### ✅ Required Prerequisites
+## Assumed foundations
 
 <details open>
 <summary><b>🖥️ VS Code or Similar IDE</b></summary>
@@ -78,8 +78,41 @@ If you're unsure whether you're ready, use the self-assessment tests below. If y
 
 </details>
 
+<details open>
+<summary><b>Shell and SSH</b></summary>
 
-### 📊 Self-Assessment Summary
+**Self-check:** Connect using a supplied host, port, username, and SSH key; set the
+key's permissions and distinguish local from remote commands.
+
+**Reference:** [Remote-SSH guide](https://code.visualstudio.com/docs/remote/ssh#_connect-to-a-remote-host).
+
+</details>
+
+## Expected prior exposure
+
+You can consult references during the labs. Each section's README lists its required background.
+
+<details open>
+<summary><b>Docker</b></summary>
+
+**Self-check:** Identify the image and host mounts in a `docker run` command;
+inspect a container with `docker ps` and `docker logs`.
+
+**Reference:** [Running containers](https://docs.docker.com/engine/containers/run/).
+
+</details>
+
+<details open>
+<summary><b>PyTorch</b></summary>
+
+**Self-check:** Identify tensor shapes, devices, and dtypes; write and explain the
+`zero_grad` → forward → loss → `backward` → `step` sequence.
+
+**Required background:** the [PyTorch 60-Minute Blitz](https://docs.pytorch.org/tutorials/beginner/blitz/index.html).
+
+</details>
+
+## Self-Assessment Summary
 
 <details open>
 <summary>Self-Assessment Summary</summary>
@@ -89,10 +122,12 @@ Use this checklist to gauge your readiness:
 - [ ] I can write and debug Python code with confidence
 - [ ] I can use Git for version control (commit, push, branches)
 - [ ] I have VS Code (or similar IDE) set up with Python support
+- [ ] I can use a shell and connect to a remote host with SSH
+- [ ] I can run and inspect a Docker container
+- [ ] I can follow a PyTorch training loop
 </details>
 
-### Setup
-All exercises run on a remote RunPod machine provided by the instructors, with
-the repository and its dependencies already installed. Follow the
-[Day 0 setup guide](day0-setup/README.md#connecting-to-your-runpod-machine) to
-connect to it with VS Code.
+## Connection instructions
+
+Use the [Day 0 guide](day0-setup/README.md#connecting-to-your-runpod-machine)
+for RunPod access and each section's setup instructions for other environments.
