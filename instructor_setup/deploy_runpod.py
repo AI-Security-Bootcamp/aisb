@@ -155,14 +155,14 @@ def light_setup_commands(days: list[str] | None) -> list[str] | None:
 # LIGHT_SETUP_DAYS. The per-day file is comprehensive (it re-lists torch etc.,
 # already satisfied on the pod, so those are no-ops).
 #
-# NOTE on Day 5: its file pins datasets==3.6.0 (the fine-tuning pin, which
-# CONFLICTS with the datasets>=4.4.2 control-arena wants -- never co-locate day 5
+# NOTE on Day 4: its file pins datasets==3.6.0 (the fine-tuning pin, which
+# CONFLICTS with the datasets>=4.4.2 control-arena wants -- never co-locate day 4
 # with day 2) and vllm==0.6.3. vLLM has no wheel on some hosts and must never
 # abort provisioning, so gpu_extra_setup_commands installs everything EXCEPT the
 # vllm line normally, then vllm best-effort (see requirements-vllm.txt).
 GPU_DAY_REQUIREMENTS: dict[str, str] = {
-    "5": "5.1-model-editing/requirements.txt",
-    "6": "6.1-adversarial-vision/requirements.txt",
+    "4": "4.1-model-editing/requirements.txt",
+    "5": "5.1-adversarial-vision/requirements.txt",
 }
 
 
@@ -183,10 +183,10 @@ def gpu_extra_setup_commands(days: list[str] | None) -> list[str] | None:
         # Everything except any vllm line -- a hard install (aborts on failure).
         f"grep -ivE '^[[:space:]]*vllm' {req} | pip install -r /dev/stdin",
         # The vllm line, if present, best-effort so a missing wheel never fails
-        # provisioning (only the optional Section 5.4 needs it).
+        # provisioning (only the optional Section 4.4 needs it).
         f"vllm_req=$(grep -iE '^[[:space:]]*vllm' {req} || true); "
         f"[ -n \"$vllm_req\" ] && (pip install \"$vllm_req\" || "
-        f"echo 'WARNING: vllm install failed (optional; only Section 5.4 needs it)') || true",
+        f"echo 'WARNING: vllm install failed (optional; only Section 4.4 needs it)') || true",
     ]
 
 # How long to wait for sshd inside a pod. A host that already has DOCKER_IMAGE
@@ -717,7 +717,7 @@ def run_setup_pod(
         )
     else:
         # Base GPU setup (Day 3 deps, GPU check, model cache), plus any extra
-        # requirements a specific GPU day needs on top of it (e.g. Day 5).
+        # requirements a specific GPU day needs on top of it (e.g. Day 4).
         extra = gpu_extra_setup_commands(days) or []
         extra_lines = "".join(f"{c}\n" for c in extra)
         label = "setup/setup_pod.sh"
@@ -760,7 +760,7 @@ def write_pod_env(
     """Write a temporary {repo_dir}/.env with the secrets a test run needs.
 
     OpenRouter key: the API-only days (1, 2) call aisb_utils/env.load_dotenv(),
-    which reads this .env. HF token: gated-model days (e.g. 5.4) need it in the
+    which reads this .env. HF token: gated-model days (e.g. 4.4) need it in the
     environment for huggingface_hub -- run_test_solutions sources this .env
     before the run so HF_TOKEN is exported, not merely present on disk.
 
@@ -852,7 +852,7 @@ def run_test_solutions(
     setup_lines = "".join(f"{cmd}\n" for cmd in setup_cmds)
 
     # Per-section timeout inside test_solutions.py (its own DEFAULT_TIMEOUT is
-    # 1800s). The long fine-tuning sections (e.g. 5.4) can exceed that, so allow
+    # 1800s). The long fine-tuning sections (e.g. 4.4) can exceed that, so allow
     # overriding it. When raised, also widen the whole-run SSH cap below so the
     # outer pod_exec does not kill the run before the per-section budget is spent.
     timeout_flag = f" --timeout {section_timeout}" if section_timeout else ""
@@ -1411,7 +1411,7 @@ def main():
         type=str,
         default=None,
         help="HuggingFace token for --test-solutions on days that load a gated "
-             "model (e.g. Section 5.4). Written to the same temporary .env, "
+             "model (e.g. Section 4.4). Written to the same temporary .env, "
              "sourced into the run so HF_TOKEN reaches huggingface_hub, and "
              "deleted afterwards. Falls back to the HF_TOKEN env var. The token's "
              "account must have accepted the gated model's license.",
@@ -1529,7 +1529,7 @@ def main():
 
         # The API-only days need an OpenRouter key; take it from the flag or env.
         openrouter_key = args.openrouter_key or os.environ.get("OPENROUTER_API_KEY")
-        # HF token for gated-model days (e.g. 5.4). Flag first, then env var.
+        # HF token for gated-model days (e.g. 4.4). Flag first, then env var.
         hf_token = args.hf_token or os.environ.get("HF_TOKEN")
         # --all tests everything, so it can't map to a single day's light deps.
         setup_days = None if args.all else args.days
