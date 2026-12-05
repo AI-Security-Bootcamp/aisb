@@ -67,11 +67,8 @@ huggingface-cli login
 export HF_TOKEN=...
 ```
 
-Extra packages required for this exercise:
-
-```bash
-pip install peft vllm
-```
+At the bootcamp, use the prepared environment. For your own GPU host, follow
+[Self-study setup](README.md#self-study-setup) for the pinned PEFT/vLLM environment.
 
 ### Setup
 

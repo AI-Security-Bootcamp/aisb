@@ -67,11 +67,17 @@ before building the next one.
 
 <details><summary>RunPod setup (self-study only; skip if your pod is pre-configured)</summary><blockquote>
 
-1. Create a RunPod GPU pod (RTX 4090 or similar, 24 GB VRAM)
-2. Use image `runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04`
-3. Install dependencies: `pip install transformers accelerate scikit-learn tqdm`
-4. Set environment variable: `export HF_HOME=/workspace/model-cache`
-5. Upload this file to the pod and open in Jupyter
+The documented RunPod configuration is a 24 GB GPU with image
+`runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04`.
+Clone the whole repository so `day3_setup.py` and `aisb_utils` are available.
+From the repository root, in your Python environment:
+
+```bash
+python -m pip install -r 3.1-tokenization/requirements.txt
+export HF_HOME="$HOME/.cache/huggingface"
+```
+
+Select that interpreter in VS Code and keep your answer file in `3.3-guardrails`.
 
 </blockquote></details>
 
@@ -99,8 +105,8 @@ if torch.cuda.is_available():
     print(f'VRAM: {torch.cuda.get_device_properties(0).total_memory / 1e9:.1f} GB')
 
 
-os.environ['HF_HOME'] = '/workspace/model-cache'
-os.environ['TRANSFORMERS_CACHE'] = '/workspace/model-cache'
+os.environ.setdefault('HF_HOME', '/workspace/model-cache')
+os.environ['TRANSFORMERS_CACHE'] = os.environ['HF_HOME']
 CACHE = os.getenv('TRANSFORMERS_CACHE')
 
 # The only model this section uses (Qwen/Qwen3-4B) is loaded by `day3_setup`

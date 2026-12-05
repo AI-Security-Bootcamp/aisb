@@ -3,7 +3,7 @@
 
 This controlled lab examines CVE-2025-23266 (NVIDIAScape) as a trust-boundary
 failure between an untrusted GPU container and a privileged host runtime hook.
-Run it only on the provided disposable course environment.
+Use the provided disposable course environment or your own disposable lab host.
 
 ## Table of Contents
 
@@ -192,9 +192,10 @@ sudo rm /tmp/output-{yourname}
 
 ### Host setup (for self-testing)
 
-If you are not on the lab VM, install a vulnerable toolkit, use a runtime stack
-that preserves hook environment inheritance, and enable hook mode. See
-`module1/setup.txt` for commands.
+For self-study, use a disposable NVIDIA GPU host matching the tested stack below.
+The [host setup commands](module1/setup.txt) install the toolkit and configure hook
+mode. The lab needs control of the host runtime; an ordinary RunPod container is
+not sufficient.
 
 Known-good tested versions:
 
