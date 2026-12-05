@@ -10,6 +10,11 @@ datasets==3.6.0
 peft==0.13.2
 vllm==0.6.3
 inspect-ai==0.3.244
+# inspect-ai does not cap agent-client-protocol either. Its 1.0 release removed
+# acp.helpers, which inspect-ai 0.3.244 imports on `import inspect_ai`, so a
+# fresh install fails with "No module named 'acp.helpers'". 0.12.1 is the last
+# release that has it.
+agent-client-protocol<1.0
 jaxtyping
 numpy>=1.26,<3
 matplotlib

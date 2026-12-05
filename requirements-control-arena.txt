@@ -24,6 +24,11 @@ inspect-ai==0.3.244
 # through inspect hangs silently -- an eval sits at "0/100 steps" with no request
 # ever issued and no error. Downgrading to 2.54.0 fixes it, so cap it here.
 openai==2.54.0
+# inspect-ai does not cap agent-client-protocol either. Its 1.0 release removed
+# acp.helpers, which inspect-ai 0.3.244 imports on `import inspect_ai`, so a
+# fresh install fails with "No module named 'acp.helpers'". 0.12.1 is the last
+# release that has it.
+agent-client-protocol<1.0
 matplotlib
 nest_asyncio2>=1.7.2  # maintained fork; inspect-ai 0.3.244+ depends on this, not nest_asyncio
 numpy>=1.26,<3
