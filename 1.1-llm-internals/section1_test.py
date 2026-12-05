@@ -4,13 +4,11 @@ import os
 sys.path.append(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 
 import json
-import math
 import os
 import sys
 from collections.abc import Callable
 from pathlib import Path
 from openai import OpenAI
-from openai.types.chat import ChatCompletionMessageParam
 from aisb_utils import report
 from aisb_utils.env import load_dotenv
 from transformers import AutoTokenizer
@@ -21,10 +19,7 @@ SAMPLE_CONVERSATION: list[dict] = [
         "role": "system",
         "content": "You are a helpful assistant that answers questions about weather.",
     },
-    {
-        "role": "user",
-        "content": "What's the weather in London?"
-    },
+    {"role": "user", "content": "What's the weather in London?"},
     {
         "role": "assistant",
         "content": None,
@@ -68,8 +63,7 @@ def test_serialization(solution: Callable[[list[dict]], str]):
     # Tool message uses the full tag with tool_call_id
     expected_tool_tag = "<|im_start|>tool(tool_call_id=call_abc123)"
     assert expected_tool_tag in result, (
-        f"Expected tool tag '{expected_tool_tag}' in result, but not found. "
-        f"Got: {result!r}"
+        f"Expected tool tag '{expected_tool_tag}' in result, but not found. Got: {result!r}"
     )
 
     # Messages are closed

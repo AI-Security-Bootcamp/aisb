@@ -404,9 +404,10 @@ def install_git_key(ip: str, key_path: str, ssh_key: str | None = None) -> bool:
         "GIT_KEY_EOF\n"
         "chmod 600 ~/.ssh/id_github\n"
         "touch ~/.ssh/config && chmod 600 ~/.ssh/config\n"
-        # Drop any github.com block from a previous run before appending ours,
-        # so re-provisioning does not stack duplicate entries.
-        "grep -q 'Host github.com' ~/.ssh/config || cat >> ~/.ssh/config <<'SSH_CFG_EOF'\n"
+        # Append our github.com block once, so re-provisioning does not stack
+        # duplicates. Match on our IdentityFile line, not any github.com block:
+        # an unrelated block left by the image must not stop ours being added.
+        "grep -q 'IdentityFile ~/.ssh/id_github' ~/.ssh/config || cat >> ~/.ssh/config <<'SSH_CFG_EOF'\n"
         "Host github.com\n"
         "    HostName github.com\n"
         "    User git\n"

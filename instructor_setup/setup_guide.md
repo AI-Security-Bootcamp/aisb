@@ -6,15 +6,16 @@ which day.
 
 | Day | Sections | Backend | Script |
 | --- | --- | --- | --- |
-| 1 | 1.1 – 1.4 | RunPod (API-only, lightweight) | `deploy_runpod.py` |
+| 1 | 1.1 – 1.5 | RunPod (API-only, lightweight) | `deploy_runpod.py` |
 | 2 | 2.1 – 2.4 | GCP VMs (CPU, Docker) | `deploy_gcp.py --day 2` |
 | 3 | 3.1 – 3.5 | RunPod (GPU) | `deploy_runpod.py` |
+| 4 | 4.1 – 4.4 | RunPod (GPU) | `deploy_runpod.py` |
 | 5 | 5.1 – 5.4 | RunPod (GPU) | `deploy_runpod.py` |
-| 6 | 6.1 – 6.4 | RunPod (GPU) | `deploy_runpod.py` |
-| 7 | 7.1 – 7.4 | GCP VMs (GPU, vulnerable stack) | `deploy_gcp.py --day 7` |
+| 6 | 6.1 – 6.2 | 6.1: the bootcamp's GPU lab servers; 6.2: RunPod | see [Day 6](#6-day-6--lab-servers-and-runpod) |
+| 7 | 7.1 – 7.3 | 7.2: GCP VMs (GPU, vulnerable stack); 7.3: RunPod | `deploy_gcp.py --day 7` |
 
-> **Days 1 and 2 must not share a pod.** Their dependency stacks conflict. Deploy
-> separate fleets, or re-provision between days.
+> **Day 2 never runs on pods:** its sandboxes need Docker, so `deploy_runpod.py`
+> refuses `--day 2`. Use `deploy_gcp.py --day 2`.
 
 ---
 
@@ -28,7 +29,7 @@ Create a `.env` file in the repo root (it is gitignored):
 OPENROUTER_API_KEY=sk-or-v1-...
 RUNPOD_API_KEY=...
 LAMBDA_API_KEY=...          # only if using Lambda Cloud
-HF_TOKEN=hf_...             # needed for Day 5 gated models
+HF_TOKEN=hf_...             # needed for Day 4 gated models
 ```
 
 ### 0.2 SSH key
@@ -221,10 +222,48 @@ python instructor_setup/deploy_runpod.py \
 
 ---
 
-## 4. Day 5 — RunPod (GPU)
+## 4. Day 4 — RunPod (GPU)
 
-Re-use the GPU fleet from Day 3 or deploy a fresh one. Day 5 has long-running
+Re-use the GPU fleet from Day 3 or deploy a fresh one. Day 4 has long-running
 fine-tuning sections; raise `--section-timeout` accordingly.
+
+### Deploy (if needed)
+
+```bash
+python instructor_setup/deploy_runpod.py \
+    --count 12 --day 4 \
+    --ssh-key ~/.ssh/aisb_key \
+    --git-private-key ~/.ssh/aisb_key
+```
+
+### Verify (all pods, skipping 4.4)
+
+```bash
+python instructor_setup/deploy_runpod.py \
+    --test-solutions --day 4 --parallel \
+    --ssh-key ~/.ssh/aisb_key \
+    --git-private-key ~/.ssh/aisb_key \
+    --hf-token hf_xxx \
+    --section-timeout 5400 \
+    --skip 4.4
+```
+
+### Verify (single pod)
+
+```bash
+python instructor_setup/deploy_runpod.py \
+    --test-solutions --day 4 \
+    --ssh-key ~/.ssh/aisb_key \
+    --git-private-key ~/.ssh/aisb_key \
+    --hf-token hf_xxx \
+    --section-timeout 5400 \
+    --skip 4.4 \
+    --pod <POD_ID>
+```
+
+---
+
+## 5. Day 5 — RunPod (GPU)
 
 ### Deploy (if needed)
 
@@ -235,60 +274,32 @@ python instructor_setup/deploy_runpod.py \
     --git-private-key ~/.ssh/aisb_key
 ```
 
-### Verify (all pods, skipping 5.4)
+### Verify
 
 ```bash
 python instructor_setup/deploy_runpod.py \
     --test-solutions --day 5 --parallel \
     --ssh-key ~/.ssh/aisb_key \
-    --git-private-key ~/.ssh/aisb_key \
-    --hf-token hf_xxx \
-    --section-timeout 5400 \
-    --skip 5.4
-```
-
-### Verify (single pod)
-
-```bash
-python instructor_setup/deploy_runpod.py \
-    --test-solutions --day 5 \
-    --ssh-key ~/.ssh/aisb_key \
-    --git-private-key ~/.ssh/aisb_key \
-    --hf-token hf_xxx \
-    --section-timeout 5400 \
-    --skip 5.4 \
-    --pod <POD_ID>
-```
-
----
-
-## 5. Day 6 — RunPod (GPU)
-
-### Deploy (if needed)
-
-```bash
-python instructor_setup/deploy_runpod.py \
-    --count 12 --day 6 \
-    --ssh-key ~/.ssh/aisb_key \
-    --git-private-key ~/.ssh/aisb_key
-```
-
-### Verify
-
-```bash
-python instructor_setup/deploy_runpod.py \
-    --test-solutions --day 6 --parallel \
-    --ssh-key ~/.ssh/aisb_key \
     --git-private-key ~/.ssh/aisb_key
 ```
 
 ---
 
-## 6. Day 7 — GCP VMs (GPU)
+## 6. Day 6 — lab servers and RunPod
+
+- **6.1 (power side channels)** runs on the bootcamp's own GPU servers with the
+  measurement hardware, not on RunPod; see
+  [6.1-side-channel-monitoring/README.md](../6.1-side-channel-monitoring/README.md).
+- **6.2 (swarm analysis)** only calls an LLM API: re-use the RunPod fleet.
+
+---
+
+## 7. Day 7 — GCP VMs (GPU)
 
 The NVIDIAScape lab escapes from a GPU container to its host, so each pair gets a
 GPU VM with the deliberately vulnerable stack from
-`7.3-nvidia-container-toolkit/module1/setup.txt` (`7.2-…` on `main`).
+`7.2-nvidia-container-toolkit/module1/setup.txt`. 7.3 (GPU RowHammer) is a Python
+simulator: re-use the RunPod fleet.
 
 ### Deploy (~15 minutes, including a reboot for the driver)
 
@@ -313,7 +324,7 @@ Delete the VMs as soon as the lab ends: they are vulnerable by design.
 
 ---
 
-## 7. Common operations
+## 8. Common operations
 
 ### Re-provision pods after an interrupted deploy
 
@@ -375,7 +386,7 @@ python instructor_setup/deploy_gcp.py status      # verify nothing left
 | Flag | Purpose |
 | --- | --- |
 | `--count N` | Create N new pods |
-| `--day N` | Setup profile (1/2 = lightweight API-only; 3+ = full GPU) |
+| `--day N` | Setup profile (1 = lightweight API-only; 3+ = full GPU; 2 = refused, use GCP) |
 | `--ssh-key` | Private key for SSH access to pods/VMs |
 | `--git-private-key` | Private key installed on pods to clone the repo |
 | `--list` | List running pods with connection info |
