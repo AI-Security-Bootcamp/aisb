@@ -61,8 +61,6 @@ Please review the [prerequisites](PREREQUISITES.md) and the [Day 0 setup guide](
 ## In-person instructions
 If you're attending the bootcamp in person, you will spend most of the days pair programming with your assigned partner on the exercises for the given day.
 
-Before the first day, make sure you have completed the instructions in the [Day 0 setup guide](day0-setup/README.md).
-
 
 ### Completing exercises
 Each content day is split into numbered section folders named `X.Y-topic`, where `X` is the day and `Y` is the section. Follow the section links in the curriculum overview above; `1.0-readings` contains Day 1 pre-reading. Day 4 content is under development. Start with each section folder's `README.md`: it explains what the section assumes, what you should learn, and which pre-reading and reference resources will help. Then open the `*_instructions.md` file for the exercises. We recommend you open it in your IDE and view the markdown (right-click and select "Open Preview" in VS Code).
