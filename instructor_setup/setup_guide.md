@@ -7,11 +7,11 @@ which day.
 | Day | Sections | Backend | Script |
 | --- | --- | --- | --- |
 | 1 | 1.1 – 1.4 | RunPod (API-only, lightweight) | `deploy_runpod.py` |
-| 2 | 2.1 – 2.4 | GCP VMs (API-only) | `day2_setup/setup_day2.py` |
+| 2 | 2.1 – 2.4 | GCP VMs (CPU, Docker) | `deploy_gcp.py --day 2` |
 | 3 | 3.1 – 3.5 | RunPod (GPU) | `deploy_runpod.py` |
 | 5 | 5.1 – 5.4 | RunPod (GPU) | `deploy_runpod.py` |
 | 6 | 6.1 – 6.4 | RunPod (GPU) | `deploy_runpod.py` |
-| 7 | 7.1 – 7.4 | GCP VMs (manual) | manual SSH setup |
+| 7 | 7.1 – 7.4 | GCP VMs (GPU, vulnerable stack) | `deploy_gcp.py --day 7` |
 
 > **Days 1 and 2 must not share a pod.** Their dependency stacks conflict. Deploy
 > separate fleets, or re-provision between days.
@@ -48,16 +48,73 @@ once the cohort ends.
 > **Security note:** participants have root on their pods and can read the deploy
 > key. Keep it read-only and short-lived.
 
-### 0.3 Instance list (Day 2 only)
+### 0.3 GCP project (Days 2 and 7)
 
-Day 2 runs on pre-provisioned GCP VMs. List their addresses in
-`instructor_setup/day2_setup/instance.txt`, one per line as `user@host`:
+Install the [Google Cloud CLI](https://cloud.google.com/sdk/docs/install), sign in
+with an account that has Compute Admin on the bootcamp project, and select it:
 
+```bash
+gcloud auth login
+gcloud config set project <PROJECT_ID>
+gcloud services enable compute.googleapis.com
 ```
-participant@34.60.180.171
-participant@35.188.39.150
-...
+
+Request quota in the cohort's region (`us-west1` for SF, `europe-west2` for London)
+well before the cohort; the [README](README.md#prerequisites-1) lists the values.
+
+### 0.4 Variant: a coding agent runs the GCP setup
+
+A coding agent (e.g. Claude Code on the web) can run `deploy_gcp.py`. It cannot
+sign in through a browser, so it uses a **service account**.
+
+**1. Create the service account and a key** (once, as a project owner):
+
+```bash
+gcloud services enable compute.googleapis.com   # Compute Admin cannot enable APIs
+gcloud iam service-accounts create aisb-deployer
+gcloud projects add-iam-policy-binding <PROJECT_ID> \
+    --member="serviceAccount:aisb-deployer@<PROJECT_ID>.iam.gserviceaccount.com" \
+    --role="roles/compute.admin"
+gcloud iam service-accounts keys create aisb-deployer-key.json \
+    --iam-account="aisb-deployer@<PROJECT_ID>.iam.gserviceaccount.com"
 ```
+
+**2. Give the agent its secrets as environment variables** (on the web: the cloud
+environment menu → Edit; a new session picks them up). Never paste them into a chat.
+
+| Variable | Value |
+| --- | --- |
+| `GCP_SA_KEY_JSON` | contents of `aisb-deployer-key.json` |
+| `OPENROUTER_API_KEY` | the bootcamp's OpenRouter key (Day 2) |
+| `AISB_GIT_PRIVATE_KEY` | the private deploy key, for `--git-private-key` (the agent writes it to a mode-600 file) |
+
+For `--ssh-key`, the public key file `aisb_key.pub` is enough. Run `test` from your
+laptop: it needs the private key and outbound SSH.
+
+**3. The agent signs in once:**
+
+```bash
+printf '%s' "$GCP_SA_KEY_JSON" > /tmp/aisb-sa.json
+gcloud auth activate-service-account --key-file=/tmp/aisb-sa.json
+gcloud config set project <PROJECT_ID>
+rm /tmp/aisb-sa.json
+```
+
+In Claude Code's cloud containers, prefix every `deploy_gcp.py` command with
+`env -u CLOUDSDK_AUTH_ACCESS_TOKEN`: the container sets it to a placeholder that
+overrides the service account.
+
+**4. Ask for the deployment**, e.g.:
+
+> Use `instructor_setup/deploy_gcp.py` to create 12 Day 2 VMs. Confirm with me
+> before anything billable, then run `create --yes --no-wait` and check `status`
+> every few minutes until every VM is ready or failed. Finish with the table.
+
+`--yes` is needed because an agent cannot answer the confirmation prompt, and
+`--no-wait` because `create` otherwise waits longer than an agent lets one command run.
+
+**5. After the cohort**, have the agent run `delete --all`, then delete the key
+(`gcloud iam service-accounts keys list` / `keys delete`) and the environment variables.
 
 ---
 
@@ -92,49 +149,38 @@ python instructor_setup/deploy_runpod.py --list --ssh-key ~/.ssh/aisb_key
 
 ## 2. Day 2 — GCP VMs
 
-Day 2 uses its own script because it targets a fleet of GCP VMs listed in
-`instance.txt` rather than RunPod pods.
+Day 2 runs ControlArena evaluations in Docker sandboxes, which a RunPod pod cannot
+host, so each pair gets a GCP VM.
 
-### Deploy (clone repo, install deps, write .env)
-
-```bash
-python instructor_setup/day2_setup/setup_day2.py \
-    --ssh-key ~/.ssh/aisb_key \
-    --git-private-key ~/.ssh/aisb_key
-```
-
-### Verify (smoke test — catches broken imports/missing keys in a few minutes)
+### Deploy (Docker, repo, `.venv-day2`, `.env`; ~10 minutes)
 
 ```bash
-python instructor_setup/day2_setup/setup_day2.py \
-    --test-solutions \
-    --ssh-key ~/.ssh/aisb_key \
-    --git-private-key ~/.ssh/aisb_key \
-    --openrouter-key sk-or-v1-xxx
+python instructor_setup/deploy_gcp.py create --day 2 --count 12 \
+    --ssh-key ~/.ssh/aisb_key --git-private-key ~/.ssh/aisb_key
 ```
 
-### Verify (detailed — runs every section to completion, ~30+ min)
+VMs default to Oregon for SF. **London: add `--zone europe-west2-b,europe-west2-a`.**
 
-Use `--detail` before a cohort or after changing a Day 2 solution file. Section
-2.3 alone takes over half an hour.
+The OpenRouter key comes from `--openrouter-key`, `$OPENROUTER_API_KEY`, or the
+repo-root `.env`. `create` waits until every VM is ready, then prints the table.
+
+### Verify (runs every section to completion, ~1 hour)
+
+Run once before a cohort, or after changing a Day 2 solution file. One VM is
+enough: every VM already checked its own install during setup.
 
 ```bash
-python instructor_setup/day2_setup/setup_day2.py \
-    --test-solutions --detail \
-    --ssh-key ~/.ssh/aisb_key \
-    --git-private-key ~/.ssh/aisb_key \
-    --openrouter-key sk-or-v1-xxx
+python instructor_setup/deploy_gcp.py test aisb-day2-01 --ssh-key ~/.ssh/aisb_key
 ```
 
-### SSH to a specific VM
+### Hand out connection info
 
 ```bash
-ssh participant@34.60.180.171 -p 22 \
-    -i ~/.ssh/aisb_key \
-    -o StrictHostKeyChecking=no \
-    -o PasswordAuthentication=no \
-    -o IdentitiesOnly=yes
+python instructor_setup/deploy_gcp.py status --day 2 --ssh-key ~/.ssh/aisb_key
 ```
+
+Participants use the Day 0 SSH config with the VM's IP, `User participant`, and
+`Port 22`.
 
 ---
 
@@ -238,34 +284,32 @@ python instructor_setup/deploy_runpod.py \
 
 ---
 
-## 6. Day 7 — GCP VMs (manual)
+## 6. Day 7 — GCP VMs (GPU)
 
-Day 7 runs on dedicated GCP VMs that need a specific vulnerable software stack
-(NVIDIA Container Toolkit 1.17.7, pinned runc, etc.). These are set up manually
-rather than through the automated scripts.
+The NVIDIAScape lab escapes from a GPU container to its host, so each pair gets a
+GPU VM with the deliberately vulnerable stack from
+`7.3-nvidia-container-toolkit/module1/setup.txt` (`7.2-…` on `main`).
 
-### SSH to a Day 7 VM
-
-```bash
-ssh ubuntu@<VM_IP> \
-    -i ~/.ssh/aisb_key \
-    -o StrictHostKeyChecking=no \
-    -o UserKnownHostsFile=/dev/null \
-    -o PasswordAuthentication=no \
-    -o IdentitiesOnly=yes
-```
-
-### Provision
-
-Once connected, run the setup script from within the repo:
+### Deploy (~15 minutes, including a reboot for the driver)
 
 ```bash
-cd /path/to/aisb/7.3-nvidia-container-toolkit/module1
-sudo bash setup.txt
+python instructor_setup/deploy_gcp.py create --day 7 --count 12 \
+    --ssh-key ~/.ssh/aisb_key --git-private-key ~/.ssh/aisb_key
 ```
 
-See `7.3-nvidia-container-toolkit/module1/setup.txt` for the full known-good
-stack (Ubuntu 22.04, NVIDIA A10, driver 580, Docker 29, runc 1.1.0).
+**London: add `--zone europe-west2-b,europe-west2-a`.**
+
+A VM only reports `ready` after the reference exploit has escaped to its host;
+the script then removes that build so participants start from scratch. If a
+zone is out of L4 GPUs, `create` moves on to the next zone in the list.
+
+### Hand out connection info
+
+```bash
+python instructor_setup/deploy_gcp.py status --day 7 --ssh-key ~/.ssh/aisb_key
+```
+
+Delete the VMs as soon as the lab ends: they are vulnerable by design.
 
 ---
 
@@ -303,12 +347,23 @@ python instructor_setup/deploy_runpod.py \
     --git-private-key ~/.ssh/aisb_key
 ```
 
+### Replace a broken GCP VM (Days 2 and 7)
+
+```bash
+python instructor_setup/deploy_gcp.py logs aisb-day2-03      # why it failed
+python instructor_setup/deploy_gcp.py replace aisb-day2-03   # new VM first, then deletes the old
+```
+
 ### Tear down everything
 
 ```bash
 # RunPod
 python instructor_setup/deploy_runpod.py --stop-all
 python instructor_setup/deploy_runpod.py --list   # verify nothing left
+
+# GCP (Days 2 and 7)
+python instructor_setup/deploy_gcp.py delete --all
+python instructor_setup/deploy_gcp.py status      # verify nothing left
 
 # Revoke the GitHub deploy key
 ```
