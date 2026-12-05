@@ -290,14 +290,13 @@ region serves both days. If a zone is out of L4s, fall back to `us-west1-a` or
   | Quota | Day 2 | Day 7 | Scope |
   | --- | --- | --- | --- |
   | `CPUS` | 64 | 64 | region |
-  | `E2_CPUS` | 64 | – | region |
   | `NVIDIA_L4_GPUS` | – | 16 | region |
   | `IN_USE_ADDRESSES` | 16 | 16 | region |
   | `SSD_TOTAL_GB` | 800 | 800 | region |
   | `CPUS_ALL_REGIONS` | 64 | 64 | project |
   | `GPUS_ALL_REGIONS` | – | 16 | project |
 
-  New projects start far lower (e.g. 24 `E2_CPUS`, 8 IPs, 0 GPUs project-wide), and
+  New projects start far lower (e.g. 32 vCPUs and 0 GPUs project-wide, 8 IPs), and
   GPU increases can take days, so request early.
 - **Day 2:** an OpenRouter key: `--openrouter-key`, `$OPENROUTER_API_KEY`, or the
   repo-root `.env`.
