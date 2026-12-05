@@ -286,6 +286,8 @@ VS Code server extensions are pre-installed.
   (`gcloud auth login`) with **Compute Admin** on the project, and the Compute Engine
   API enabled (`gcloud services enable compute.googleapis.com`).
 - A project: `gcloud config set project PROJECT_ID`, or pass `--project` to every command.
+  To have a coding agent run the deployment with a service account instead, see
+  [setup guide §0.4](setup_guide.md#04-variant-a-coding-agent-runs-the-gcp-setup).
 - **Day 7:** quota for one L4 GPU per VM in the region (*IAM & Admin → Quotas*,
   `NVIDIA_L4_GPUS` and `GPUS_ALL_REGIONS`). New projects often start at 0, and
   increases can take a day or two, so request them early.
