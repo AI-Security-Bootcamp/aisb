@@ -1,6 +1,7 @@
 # Bootcamp pod provisioning
 
-Instructor workflow for provisioning RunPod pods for the bootcamp.
+Instructor workflow for provisioning RunPod pods for the bootcamp. Days 2 and 7 run
+on GCP VMs instead; see [GCP VMs (Days 2 and 7)](#gcp-vms-days-2-and-7).
 
 | File | Lives in | Runs on | Purpose |
 | --- | --- | --- | --- |
@@ -9,6 +10,8 @@ Instructor workflow for provisioning RunPod pods for the bootcamp.
 | `download_models.py` | `3.1-tokenization/setup/` | the pod | Fetch every tokenizer and model the exercises load |
 | `run_exercise.sh` | `3.1-tokenization/setup/` | the pod, by participants | `setup` re-runs provisioning after a failure |
 | `install_vscode_extensions.sh` | `3.1-tokenization/setup/` | the pod | Pre-install the VS Code *server* extensions (Python, Pylance, Jupyter) so Remote-SSH works on first connect |
+| `deploy_gcp.py` | `instructor_setup/` | your laptop | Create, check, replace, test, and delete the Day 2 and Day 7 GCP VMs |
+| `gcp_vm_setup.sh` | `instructor_setup/` | each GCP VM, at boot | Everything a Day 2 or Day 7 VM needs; reports progress back to `deploy_gcp.py` |
 
 See [3.1-tokenization/setup/README.md](../3.1-tokenization/setup/README.md) for how the
 pod-side scripts fit together and which invariants they depend on.
@@ -254,3 +257,105 @@ Verify nothing is left running:
 ```bash
 python instructor_setup/deploy_runpod.py --list
 ```
+
+## GCP VMs (Days 2 and 7)
+
+Two labs cannot run in a RunPod pod, because a pod is itself a container:
+
+- **Day 2** (AI control): ControlArena executes the agent's code in Docker sandboxes.
+- **Day 7** (7.2, NVIDIAScape): participants escape a GPU container to its host,
+  which needs a real host with a deliberately vulnerable container stack.
+
+`deploy_gcp.py` gives each pair its own VM. Each VM sets itself up at boot from
+`gcp_vm_setup.sh` and reports its progress back, so you never SSH in to provision.
+
+| | Day 2 | Day 7 |
+| --- | --- | --- |
+| VM | `e2-standard-4`, Ubuntu 24.04 | `g2-standard-4` (1x NVIDIA L4), Ubuntu 22.04 |
+| Gets | Docker, `~/aisb`, `.venv-day2`, `~/aisb/.env` with the OpenRouter key | NVIDIA driver, Docker, the vulnerable stack from `module1/setup.txt` |
+| Ready means | Docker runs and the Day 2 tests import cleanly | The reference exploit escaped to the host (then its build is removed) |
+| Setup time | ~10 minutes | ~15 minutes (includes a reboot for the driver) |
+
+Both days: participants log in as `participant` (passwordless sudo, in the `docker`
+group) with the shared key, the repo is cloned over HTTPS into `~/aisb`, and the
+VS Code server extensions are pre-installed.
+
+### Prerequisites
+
+- The [Google Cloud CLI](https://cloud.google.com/sdk/docs/install), signed in
+  (`gcloud auth login`) with **Compute Admin** on the project, and the Compute Engine
+  API enabled (`gcloud services enable compute.googleapis.com`).
+- A project: `gcloud config set project PROJECT_ID`, or pass `--project` to every command.
+- **Day 7:** quota for one L4 GPU per VM in the region (*IAM & Admin → Quotas*,
+  `NVIDIA_L4_GPUS` and `GPUS_ALL_REGIONS`). New projects often start at 0, and
+  increases can take a day or two, so request them early.
+- **Day 2:** an OpenRouter key, from `--openrouter-key`, `$OPENROUTER_API_KEY`, or
+  the repo-root `.env`.
+- The shared participant key (see the [setup guide](setup_guide.md#02-ssh-key)).
+  Only its public half goes on the VMs; nothing else is needed, because the repo is public.
+
+### Lifecycle
+
+```bash
+# Create one VM per pair and wait until every one is ready
+python instructor_setup/deploy_gcp.py create --day 2 --count 10 --ssh-key ~/.ssh/aisb_key
+
+# At any time: setup progress, IPs, and the SSH line to hand each pair
+python instructor_setup/deploy_gcp.py status --ssh-key ~/.ssh/aisb_key
+
+# Day 2 only: run every reference solution on one VM (about an hour, real API calls)
+python instructor_setup/deploy_gcp.py test aisb-day2-01 --ssh-key ~/.ssh/aisb_key
+
+# After the session
+python instructor_setup/deploy_gcp.py delete --day 2
+```
+
+`create` asks for confirmation (skip it with `--yes`), creates the network on first
+use, and continues the day's numbering: with `aisb-day2-01` to `-10` running,
+`--count 2` adds `-11` and `-12`. Ctrl-C while waiting only stops the waiting; the
+VMs keep setting up, and `status --wait` picks up again. Use `--branch` to try a
+content branch before it is merged.
+
+Participants connect as in the [Day 0 guide](../day0-setup/README.md), with
+`User participant` and `Port 22` in their SSH config instead of the RunPod values.
+
+### When a VM fails or breaks
+
+```bash
+python instructor_setup/deploy_gcp.py logs aisb-day2-03      # setup log, no SSH needed
+python instructor_setup/deploy_gcp.py replace aisb-day2-03   # same name and settings, new IP
+```
+
+`status` shows where a failed VM stopped (`failed: <step>`). The full log is also
+on the VM in `/var/log/aisb-setup.log`. Rebooting a VM re-runs the steps that did
+not finish.
+
+Common failures:
+
+- **`ZONE_RESOURCE_POOL_EXHAUSTED`** (usually Day 7): the zone is out of L4s. Retry
+  with another zone, e.g. `--zone us-central1-b`, `us-east4-a`, or `europe-west4-a`.
+- **`Quota ... exceeded`**: raise the quota named in the error, or create fewer VMs.
+
+### Security notes
+
+- **The VMs hold no GCP credentials** (`--no-service-account`). Participants are root
+  on them by design (on Day 7, that is the lab), and root on a VM with the default
+  service account could act on the whole project.
+- **The bootcamp network only allows SSH in**, and has no rule between VMs. Restrict
+  SSH to the venue with `--ssh-source-ranges 203.0.113.0/24` on `create`.
+- **The shared key reaches every VM.** Any participant can SSH into another pair's
+  VM. That is acceptable for throwaway VMs, but delete them after the session.
+- **The Day 2 OpenRouter key** is stored in the VM's metadata and in `~/aisb/.env`,
+  where participants need it. Deleting the VMs removes both.
+- **Day 7 VMs are deliberately vulnerable** (container toolkit 1.17.7, runc 1.1.0,
+  automatic upgrades disabled). Delete them as soon as the lab ends.
+
+### Tear down
+
+```bash
+python instructor_setup/deploy_gcp.py delete --all   # every bootcamp VM, plus the network
+python instructor_setup/deploy_gcp.py status         # verify nothing is left
+```
+
+`day2_setup/setup_day2.py` still works for Day 2 VMs created some other way: it
+provisions any hosts listed in `day2_setup/instance.txt` over SSH.
