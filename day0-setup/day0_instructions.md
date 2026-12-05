@@ -1,12 +1,14 @@
 
-# Day 0 — Setup Check
-Welcome to the AI Security Bootcamp! Let's start with a super simple exercise to test your setup.
+# Day 0 — Optional setup exercises
+After following the [setup guide](README.md), you can use these exercises to test
+the environment and try the Python-cell and Git workflow. Skip them if you're
+comfortable with the setup.
 
 ## Table of Contents
 
 - [Content & Learning Objectives](#content--learning-objectives)
-    - [1️⃣ Using requests library](#1️⃣-using-requests-library)
-    - [2️⃣ Git Workflow Practice](#2️⃣-git-workflow-practice)
+    - [Environment checks](#environment-checks)
+    - [Save your answers](#save-your-answers)
 - [Exercise 0.1: Create a file](#exercise-01-create-a-file)
     - [Common code](#common-code)
 - [Exercise 0.2: Test Prerequisites](#exercise-02-test-prerequisites)
@@ -17,16 +19,16 @@ Welcome to the AI Security Bootcamp! Let's start with a super simple exercise to
 - [Further Reading](#further-reading)
 
 ## Content & Learning Objectives
-### 1️⃣ Using requests library
-
-Practice information gathering using public APIs. In security, OSINT (Open Source Intelligence) is often the first step in understanding a target.
+### Environment checks
 
 > **Learning Objectives**
-> - Verify your Python environment works
-> - Practice making HTTP requests to real APIs
+> - Verify the Python environment and repository Git settings
+> - Confirm that you can run an answer file in the selected interpreter
 
-### 2️⃣ Git Workflow Practice
-Practice the git workflow you'll use throughout the bootcamp. This will help you get comfortable with the process of creating branches, committing changes, and pushing to the remote repository.
+### Save your answers
+
+> **Learning Objectives**
+> - Confirm that you can commit and push your answer file
 
 ## Exercise 0.1: Create a file
 > **Difficulty**: 1/5
@@ -44,11 +46,15 @@ Keep the `# %%` line in the code snippet to make it a Python code cell.
 
 # %%
 
-# Ensure the root directory is in the path for imports
-import os
 import sys
+from pathlib import Path
 
-sys.path.append(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+# Make the workspace root importable (so `from aisb_utils import report` works),
+# regardless of how deeply this file is nested.
+_root = next(p for p in Path(__file__).resolve().parents if (p / "aisb_utils").is_dir())
+if str(_root) not in sys.path:
+    sys.path.insert(0, str(_root))
+
 from aisb_utils import report
 
 # Common imports
@@ -65,9 +71,8 @@ After you paste the code snippet above to your answer file, **run the cell to en
 > **Difficulty**: 1/5
 > **Importance**: 5/5
 
-Verify your Python version, required Python packages, and local Git configuration on the remote machine.
-
-Copy-paste the code snippet below and run it to check your setup.
+Copy and run the code below to check the machine's Python version, required
+packages, and Git settings.
 
 
 ```python
@@ -190,7 +195,8 @@ Practice the git workflow you'll use throughout the bootcamp by running git comm
 
 ### Instructions
 
-Open a terminal in your IDE and run these commands one by one:
+Open a terminal in the repository root. For self-study, use your fork as the
+push destination.
 
 1. **Make sure you're on the main branch and have latest changes:**
    ```bash
@@ -206,8 +212,8 @@ Open a terminal in your IDE and run these commands one by one:
 
 3. **Stage and commit your changes:**
    ```bash
-   git add :/
-   git commit -m "Add git workflow test file"
+   git add day0-setup/day0_answers.py
+   git commit -m "Add Day 0 setup checks"
    ```
 
 4. **Push your branch to the remote repository:**
@@ -219,9 +225,10 @@ Open a terminal in your IDE and run these commands one by one:
 
 - ✅ All commands should run without errors
 - ✅ You should see confirmation messages for each step
-- ✅ If push fails, that's OK - you might not have write access yet
+- If push is denied, check that the remote is your fork, or ask an instructor
+  for access to the bootcamp repository.
 
 
 
 ## Further Reading
-If you still want to prepare more, make sure you went through the [bootcamp prerequisites](https://docs.google.com/document/d/1PZ6-hSKEoTENxyl4vTgsM4idc8AFEfsUZgupYebfCWQ/edit?usp=sharing)!
+Complete the [prerequisites document](https://docs.google.com/document/d/1z6a5HQhstpTxYKxjVo5oBzOOW9Yfs9Lt1swc4_pgQNo/edit?usp=sharing) before arrival.
