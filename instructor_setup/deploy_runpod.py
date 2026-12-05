@@ -40,7 +40,7 @@ from dotenv import dotenv_values
 # buffering keeps the two streams in sync.
 sys.stdout.reconfigure(line_buffering=True)
 
-# This script lives at <repo>/runpod_setup/deploy_runpod.py
+# This script lives at <repo>/instructor_setup/deploy_runpod.py
 PROJECT_ROOT = Path(__file__).resolve().parent.parent  # repo root
 DOTENV_PATH = PROJECT_ROOT / ".env"
 
@@ -108,24 +108,13 @@ VSCODE_EXT_SCRIPT = f"{SETUP_SECTION_DIR}/setup/install_vscode_extensions.sh"
 # the pod (relative paths resolve inside the cloned repo). Days not listed here
 # fall through to the full setup_pod.sh above.
 #
-# Day 1 is genuinely light (OpenRouter + small tokenizers). Day 2 is not a
-# subset of the full setup: control-arena's dependency stack conflicts with the
-# datasets pin in the main requirements, so it gets installed from its own
-# requirements file. On RunPod (system Python, no venv) control-arena also needs
-# blinker force-installed first -- see the header of requirements-control-arena.txt.
+# Day 1 is genuinely light (OpenRouter + small tokenizers). Day 2 is not here:
+# its ControlArena sandboxes need Docker, which a pod (itself a container)
+# cannot run, so it uses GCP VMs via deploy_gcp.py.
 LIGHT_SETUP_DAYS: dict[str, list[str]] = {
     "1": [
         "pip install --upgrade pip",
         "pip install -r 1.1-llm-internals/requirements.txt",
-        f"pip install {NOTEBOOK_TOOLING}",
-    ],
-    "2": [
-        "pip install --upgrade pip",
-        # control-arena pulls agentdojo -> flask -> blinker>=1.9; the apt-managed
-        # blinker 1.4 cannot be uninstalled by pip, so force a newer copy ahead
-        # of it (harmless on a pod that already has a recent blinker).
-        "pip install --ignore-installed blinker",
-        "pip install -r requirements-control-arena.txt",
         f"pip install {NOTEBOOK_TOOLING}",
     ],
 }
@@ -134,12 +123,9 @@ LIGHT_SETUP_DAYS: dict[str, list[str]] = {
 def light_setup_commands(days: list[str] | None) -> list[str] | None:
     """Return the pip commands for a lightweight day, or None for full setup.
 
-    Only a request for a *single* light day (exactly `--day 1` or `--day 2`)
-    takes the lightweight path. Anything else -- no day given, `--all`, any GPU
-    day, or a mix of days -- returns None so the caller runs the full setup.
-    Days 1 and 2 in particular must not share a pod: their dependency stacks
-    conflict, which is why a mixed request deliberately falls through to full
-    setup rather than trying to install both.
+    Only a request for a *single* light day (exactly `--day 1`) takes the
+    lightweight path. Anything else -- no day given, `--all`, any GPU day, or a
+    mix of days -- returns None so the caller runs the full setup.
     """
     if not days or len(days) != 1:
         return None
@@ -695,7 +681,7 @@ def run_setup_pod(
 ) -> bool:
     """Set up the pod after the repo is cloned.
 
-    For a single API-only day (`--day 1` or `--day 2`) this installs just that
+    For the API-only day (`--day 1`) this installs just that
     day's Python deps -- no GPU check, no model downloads -- which finishes in
     about a minute. For every other request (a GPU day, `--all`, no `--day`, or
     a mix of days) it runs the full setup_pod.sh, which installs Day 3's deps,
@@ -759,7 +745,7 @@ def write_pod_env(
 ) -> bool:
     """Write a temporary {repo_dir}/.env with the secrets a test run needs.
 
-    OpenRouter key: the API-only days (1, 2) call aisb_utils/env.load_dotenv(),
+    OpenRouter key: the API-only Day 1 calls aisb_utils/env.load_dotenv(),
     which reads this .env. HF token: gated-model days (e.g. 4.4) need it in the
     environment for huggingface_hub -- run_test_solutions sources this .env
     before the run so HF_TOKEN is exported, not merely present on disk.
@@ -845,7 +831,7 @@ def run_test_solutions(
         return -1
 
     # Install the day's own deps so --test-solutions works on any cloned pod:
-    # a single API-only day (1/2) gets its lightweight stack; a single GPU day
+    # the API-only day (1) gets its lightweight stack; a single GPU day
     # with extras (e.g. 5) gets those on top of whatever setup_pod.sh installed.
     # These lists are mutually exclusive per day, so concatenating is safe.
     setup_cmds = (light_setup_commands(days) or []) + (gpu_extra_setup_commands(days) or [])
@@ -1314,7 +1300,7 @@ def main():
         help="Provision pods that already exist instead of creating new ones. "
              "Targets the pods given with --pod, or every bootcamp pod if none "
              "are given. Idempotent: clones are pulled, setup re-runs. Honors "
-             "--day 1 / --day 2 for the lightweight API-only setup.",
+             "--day 1 for the lightweight API-only setup.",
     )
     parser.add_argument(
         "--pod",
@@ -1340,9 +1326,9 @@ def main():
         metavar="N",
         help="With --test-solutions: the day to test, e.g. --day 3 covers every "
              "3.x folder (repeatable). When creating or provisioning pods, a "
-             "single --day 1 or --day 2 runs the lightweight API-only setup "
-             "(no GPU check, no model downloads); any other value or mix runs "
-             "the full setup.",
+             "single --day 1 runs the lightweight API-only setup (no GPU check, "
+             "no model downloads); any other value or mix runs the full setup. "
+             "Day 2 runs on GCP VMs (deploy_gcp.py), not here.",
     )
     parser.add_argument(
         "--all",
@@ -1402,7 +1388,7 @@ def main():
         "--openrouter-key",
         type=str,
         default=None,
-        help="OpenRouter API key for --test-solutions on the API-only days (1, 2). "
+        help="OpenRouter API key for --test-solutions on the API-only Day 1. "
              "A temporary .env holding it is written to the pod for the run and "
              "deleted afterwards. Falls back to the OPENROUTER_API_KEY env var.",
     )
@@ -1432,6 +1418,12 @@ def main():
              f"clone {GIT_REPO_URL} into {GIT_CLONE_DIR}.",
     )
     args = parser.parse_args()
+
+    # Day 2's ControlArena sandboxes need Docker, which a pod cannot run.
+    if "2" in (args.days or []):
+        print("Error: Day 2 runs on GCP VMs, not RunPod pods (its sandboxes need Docker). "
+              "Use instructor_setup/deploy_gcp.py --day 2.", file=sys.stderr)
+        sys.exit(1)
 
     if args.git_private_key:
         if not os.path.isfile(args.git_private_key):

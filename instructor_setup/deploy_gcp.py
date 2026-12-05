@@ -299,6 +299,13 @@ def ensure_network(ssh_source_ranges: str | None) -> None:
                f"--source-ranges={ssh_source_ranges}")
 
 
+def zones_offering(machine_type: str, region: str) -> list[str]:
+    """The zones in a region that offer a machine type, sorted."""
+    output = gcloud("compute", "machine-types", "list",
+                    f"--filter=name={machine_type} AND zone~^{region}-", "--format=value(zone)")
+    return sorted(set(output.split()))
+
+
 def next_vm_names(day: str, count: int) -> list[str]:
     """Continue the day's numbering: with -01..-10 running, the next is -11."""
     taken = [int(m.group(1)) for vm in list_vms(day)
@@ -484,11 +491,11 @@ def cmd_replace(args: argparse.Namespace) -> None:
     meta = {item["key"]: item["value"] for item in inst["metadata"].get("items", [])}
     if "aisb-ssh-public-key" not in meta:
         sys.exit(f"{old.name} was not created by this script; delete it and use `create`.")
-    # Default: the old VM's zone, then the other zones in its region, which
-    # share its quota.
+    # Default: the old VM's zone, then the other zones in its region (they
+    # share its quota) that offer its machine type, e.g. have L4s for Day 7.
     region = old.zone.rsplit("-", 1)[0]
     zones = (args.zone.split(",") if args.zone else
-             [old.zone] + [z for z in DEFAULT_ZONES if z != old.zone and z.startswith(region)])
+             [old.zone] + [z for z in zones_offering(old.machine_type, region) if z != old.zone])
     new_name = next_vm_names(old.day, 1)[0]
 
     confirm(f"Create {new_name} in {zones[0]} to replace {old.name} ({old.ip}), "
@@ -620,7 +627,8 @@ def parse_args() -> argparse.Namespace:
     replace = commands.add_parser("replace", help="swap a broken VM for a fresh one, same settings")
     replace.add_argument("name")
     replace.add_argument("--zone", help="zones to try in order, comma-separated (default: the "
-                                        "old VM's zone, then the others in its region)")
+                                        "old VM's zone, then the others in its region that "
+                                        "offer its machine type)")
     replace.add_argument("--yes", "-y", action="store_true", help="skip the confirmation")
     replace.set_defaults(func=cmd_replace)
 

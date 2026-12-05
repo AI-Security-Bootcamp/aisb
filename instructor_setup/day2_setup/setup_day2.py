@@ -24,11 +24,12 @@ run every section to completion and judge it on its real exit code.
 
 Usage:
     # Provision the fleet: clone, install requirements, write the .env, verify.
-    python3 setup_day2.py --ssh-key ~/.ssh/aisb_key --git-private-key ~/.ssh/aisb_key
+    python3 setup_day2.py -f ~/aisb-day2-hosts.txt --ssh-key ~/.ssh/aisb_key \\
+        --git-private-key ~/.ssh/aisb_key
 
     # Smoke-test every Day 2 section on the fleet -- a few minutes, catches a
     # broken install, a missing key, or an import error.
-    python3 setup_day2.py --test-solutions --ssh-key ~/.ssh/aisb_key \\
+    python3 setup_day2.py -f ~/aisb-day2-hosts.txt --test-solutions --ssh-key ~/.ssh/aisb_key \\
         --git-private-key ~/.ssh/aisb_key --openrouter-key sk-or-...
 
     # --detail instead runs every section to completion and judges it on its
@@ -38,7 +39,8 @@ Usage:
     # VM: 2.3-control-protocols alone takes over half an hour, and every section
     # runs its evals against the API for real. Use it before a cohort, and after
     # changing a Day 2 solution file -- not as the routine fleet check.
-    python3 setup_day2.py --test-solutions --detail --ssh-key ~/.ssh/aisb_key \\
+    python3 setup_day2.py -f ~/aisb-day2-hosts.txt --test-solutions --detail \\
+        --ssh-key ~/.ssh/aisb_key \\
         --git-private-key ~/.ssh/aisb_key --openrouter-key sk-or-...
 
     # One VM only, with a longer smoke window.
@@ -46,7 +48,7 @@ Usage:
         --ssh-key ~/.ssh/aisb_key -f one_host.txt --openrouter-key sk-or-...
 
 As in deploy_runpod.py, the two key roles are separate flags: --ssh-key reaches
-the VMs, --git-private-key is installed on each VM to clone the private repo.
+the VMs, --git-private-key is installed on each VM to clone the repo over SSH.
 Passing the same key for both is the simplest setup.
 
 Day 2 is API-only, so every exercise needs an OpenRouter key. --openrouter-key
@@ -55,8 +57,9 @@ then to OPENROUTER_API_KEY in the repo-root .env. Unlike deploy_runpod.py's
 pods, the .env is written to stay: participants run the exercises on these VMs.
 Use --no-env to leave it alone, or --env-file to upload a complete .env verbatim.
 
-instance.txt holds one instance per line, "[user@]host[:port]". Blank lines and
-lines starting with # are ignored.
+The instance list (-f) holds one instance per line, "[user@]host[:port]". Blank
+lines and lines starting with # are ignored. Keep it outside the repo: VM IPs
+are recycled, so a stale list points at other people's machines.
 """
 from __future__ import annotations
 
@@ -83,12 +86,12 @@ sys.stdout.reconfigure(line_buffering=True)
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent.parent
 
-DEFAULT_INSTANCE_FILE = SCRIPT_DIR / "instance.txt"
 DEFAULT_ENV_FILE = REPO_ROOT / ".env"
 
-# The bootcamp repo is private, so the default clone URL is the SSH form and the
-# VM clones with the deploy key installed by git_key_script(). Pass --repo-url to
-# override (an https URL only works for a VM with cached credentials).
+# The default clone URL is the SSH form, so participants can push their answers
+# with the deploy key installed by git_key_script(). The repo is public, so
+# --repo-url https://github.com/AI-Security-Bootcamp/aisb.git clones read-only
+# without a key.
 GIT_REPO_URL = "git@github.com:AI-Security-Bootcamp/aisb.git"
 DEFAULT_BRANCH = "main"
 DEFAULT_DEST = "aisb"  # relative to the remote $HOME
@@ -141,7 +144,7 @@ DEFAULT_SMOKE_SECONDS = 60
 
 @dataclass
 class Instance:
-    """One SSH target from instance.txt."""
+    """One SSH target from the instance list."""
 
     target: str        # [user@]host
     port: int | None   # optional :port suffix
@@ -610,14 +613,14 @@ def read_openrouter_key(env_file: Path) -> str | None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Provision the Day 2 lab environment on the VMs listed in instance.txt.",
+        description="Provision the Day 2 lab environment on the VMs in an instance list.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__,
     )
     parser.add_argument("-i", "--ssh-key", required=True,
                         help="path to an SSH private key used for all VM SSH operations")
-    parser.add_argument("-f", "--instances", default=str(DEFAULT_INSTANCE_FILE),
-                        help=f"instance list (default: {DEFAULT_INSTANCE_FILE})")
+    parser.add_argument("-f", "--instances", required=True,
+                        help="instance list: one [user@]host[:port] per line")
     parser.add_argument("--git-private-key",
                         help="path to an SSH private key. Installed on each VM and used to "
                              f"clone {GIT_REPO_URL}. Often the same key as --ssh-key.")
@@ -665,10 +668,10 @@ def main() -> int:
     if args.git_private_key and not Path(args.git_private_key).is_file():
         return fail(f"--git-private-key file not found: {args.git_private_key}")
     if not args.git_private_key and not args.test_solutions:
-        # The repo is private and the clone runs on the VM, so without a deploy
-        # key the clone only works on a VM that already has GitHub access.
-        print("Warning: no --git-private-key given; the clone will fail unless the VMs\n"
-              "         already have GitHub access or the repo is already cloned.",
+        # The default clone URL is SSH, which needs a key on the VM.
+        print("Warning: no --git-private-key given; the SSH clone will fail unless the VMs\n"
+              "         already have GitHub access. For a read-only clone, pass\n"
+              "         --repo-url https://github.com/AI-Security-Bootcamp/aisb.git.",
               file=sys.stderr)
     instance_file = Path(args.instances)
     if not instance_file.is_file():

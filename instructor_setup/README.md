@@ -62,7 +62,7 @@ public half into every pod at creation time as `PUBLIC_KEY`.
 `--count` creates N pods, all sharing the same injected public key. Each pod then
 clones the repo into `/workspace/aisb` and is set up according to `--day`.
 
-**Days 1 and 2 (API-only):**
+**Day 1 (API-only):**
 
 ```bash
 python instructor_setup/deploy_runpod.py --count 12 --day 1 \
@@ -87,16 +87,14 @@ without it, pods are created and listed but never cloned or set up.
 | Request | Profile | Installs | Time |
 | --- | --- | --- | --- |
 | `--day 1` | lightweight | `1.1-llm-internals/requirements.txt` + notebook tooling | ~1 min/pod |
-| `--day 2` | lightweight | `requirements-control-arena.txt` + notebook tooling | ~1 min/pod |
 | no `--day`, `--all`, `--day 3`+, or several days | full `setup_pod.sh` | Day 3 pinned deps, GPU check, model cache | several min/pod |
 
 The lightweight profile skips the GPU check and the model downloads, and invokes
 `install_vscode_extensions.sh` itself (on the full path `setup_pod.sh` does that).
 
-**Days 1 and 2 must not share a pod.** control-arena's dependency stack conflicts
-with the `datasets` pin the Day 1 / Day 3 requirements use, which is why a mixed
-request (`--day 1 --day 2`) deliberately falls through to full setup instead of
-trying to install both. Deploy a separate fleet, or re-provision between days.
+**Day 2 does not run on pods**: its ControlArena sandboxes need Docker, which a pod
+(itself a container) cannot run. `--day 2` is refused; use `deploy_gcp.py --day 2`
+([GCP VMs](#gcp-vms-days-2-and-7)).
 
 ### Resuming an interrupted deploy
 
@@ -205,7 +203,7 @@ python instructor_setup/deploy_runpod.py --test-solutions --all --pod <pod_id> \
 
 Exactly one of `--day N` (repeatable) or `--all` is required.
 
-`--openrouter-key` is needed for the API-only days (1, 2), whose exercises call
+`--openrouter-key` is needed for the API-only Day 1, whose exercises call
 OpenRouter. It falls back to the `OPENROUTER_API_KEY` env var. The script writes a
 temporary `/workspace/aisb/.env` holding the key on the pod for the run and deletes it
 afterwards in a `finally`, so it does not outlive the test even if the run fails or

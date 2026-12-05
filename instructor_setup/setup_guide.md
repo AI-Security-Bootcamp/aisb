@@ -14,8 +14,8 @@ which day.
 | 6 | 6.1 – 6.2 | 6.1: the bootcamp's GPU lab servers; 6.2: RunPod | see [Day 6](#6-day-6--lab-servers-and-runpod) |
 | 7 | 7.1 – 7.3 | 7.2: GCP VMs (GPU, vulnerable stack); 7.3: RunPod | `deploy_gcp.py --day 7` |
 
-> **Days 1 and 2 must not share a pod.** Their dependency stacks conflict. Deploy
-> separate fleets, or re-provision between days.
+> **Day 2 never runs on pods:** its sandboxes need Docker, so `deploy_runpod.py`
+> refuses `--day 2`. Use `deploy_gcp.py --day 2`.
 
 ---
 
@@ -386,7 +386,7 @@ python instructor_setup/deploy_gcp.py status      # verify nothing left
 | Flag | Purpose |
 | --- | --- |
 | `--count N` | Create N new pods |
-| `--day N` | Setup profile (1/2 = lightweight API-only; 3+ = full GPU) |
+| `--day N` | Setup profile (1 = lightweight API-only; 3+ = full GPU; 2 = refused, use GCP) |
 | `--ssh-key` | Private key for SSH access to pods/VMs |
 | `--git-private-key` | Private key installed on pods to clone the repo |
 | `--list` | List running pods with connection info |
