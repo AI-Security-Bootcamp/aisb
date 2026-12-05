@@ -27,7 +27,9 @@ EXT_DIR="$HOME/.vscode-server/extensions"
 # CLI itself caches the headless server build it downloads on first use.
 CLI_BIN_DIR="$HOME/.local/bin"
 CLI_BIN="$CLI_BIN_DIR/code"
-CLI_URL="https://code.visualstudio.com/sha/download?build=stable&os=cli-linux-x64"
+# The static Linux build is published as "cli-alpine-x64" and runs on any x64
+# Linux; the "cli-linux-x64" URL returns 404.
+CLI_URL="https://code.visualstudio.com/sha/download?build=stable&os=cli-alpine-x64"
 
 # Workspace-side extensions only. Pylance and debugpy ship platform-specific
 # builds; the CLI resolves the right linux-x64 one, which is why we do not
