@@ -297,7 +297,8 @@ python instructor_setup/deploy_gcp.py create --day 7 --count 12 \
 
 A VM only reports `ready` after the reference exploit has escaped to its host;
 the script then removes that build so participants start from scratch. If the
-zone is out of L4 GPUs, retry with `--zone us-central1-b` (or another zone).
+zone is out of L4 GPUs, retry with `--zone` set to another zone that lists
+`nvidia-l4` in `gcloud compute accelerator-types list`.
 
 ### Hand out connection info
 

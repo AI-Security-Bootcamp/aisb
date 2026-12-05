@@ -64,7 +64,6 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 VM_SETUP_SCRIPT = Path(__file__).resolve().parent / "gcp_vm_setup.sh"
 
-DEFAULT_ZONE = "us-central1-a"
 DEFAULT_BRANCH = "main"
 
 # Every bootcamp VM sits on its own network, so the only way in is SSH and the
@@ -91,15 +90,18 @@ class DayConfig:
     image_family: str  # in the ubuntu-os-cloud image project
     disk_gb: int
     gpu: bool
+    zone: str  # default; London cohorts pass --zone (see README.md)
 
 
+# Default zones are close to the SF venue (Oregon; Las Vegas for the L4 GPUs),
+# because VS Code over SSH feels every millisecond of latency.
 DAYS = {
     # Up to 8 Docker sandboxes run in parallel (2.3 sets max_sandboxes=8), but
     # model calls go to OpenRouter, so a 4-vCPU / 16 GB VM is plenty.
-    "2": DayConfig("e2-standard-4", "ubuntu-2404-lts-amd64", 50, gpu=False),
+    "2": DayConfig("e2-standard-4", "ubuntu-2404-lts-amd64", 50, gpu=False, zone="us-west1-b"),
     # g2-standard-4 comes with one NVIDIA L4. 7.2 was verified on an A10, which
     # GCP does not offer; the bug is in the container toolkit, not the GPU.
-    "7": DayConfig("g2-standard-4", "ubuntu-2204-lts", 50, gpu=True),
+    "7": DayConfig("g2-standard-4", "ubuntu-2204-lts", 50, gpu=True, zone="us-west4-c"),
 }
 
 SSH_OPTIONS = [
@@ -399,7 +401,8 @@ def cmd_create(args: argparse.Namespace) -> None:
         sys.exit("--count must be at least 1.")
     names = next_vm_names(args.day, args.count)
 
-    print(f"Day {args.day}: {len(names)} x {machine_type} in {args.zone}, branch {args.branch}")
+    zone = args.zone or config.zone
+    print(f"Day {args.day}: {len(names)} x {machine_type} in {zone}, branch {args.branch}")
     print(f"  {names[0]} .. {names[-1]}")
     print(f"  Each VM deletes itself after {MAX_RUN_DURATION} of running, if not deleted first.")
     if not git_private_key:
@@ -407,7 +410,7 @@ def cmd_create(args: argparse.Namespace) -> None:
     confirm("Create these VMs? They are billed until deleted.", args.yes)
 
     ensure_network(args.ssh_source_ranges)
-    create_vms(names, args.day, args.zone, machine_type, public_key, args.branch,
+    create_vms(names, args.day, zone, machine_type, public_key, args.branch,
                openrouter_key, git_private_key)
     if args.no_wait:
         print("\nCreated. `status --wait` follows the setup.")
@@ -556,7 +559,9 @@ def parse_args() -> argparse.Namespace:
                         help="GitHub deploy key installed on each VM so participants can push "
                              "their answers, as with deploy_runpod.py (default: read-only clone)")
     create.add_argument("--branch", default=DEFAULT_BRANCH, help="repo branch to clone (default: main)")
-    create.add_argument("--zone", default=DEFAULT_ZONE, help=f"default: {DEFAULT_ZONE}")
+    create.add_argument("--zone", help="default: the day's zone near SF ("
+                        + ", ".join(f"Day {d} {c.zone}" for d, c in DAYS.items())
+                        + "); London: see README.md")
     create.add_argument("--machine-type", help="override the day's default machine type")
     create.add_argument("--ssh-source-ranges",
                         help="comma-separated CIDRs allowed to SSH in, e.g. the venue's "

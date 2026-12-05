@@ -314,7 +314,8 @@ python instructor_setup/deploy_gcp.py replace aisb-day2-03   # fresh VM, same se
 
 `replace` creates the new VM (next number, new IP) and deletes the old one only once
 the new one is ready. If the zone is out of L4s (`ZONE_RESOURCE_POOL_EXHAUSTED`),
-retry `create` or `replace` with `--zone us-central1-b` or another zone. GCP may
+retry `create` or `replace` with `--zone` set to another L4 zone
+(`gcloud compute accelerator-types list --filter=name=nvidia-l4`). GCP may
 restart a Day 7 VM for host maintenance, which changes its IP; `status` shows it.
 
 ### Security notes
