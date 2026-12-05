@@ -93,15 +93,15 @@ class DayConfig:
     zone: str  # default; London cohorts pass --zone (see README.md)
 
 
-# Default zones are close to the SF venue (Oregon; Las Vegas for the L4 GPUs),
-# because VS Code over SSH feels every millisecond of latency.
+# Both days default to Oregon, close to the SF venue: VS Code over SSH feels
+# every millisecond of latency, and one region means one set of quota.
 DAYS = {
     # Up to 8 Docker sandboxes run in parallel (2.3 sets max_sandboxes=8), but
     # model calls go to OpenRouter, so a 4-vCPU / 16 GB VM is plenty.
     "2": DayConfig("e2-standard-4", "ubuntu-2404-lts-amd64", 50, gpu=False, zone="us-west1-b"),
     # g2-standard-4 comes with one NVIDIA L4. 7.2 was verified on an A10, which
     # GCP does not offer; the bug is in the container toolkit, not the GPU.
-    "7": DayConfig("g2-standard-4", "ubuntu-2204-lts", 50, gpu=True, zone="us-west4-c"),
+    "7": DayConfig("g2-standard-4", "ubuntu-2204-lts", 50, gpu=True, zone="us-west1-b"),
 }
 
 SSH_OPTIONS = [
@@ -559,9 +559,9 @@ def parse_args() -> argparse.Namespace:
                         help="GitHub deploy key installed on each VM so participants can push "
                              "their answers, as with deploy_runpod.py (default: read-only clone)")
     create.add_argument("--branch", default=DEFAULT_BRANCH, help="repo branch to clone (default: main)")
-    create.add_argument("--zone", help="default: the day's zone near SF ("
-                        + ", ".join(f"Day {d} {c.zone}" for d, c in DAYS.items())
-                        + "); London: see README.md")
+    create.add_argument("--zone", help="default: "
+                        + ", ".join(sorted({c.zone for c in DAYS.values()}))
+                        + " (near SF); for London use europe-west2-b")
     create.add_argument("--machine-type", help="override the day's default machine type")
     create.add_argument("--ssh-source-ranges",
                         help="comma-separated CIDRs allowed to SSH in, e.g. the venue's "

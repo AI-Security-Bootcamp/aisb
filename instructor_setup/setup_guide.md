@@ -59,8 +59,8 @@ gcloud config set project <PROJECT_ID>
 gcloud services enable compute.googleapis.com
 ```
 
-Day 7 needs one L4 GPU of quota per VM. Check it well before the cohort; see the
-[README](README.md#gcp-vms-days-2-and-7).
+Request quota in the cohort's region (`us-west1` for SF, `europe-west2` for London)
+well before the cohort; the [README](README.md#prerequisites-1) lists the values.
 
 ### 0.4 Variant: a coding agent runs the GCP setup
 
@@ -158,6 +158,8 @@ host, so each pair gets a GCP VM.
 python instructor_setup/deploy_gcp.py create --day 2 --count 12 \
     --ssh-key ~/.ssh/aisb_key --git-private-key ~/.ssh/aisb_key
 ```
+
+VMs default to Oregon for SF. **London: add `--zone europe-west2-b`.**
 
 The OpenRouter key comes from `--openrouter-key`, `$OPENROUTER_API_KEY`, or the
 repo-root `.env`. `create` waits until every VM is ready, then prints the table.
@@ -295,10 +297,12 @@ python instructor_setup/deploy_gcp.py create --day 7 --count 12 \
     --ssh-key ~/.ssh/aisb_key --git-private-key ~/.ssh/aisb_key
 ```
 
+**London: add `--zone europe-west2-b`.**
+
 A VM only reports `ready` after the reference exploit has escaped to its host;
 the script then removes that build so participants start from scratch. If the
-zone is out of L4 GPUs, retry with `--zone` set to another zone that lists
-`nvidia-l4` in `gcloud compute accelerator-types list`.
+zone is out of L4 GPUs, retry with a fallback zone listed in the
+[README](README.md#gcp-vms-days-2-and-7).
 
 ### Hand out connection info
 

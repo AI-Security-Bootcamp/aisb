@@ -274,13 +274,31 @@ Participants log in as `participant` (sudo, Docker) with the shared key, and wor
 in `~/aisb`. With `--git-private-key` they push their answers as on the RunPod
 days. Every VM deletes itself after 5 days of running, in case nobody deletes it.
 
+VMs go to Oregon (`us-west1-b`) by default, close to the SF venue. **For London,
+add `--zone europe-west2-b`** to every `create`. Both zones have L4 GPUs, so one
+region serves both days. If a zone is out of L4s, fall back to `us-west1-a` or
+`us-central1-a` (SF), `europe-west2-a` or `europe-west4-a` (London).
+
 ### Prerequisites
 
 - The [Google Cloud CLI](https://cloud.google.com/sdk/docs/install), signed in with
   **Compute Admin** on the project (see [setup guide §0.3](setup_guide.md#03-gcp-project-days-2-and-7);
   §0.4 covers a coding agent with a service account instead).
-- **Day 7:** one L4 GPU of quota per VM in the region (`NVIDIA_L4_GPUS`). New projects
-  often have none, and increases can take days.
+- **Quota in the region you use** (`us-west1` for SF, `europe-west2` for London), set
+  in *IAM & Admin → Quotas*. For 12 pairs plus 2 spare VMs, request at least:
+
+  | Quota | Day 2 | Day 7 | Scope |
+  | --- | --- | --- | --- |
+  | `CPUS` | 64 | 64 | region |
+  | `E2_CPUS` | 64 | – | region |
+  | `NVIDIA_L4_GPUS` | – | 16 | region |
+  | `IN_USE_ADDRESSES` | 16 | 16 | region |
+  | `SSD_TOTAL_GB` | 800 | 800 | region |
+  | `CPUS_ALL_REGIONS` | 64 | 64 | project |
+  | `GPUS_ALL_REGIONS` | – | 16 | project |
+
+  New projects start far lower (e.g. 24 `E2_CPUS`, 8 IPs, 0 GPUs project-wide), and
+  GPU increases can take days, so request early.
 - **Day 2:** an OpenRouter key: `--openrouter-key`, `$OPENROUTER_API_KEY`, or the
   repo-root `.env`.
 
@@ -314,8 +332,7 @@ python instructor_setup/deploy_gcp.py replace aisb-day2-03   # fresh VM, same se
 
 `replace` creates the new VM (next number, new IP) and deletes the old one only once
 the new one is ready. If the zone is out of L4s (`ZONE_RESOURCE_POOL_EXHAUSTED`),
-retry `create` or `replace` with `--zone` set to another L4 zone
-(`gcloud compute accelerator-types list --filter=name=nvidia-l4`). GCP may
+retry `create` or `replace` with a fallback `--zone` from above. GCP may
 restart a Day 7 VM for host maintenance, which changes its IP; `status` shows it.
 
 ### Security notes
