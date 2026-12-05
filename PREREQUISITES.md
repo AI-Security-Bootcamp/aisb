@@ -1,10 +1,10 @@
-### Overview
+# Prerequisites
 
 This bootcamp is intensive and fast-paced.  **The bootcamp does not teach programming or command-line basics**; you're expected to arrive with these skills already in place.
 
-If you're unsure whether you're ready, use the self-assessment tests below. If you can answer most questions confidently and complete the practical exercises without significant struggle, you're good to go. If not, invest time in the learning resources before the bootcamp starts.
+Complete the [prerequisites doc](https://docs.google.com/document/d/1z6a5HQhstpTxYKxjVo5oBzOOW9Yfs9Lt1swc4_pgQNo/edit?usp=sharing). Use the checks below to identify gaps.
 
-### ✅ Required Prerequisites
+## Assumed foundations
 
 <details open>
 <summary><b>🖥️ VS Code or Similar IDE</b></summary>
@@ -78,48 +78,41 @@ If you're unsure whether you're ready, use the self-assessment tests below. If y
 
 </details>
 
-
-### 🧪 Complete Setup Test
-
 <details open>
-<summary>Complete Setup Test</summary>
+<summary><b>Shell and SSH</b></summary>
 
-Before the bootcamp starts, verify your entire setup works:
+**Self-check:** Connect using a supplied host, port, username, and SSH key; set the
+key's permissions and distinguish local from remote commands.
 
-**Step 1**: Create a Python virtual environment
-```bash
-python -m venv aisb-test
-source aisb-test/bin/activate  # On Windows: aisb-test\Scripts\activate
-```
+**Reference:** [Remote-SSH guide](https://code.visualstudio.com/docs/remote/ssh#_connect-to-a-remote-host).
 
-**Step 2**: Install requirements
-```bash
-pip install -r requirements.txt
-```
-
-**Step 3**: Open VS Code, create `test.py`, and make a GET request to `https://httpbin.org/get` using the `requests` library in a Python cell (`# %%`)
-
-**Step 4**: Run the cell and verify it runs
-
-**Step 5**: Commit and push to a test Git repository
-```bash
-git init
-git add test.py
-git commit -m "Test setup"
-git remote add origin <your-repo-url>
-git push -u origin main
-```
-
-**Step 6**: Pull a Docker image and run a container
-```bash
-docker pull python:3.12
-docker run -it python:3.12 python -c "print('Docker works!')"
-```
-
-If all steps complete without errors, you're ready! 🎉
 </details>
 
-### 📊 Self-Assessment Summary
+## Expected prior exposure
+
+You can consult references during the labs. Each section's README lists its required background.
+
+<details open>
+<summary><b>Docker</b></summary>
+
+**Self-check:** Identify the image and host mounts in a `docker run` command;
+inspect a container with `docker ps` and `docker logs`.
+
+**Reference:** [Running containers](https://docs.docker.com/engine/containers/run/).
+
+</details>
+
+<details open>
+<summary><b>PyTorch</b></summary>
+
+**Self-check:** Identify tensor shapes, devices, and dtypes; write and explain the
+`zero_grad` → forward → loss → `backward` → `step` sequence.
+
+**Required background:** the [PyTorch 60-Minute Blitz](https://docs.pytorch.org/tutorials/beginner/blitz/index.html).
+
+</details>
+
+## Self-Assessment Summary
 
 <details open>
 <summary>Self-Assessment Summary</summary>
@@ -128,79 +121,13 @@ Use this checklist to gauge your readiness:
 
 - [ ] I can write and debug Python code with confidence
 - [ ] I can use Git for version control (commit, push, branches)
-- [ ] I can run Docker containers and understand basic containerization
 - [ ] I have VS Code (or similar IDE) set up with Python support
+- [ ] I can use a shell and connect to a remote host with SSH
+- [ ] I can run and inspect a Docker container
+- [ ] I can follow a PyTorch training loop
 </details>
 
-### Setup
-1. **Download and install [Docker desktop](https://www.docker.com/products/docker-desktop/)**
-2. **Clone this repo**
-    - It is recommended that you save your progress (solution files you will create throughout the bootcamp) to a branch in this repo. For that you will need to:
-        - Make sure you have [an ssh key](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/generating-a-new-ssh-key-and-adding-it-to-the-ssh-agent#adding-your-ssh-key-to-the-ssh-agent) registered [with your GitHub account](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/adding-a-new-ssh-key-to-your-github-account), and [configured](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/generating-a-new-ssh-key-and-adding-it-to-the-ssh-agent?platform=mac#adding-your-ssh-key-to-the-ssh-agent) in your `.ssh/config` or ssh-agent.
-        - You can test this is configured correctly with `ssh -T git@github.com`.
-        - Clone the [aisb repo](https://github.com/AI-Security-Bootcamp/aisb)
-            ```bash
-            git clone git@github.com:AI-Security-Bootcamp/aisb.git
-            ```
-    - Alternatively, if you don't want to save your progress to a branch or just you just want to get started quickly, clone the repo with
+## Connection instructions
 
-        ```bash
-        git clone https://github.com/AI-Security-Bootcamp/aisb.git
-        ```
-
-### Default setup: VS Code based IDE with Dev Containers
-If using VS Code base IDE, we recommend using the Dev Containers feature. This will start a Docker container with Python and all necessary dependencies already installed that your IDE will connect to. If you execute a file or open a terminal in your IDE, this will be executed inside the container while keeping the user experience of working locally (see more on [how it works](https://code.visualstudio.com/docs/devcontainers/tutorial#_how-it-works)).
-
-- Install [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers) extension
-- In the VS Code IDE, open Command Palette (press `F1` or select `View -> Command Palette`) and select `Dev Containers: Open Folder in Container`
-- Select the directory with cloned `AI-Security-Bootcamp/aisb` repo.
-
-If you have problems with this setup on Windows, you can check out [these tips](https://code.visualstudio.com/docs/devcontainers/tips-and-tricks#_docker-desktop-for-windows-tips).
-
-<details open>
-<summary><b>If not using Dev Containers</b></summary>
-
-If for whatever reason you decide _not_ to use Dev Containers, make sure you have the following extensions installed:
-
-- `ms-python.python`
-- `ms-python.vscode-pylance`
-- `ms-toolsai.jupyter`
-- `bierner.markdown-mermaid`
-
-You will also need to set up your Python environment according to [Seting up Python environment without Dev containers](#seting-up-python-environment-without-dev-containers).
-</details>
-
-### If using a different IDE
-Other IDEs are not officially supported and not recommended. If you decide to use one, you may still [be able to use dev containers](https://www.jetbrains.com/help/pycharm/connect-to-devcontainer.html). Otherwise, set up your Python environment according to [Seting up Python environment without Dev containers](#seting-up-python-environment-without-dev-containers).
-
-
-### Seting up Python environment without Dev containers
-You will only need to do this if you *don't* use the recommended setup with VS Code and Dev Containers.
-
-<details open>
-<summary>Expand instructions</summary>
-
-For most exercises, you need a Python environment with Python >= 3.11 and the dependencies from `requirements.txt` installed. If an exercise needs a more complicated setup, it will be described in its instructions. (The Day 2 AI-control sections 2.2 / 2.3 are one such case: they use `control-arena` and install into a separate environment from `requirements-control-arena.txt`.)
-
-You can set up the Python environment with these steps:
-
-1. [Install miniconda](https://www.anaconda.com/docs/getting-started/miniconda/install#quickstart-install-instructions)
-2. Verify conda was installed and activated by running `conda --version`
-3. Create and activate a new environment:
-    
-    ```bash
-    conda create --name aisb python=3.11
-    conda activate asib
-    ```
-4. Navigate to this directory and install requirements:
-
-    ```bash
-    pip install -r requirements.txt
-    ```
-5. Make sure that the new conda environment is activated in your IDE. You can get the correct path to Python executable with
-
-    ```bash
-    conda run -n aisb which python
-    ```
-
-</details>
+Use the [Day 0 guide](day0-setup/README.md#connecting-to-your-runpod-machine)
+for RunPod access and each section's setup instructions for other environments.

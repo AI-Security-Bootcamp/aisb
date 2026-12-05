@@ -1,3 +1,4 @@
+claude/
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
@@ -140,6 +141,7 @@ celerybeat.pid
 .envrc
 .venv
 .venv-control-arena
+.venv-day2
 env/
 venv/
 ENV/
@@ -214,10 +216,11 @@ logs/
 .package-cache/
 .kexec-kernel.json
 day*/WALKTHROUGH_REVIEW.md
-5.3-undoing-safety-finetuning/refusal_direction/
-5.3-undoing-safety-finetuning/abliterated_qwen3/
-5.3-undoing-safety-finetuning/inspect_logs/
+4.3-undoing-safety-finetuning/refusal_direction/
+4.3-undoing-safety-finetuning/abliterated_qwen3/
+4.3-undoing-safety-finetuning/inspect_logs/
 
 
-*_answers.py
 *.ipynb
+
+.wrangler

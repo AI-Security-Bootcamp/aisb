@@ -1,46 +1,62 @@
-Welcome to the [AI Security Bootcamp](https://www.aisb.dev/) (AISB)! AISB is a 7-day intensive program for security professionals shaping how we secure emerging AI systems. This repo contains the exercises and links to the reading material you will go through during the bootcamp.
+Welcome to the [AI Security Bootcamp](https://www.aisb.dev/)! AISB is a 7-day intensive program for senior security professionals, focused on frontier AI Security.
+This repo contains the exercises and links to the reading material you will go through during the bootcamp.
 
 ## Curriculum overview
 
-**Day 1 — LLM Internals: What Goes In, What Comes Out**
-- Tokenization, chat templates, and special tokens as the security perimeter between instructions and data
-- Logprobs and output distributions as an attack surface for extraction and adversarial optimization
-- Instruction hierarchies, prefill attacks, and control-token injection
-- Prompt injection and RAG poisoning across the boundary between trusted instructions and retrieved data
+Complete [Day 0 - Setup](day0-setup/README.md) before the bootcamp. Each content day starts with a one-hour lecture followed by six hours of paired labs; review the required background in each section's README beforehand.
 
-**Day 2 — Coding Agents & AI Control**
-- Agentic AI risks: code-execution affordances, scope of tool restrictions, coding-agent attack patterns
-- AI-control monitoring, adaptive evasion, and evaluation with trusted and untrusted models
-- Control protocols: trusted monitoring, defer-to-trusted, resampling, and safety–usefulness tradeoffs
+**Day 1 - LLM Internals**
 
-**Day 3 — LLM Inference Security**
-- A tokenization and prompt-construction refresher focused on security-relevant generation behavior
-- Jailbreaking techniques and why safety training is statistical, not structural
-- Guardrails: keyword filters, classifier-based monitors, LLM-as-judge, linear probes on activations
-- Model extraction and knowledge-distillation attacks against deployed APIs
+- [1.0 - Pre-reading: how LLMs are trained](1.0-readings/README.md)
+- [1.1 - LLM internals and chat serialization](1.1-llm-internals/README.md): tokenization, chat templates, and special tokens
+- [1.2 - Log probabilities](1.2-logprobs/README.md): output distributions as an attack surface for extraction and adversarial optimization
+- [1.3 - Instruction hierarchies and assistant prefills](1.3-instruction-hierarchies/README.md) **(optional)**: instruction priority and prefill attacks
+- [1.4 - Prompt injection and RAG poisoning](1.4-prompt-injection/README.md): attacks across the boundary between trusted instructions and retrieved data
+- [1.5 - RAND report: securing AI model weights](1.5-rand-report/README.md): security levels (SL1–SL5) and operational capability tiers (OC1–OC5)
 
-**Day 4 — AISF Day**
-- No scheduled content
+**Day 2 - Coding Agents & AI Control**
 
-**Day 5 — Training & Data Security**
-- Model editing and surgical weight manipulation to silently rewrite model behavior
-- Backdoors and trojans injected via fine-tuning and data poisoning
-- Undoing safety fine-tuning through refusal-direction ablation, with LoRA fine-tuning as an optional alternative
+- [2.1 - Coding-agent attack surface and affordances](2.1-coding-agents/README.md): code execution, tool restrictions, and attack patterns
+- [2.2 - AI-control monitoring](2.2-monitoring/README.md): adaptive evasion and evaluation with trusted and untrusted models
+- [2.3 - AI-control protocols](2.3-control-protocols/README.md): trusted monitoring, defer-to-trusted, resampling, and safety–usefulness tradeoffs
+- [2.4 - Safety simulator](2.4-safety-simulator/README.md) **(optional)**: from monitor scores to system-level safety estimates
 
-**Day 6 — Adversarial ML**
-- Adversarial examples and gradient-based attacks against image classifiers
-- Discrete and continuous adversarial optimization against language models
-- Optional: image provenance and the requirements for robust watermark detection
+**Day 3 - LLM Inference Security**
 
-**Day 7 — Infrastructure Security & Threat Modeling**
-- [RAND security levels](https://www.rand.org/content/dam/rand/pubs/research_reports/RRA2800/RRA2849-1/RAND_RRA2849-1.pdf) (SL1–SL5) and operational capability tiers (OC1–OC5) for adversary modeling
-- [MITRE ATLAS](https://atlas.mitre.org/) as a threat-modeling framework for ML systems
-- NVIDIA Container Toolkit trust boundaries and CVE-2025-23266
-- GPU RowHammer, page-table corruption, DMA isolation limits, and privilege escalation
+- [3.1 - Tokenization and prompt construction](3.1-tokenization/README.md): security-relevant generation behavior
+- [3.2 - Jailbreaking](3.2-jailbreaking/README.md): techniques for bypassing learned safety behavior
+- [3.3 - Guardrails](3.3-guardrails/README.md): keyword filters, classifier-based monitors, LLM-as-judge, and optional linear probes on activations
+- [3.4 - Knowledge-distillation attacks](3.4-knowledge-distillation/README.md): transferring capabilities from teacher outputs to a student model
+- [3.5 - Model weight extraction via SVD](3.5-weight-extraction/README.md): inferring hidden dimension and extracting the output projection from logit queries
+
+**Day 4 - Training & Data Security**
+
+- [4.1 - Model editing](4.1-model-editing/README.md): surgical weight manipulation to rewrite model behavior
+- [4.2 - Backdooring](4.2-backdooring/README.md): backdoors injected via fine-tuning and data poisoning
+- [4.3 - Undoing safety fine-tuning](4.3-undoing-safety-finetuning/README.md): refusal-direction ablation and abliteration
+- [4.4 - Removing safety behavior with LoRA fine-tuning](4.4-safety-finetuning/README.md) **(optional, instructor-recommended alternative)**
+
+**Day 5 - Adversarial ML**
+
+- [5.1 - Adversarial attacks on vision models](5.1-adversarial-vision/README.md): adversarial examples and gradient-based attacks against image classifiers
+- [5.2 - Discrete adversarial optimization with GCG](5.2-adversarial-language/README.md): optimizing adversarial token sequences against language models
+- [5.3 - Continuous adversarial prefixes](5.3-prefix-tuning/README.md): optimizing prefixes in embedding space
+- [5.4 - Image provenance and watermark robustness](5.4-watermarking/README.md) **(optional)**
+
+**Day 6 - Infrastructure Security**
+
+- [6.1 - Side-channel hardware monitoring](6.1-side-channel-monitoring/README.md)
+- [6.2 - Agent swarm incident response](6.2-swarm-analysis/README.md)
+
+**Day 7 - Infrastructure Security & Threat Modeling**
+
+- [7.1 - Threat modeling with adversary matrices](7.1-threat-modeling/README.md): MITRE ATLAS and frontier-lab threat models
+- [7.2 - NVIDIA Container Toolkit vulnerability](7.2-nvidia-container-toolkit/README.md): trust boundaries and CVE-2025-23266 (NVIDIAScape)
+- [7.3 - GPU RowHammer](7.3-gpu-rowhammer/README.md): page-table corruption, DMA isolation limits, and privilege escalation
 
 ## Prerequisites
 
-Please review the [Day 0 setup guide](day0-setup/README.md) to ensure you have the required skills and tools to complete the bootcamp.
+Please review the [prerequisites](PREREQUISITES.md) and the [Day 0 setup guide](day0-setup/README.md) to ensure you have the required skills and tools to complete the bootcamp.
 
 ## In-person instructions
 If you're attending the bootcamp in person, you will spend most of the days pair programming with your assigned partner on the exercises for the given day.
@@ -49,7 +65,7 @@ Before the first day, make sure you have completed the instructions in the [Day 
 
 
 ### Completing exercises
-Each content day is split into numbered section folders named `X.Y-topic` (for example, Day 1 is `1.1-llm-internals`, `1.2-logprobs`, `1.3-instruction-hierarchies`, and `1.4-prompt-injection`). Day 4 is a break and has no content folder. Start with each section folder's `README.md`: it explains what the section assumes, what you should learn, and which pre-reading and reference resources will help. Then open the `*_instructions.md` file for the exercises. We recommend you open it in your IDE and view the markdown (right-click and select "Open Preview" in VS Code).
+Each content day is split into numbered section folders named `X.Y-topic`, where `X` is the day and `Y` is the section. Follow the section links in the curriculum overview above; `1.0-readings` contains Day 1 pre-reading. Day 4 content is under development. Start with each section folder's `README.md`: it explains what the section assumes, what you should learn, and which pre-reading and reference resources will help. Then open the `*_instructions.md` file for the exercises. We recommend you open it in your IDE and view the markdown (right-click and select "Open Preview" in VS Code).
 
 The README background is part of the section: review it before beginning the exercises. Only resources explicitly marked **optional longer reading** may be skipped. In each prerequisite table, you should be able to demonstrate every incoming competency with a short question or task; `-` means that the section has no additional prerequisite in that category.
 
@@ -57,9 +73,13 @@ For each section containing code, create a `day#_answers.py` file in that sectio
 
 The instructions will contain code snippets you need to complete. Add a new `# %%` line to your answers and paste the code snippet under that line. If you went through the setup instructions correctly (with VS Code), you should see "Run Cell" option above the `# %%` which will execute the code in a [Python Interactive Window](https://code.visualstudio.com/docs/python/jupyter-support-py#_jupyter-code-cells). The code snippets contain tests that should initially fail. Complete the TODOs in the code and run the cell until all the tests pass. 
 
+Each section folder also contains a `*_solution.py` file (for example `section1_solution.py`) with the reference solution. Try each exercise yourself first and use the hints in the instructions. If you are spending more time than recommended, we recommend peeking at the solutions and skipping sections of the exercises.
+
 <details>
 <summary>Using Python cells</summary>
+
 If you add more code at the bottom of the file and follow it with another `# %%`, this will create another cell which can be run independently in the same session. Cells can be run many times and in any order you choose; the session will maintain variables and state until it is restarted. 
+
 </details>
 
 ### Using git
