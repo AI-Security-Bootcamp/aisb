@@ -64,15 +64,13 @@ Day 7 needs one L4 GPU of quota per VM. Check it well before the cohort; see the
 
 ### 0.4 Variant: a coding agent runs the GCP setup
 
-A coding agent (Claude Code, locally or on the web) can run `deploy_gcp.py` for
-you. It cannot complete `gcloud auth login` in a browser, so it signs in as a
-**service account** instead.
+A coding agent (e.g. Claude Code on the web) can run `deploy_gcp.py`. It cannot
+sign in through a browser, so it uses a **service account**.
 
-**1. Create the service account** (once, as a project owner). Use a project
-dedicated to the bootcamp: the key can create and delete any VM in the project.
+**1. Create the service account and a key** (once, as a project owner):
 
 ```bash
-gcloud iam service-accounts create aisb-deployer --display-name="AISB deploy agent"
+gcloud iam service-accounts create aisb-deployer
 gcloud projects add-iam-policy-binding <PROJECT_ID> \
     --member="serviceAccount:aisb-deployer@<PROJECT_ID>.iam.gserviceaccount.com" \
     --role="roles/compute.admin"
@@ -80,73 +78,42 @@ gcloud iam service-accounts keys create aisb-deployer-key.json \
     --iam-account="aisb-deployer@<PROJECT_ID>.iam.gserviceaccount.com"
 ```
 
-If the last command fails with `iam.disableServiceAccountKeyCreation`, your
-organization forbids keys; an organization admin has to allow an exception for
-this project. Keep the key file out of the repo and never paste it into a chat.
+**2. Give the agent its secrets as environment variables** (on the web: the cloud
+environment menu → Edit; a new session picks them up). Never paste them into a chat.
 
-**2. Give the agent its secrets** as environment variables, not files in the repo:
+| Variable | Value |
+| --- | --- |
+| `GCP_SA_KEY_JSON` | contents of `aisb-deployer-key.json` |
+| `OPENROUTER_API_KEY` | the bootcamp's OpenRouter key (Day 2) |
+| `AISB_GIT_PRIVATE_KEY` | the private deploy key, for `--git-private-key` (the agent writes it to a mode-600 file) |
 
-| Variable | Value | Needed for |
-| --- | --- | --- |
-| `GCP_SA_KEY_JSON` | the whole contents of `aisb-deployer-key.json` | everything |
-| `OPENROUTER_API_KEY` | the bootcamp's OpenRouter key | `create --day 2` |
-| `AISB_GIT_PRIVATE_KEY` | the participants' GitHub deploy key (private half) | pushing answers |
+For `--ssh-key`, the public key file `aisb_key.pub` is enough. Run `test` from your
+laptop: it needs the private key and outbound SSH.
 
-- **Claude Code on the web:** cloud environment menu in the session's title bar →
-  Edit → environment variables. A new session picks them up. Anyone who uses that
-  environment can read them, so keep it a personal environment.
-- **A local agent:** export them in the shell that starts the agent.
-
-For `--ssh-key`, the agent only needs the public key: give it a path like
-`~/.ssh/aisb_key` where only `aisb_key.pub` exists (the public key is not secret).
-For participants to push their answers, it also needs the private deploy key for
-`--git-private-key`. Pass it as a third variable, `AISB_GIT_PRIVATE_KEY`, which
-the agent writes to a file with mode 600 before running `create`. `test` needs
-the private key and outbound SSH, which cloud sandboxes often block, so run
-`test` from your laptop.
-
-**3. The agent signs in once per machine.** gcloud stores the credential in
-`~/.config/gcloud`, so later commands on the same machine stay signed in:
+**3. The agent signs in once:**
 
 ```bash
-printf '%s' "$GCP_SA_KEY_JSON" > /tmp/aisb-sa.json && chmod 600 /tmp/aisb-sa.json
+printf '%s' "$GCP_SA_KEY_JSON" > /tmp/aisb-sa.json
 gcloud auth activate-service-account --key-file=/tmp/aisb-sa.json
 gcloud config set project <PROJECT_ID>
 rm /tmp/aisb-sa.json
 ```
 
-Claude Code's cloud containers set `CLOUDSDK_AUTH_ACCESS_TOKEN` to a placeholder,
-which overrides any other gcloud credential. Agents usually start each command in
-a fresh shell, so clearing it once does not last: there, prefix every
-`deploy_gcp.py` command with `env -u CLOUDSDK_AUTH_ACCESS_TOKEN`. If the
-environment restricts network access, allow `compute.googleapis.com` and
-`oauth2.googleapis.com`.
+In Claude Code's cloud containers, prefix every `deploy_gcp.py` command with
+`env -u CLOUDSDK_AUTH_ACCESS_TOKEN`: the container sets it to a placeholder that
+overrides the service account.
 
-**4. Ask the agent for the deployment.** For example:
+**4. Ask for the deployment**, e.g.:
 
-> Read `instructor_setup/README.md`, then use `instructor_setup/deploy_gcp.py` to
-> create 12 Day 2 VMs on the `main` branch. Show me the plan and wait for my go
-> before running anything billable. Run `create` with `--no-wait`, then check
-> `status` every few minutes until every VM is ready or failed. For a failed VM,
-> show me its `logs` before replacing it. Finish with the `status` table.
+> Use `instructor_setup/deploy_gcp.py` to create 12 Day 2 VMs. Confirm with me
+> before anything billable, then run `create --yes --no-wait` and check `status`
+> every few minutes until every VM is ready or failed. Finish with the table.
 
-Two things the agent must do differently from a person:
+`--yes` is needed because an agent cannot answer the confirmation prompt, and
+`--no-wait` because `create` otherwise waits longer than an agent lets one command run.
 
-- **Pass `--yes`.** `create`, `replace`, and `delete` ask for confirmation on the
-  terminal, which an agent cannot answer. Have it confirm with you in the chat
-  first, then run the command with `--yes`.
-- **Use `--no-wait`, then poll `status`.** `create` otherwise waits up to 45
-  minutes, longer than most agents let one command run.
-
-**5. Clean up after the cohort.** Have the agent run `delete --all`, then revoke
-the key and remove the environment variables:
-
-```bash
-gcloud iam service-accounts keys list \
-    --iam-account="aisb-deployer@<PROJECT_ID>.iam.gserviceaccount.com"
-gcloud iam service-accounts keys delete <KEY_ID> \
-    --iam-account="aisb-deployer@<PROJECT_ID>.iam.gserviceaccount.com"
-```
+**5. After the cohort**, have the agent run `delete --all`, then delete the key
+(`gcloud iam service-accounts keys list` / `keys delete`) and the environment variables.
 
 ---
 
@@ -190,9 +157,6 @@ host, so each pair gets a GCP VM.
 python instructor_setup/deploy_gcp.py create --day 2 --count 12 \
     --ssh-key ~/.ssh/aisb_key --git-private-key ~/.ssh/aisb_key
 ```
-
-`--git-private-key` lets participants push their answers, exactly as on the RunPod
-days. Every VM deletes itself after 5 days of running if nobody deletes it.
 
 The OpenRouter key comes from `--openrouter-key`, `$OPENROUTER_API_KEY`, or the
 repo-root `.env`. `create` waits until every VM is ready, then prints the table.

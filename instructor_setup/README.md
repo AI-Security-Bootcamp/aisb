@@ -260,56 +260,29 @@ python instructor_setup/deploy_runpod.py --list
 
 ## GCP VMs (Days 2 and 7)
 
-Two labs cannot run in a RunPod pod, because a pod is itself a container:
-
-- **Day 2** (AI control): ControlArena executes the agent's code in Docker sandboxes.
-- **Day 7** (7.2, NVIDIAScape): participants escape a GPU container to its host,
-  which needs a real host with a deliberately vulnerable container stack.
-
-`deploy_gcp.py` gives each pair its own VM. Each VM sets itself up at boot from
-`gcp_vm_setup.sh` and reports its progress back, so you never SSH in to provision.
+Two labs cannot run in a RunPod pod, because a pod is itself a container: Day 2
+runs ControlArena's Docker sandboxes, and Day 7 (7.2) escapes a GPU container to
+its host. `deploy_gcp.py` gives each pair its own VM, which sets itself up at boot
+from `gcp_vm_setup.sh` and reports its progress back.
 
 | | Day 2 | Day 7 |
 | --- | --- | --- |
 | VM | `e2-standard-4`, Ubuntu 24.04 | `g2-standard-4` (1x NVIDIA L4), Ubuntu 22.04 |
-| Gets | Docker, `~/aisb`, `.venv-day2`, `~/aisb/.env` with the OpenRouter key | NVIDIA driver, Docker, the vulnerable stack from `module1/setup.txt` |
-| Ready means | Docker runs and the Day 2 tests import cleanly | The reference exploit escaped to the host (then its build is removed) |
-| Setup time (estimate, not yet measured) | ~10 minutes | ~15 minutes (includes a reboot for the driver) |
+| Gets | Docker, `.venv-day2`, `~/aisb/.env` | NVIDIA driver, Docker, the vulnerable stack from `module1/setup.txt` |
 
-Both days: participants log in as `participant` (passwordless sudo, in the `docker`
-group) with the shared key, the repo is in `~/aisb`, and the VS Code server
-extensions are pre-installed.
-
-**Pushing answers works as on the RunPod days** when you pass `--git-private-key`:
-the key is installed as `~/.ssh/id_github` for `github.com` and the repo is cloned
-over SSH, so participants' `git push` goes through that deploy key. Without it,
-the repo is cloned read-only over HTTPS.
-
-**Every VM deletes itself after 5 days of running**, in case nobody deletes it
-(`MAX_RUN_DURATION` in `deploy_gcp.py`). The timer restarts if a VM is stopped and
-started again.
+Participants log in as `participant` (sudo, Docker) with the shared key, and work
+in `~/aisb`. With `--git-private-key` they push their answers as on the RunPod
+days. Every VM deletes itself after 5 days of running, in case nobody deletes it.
 
 ### Prerequisites
 
-- The [Google Cloud CLI](https://cloud.google.com/sdk/docs/install), signed in
-  (`gcloud auth login`) with **Compute Admin** on the project, and the Compute Engine
-  API enabled (`gcloud services enable compute.googleapis.com`).
-- A project: `gcloud config set project PROJECT_ID`, or pass `--project` to every command.
-  To have a coding agent run the deployment with a service account instead, see
-  [setup guide §0.4](setup_guide.md#04-variant-a-coding-agent-runs-the-gcp-setup).
-- **Organization policies**, if the project belongs to an organization: VMs need
-  external IPs (blocked by `constraints/compute.vmExternalIpAccess`), and an
-  enforced OS Login (`constraints/compute.requireOsLogin`) may stop the
-  `participant` login. A standalone project for the bootcamp avoids both.
-- **Day 7:** quota for one L4 GPU per VM in the region (*IAM & Admin → Quotas*,
-  `NVIDIA_L4_GPUS` and `GPUS_ALL_REGIONS`). New projects often start at 0, and
-  increases can take a day or two, so request them early.
-- **Day 2:** an OpenRouter key, from `--openrouter-key`, `$OPENROUTER_API_KEY`, or
-  the repo-root `.env`.
-- The shared participant key (see the [setup guide](setup_guide.md#02-ssh-key)).
-  `--ssh-key` puts only its public half on the VMs. `--git-private-key` (usually the
-  same file) installs the private key for pushing; the deploy key on GitHub must
-  allow write access for pushes to work.
+- The [Google Cloud CLI](https://cloud.google.com/sdk/docs/install), signed in with
+  **Compute Admin** on the project (see [setup guide §0.3](setup_guide.md#03-gcp-project-days-2-and-7);
+  §0.4 covers a coding agent with a service account instead).
+- **Day 7:** one L4 GPU of quota per VM in the region (`NVIDIA_L4_GPUS`). New projects
+  often have none, and increases can take days.
+- **Day 2:** an OpenRouter key: `--openrouter-key`, `$OPENROUTER_API_KEY`, or the
+  repo-root `.env`.
 
 ### Lifecycle
 
@@ -318,24 +291,19 @@ started again.
 python instructor_setup/deploy_gcp.py create --day 2 --count 10 \
     --ssh-key ~/.ssh/aisb_key --git-private-key ~/.ssh/aisb_key
 
-# At any time: setup progress, IPs, and the SSH line to hand each pair
+# Setup progress, IPs, and the SSH line to hand each pair
 python instructor_setup/deploy_gcp.py status --ssh-key ~/.ssh/aisb_key
 
-# Day 2 only: run every reference solution on one VM (about an hour, real API calls)
+# Day 2 only: run every reference solution on one VM (about an hour)
 python instructor_setup/deploy_gcp.py test aisb-day2-01 --ssh-key ~/.ssh/aisb_key
 
 # After the session
 python instructor_setup/deploy_gcp.py delete --day 2
 ```
 
-`create` asks for confirmation (skip it with `--yes`), creates the network on first
-use, and continues the day's numbering: with `aisb-day2-01` to `-10` running,
-`--count 2` adds `-11` and `-12`. Ctrl-C while waiting only stops the waiting; the
-VMs keep setting up, and `status --wait` picks up again. Use `--branch` to try a
-content branch before it is merged.
-
-Participants connect as in the [Day 0 guide](../day0-setup/README.md), with
-`User participant` and `Port 22` in their SSH config instead of the RunPod values.
+New VMs continue the day's numbering. Ctrl-C while waiting leaves the VMs setting
+up; `status --wait` resumes. `--branch` tries a content branch before it is merged.
+Participants use the Day 0 SSH config with `User participant` and `Port 22`.
 
 ### When a VM fails or breaks
 
@@ -344,43 +312,19 @@ python instructor_setup/deploy_gcp.py logs aisb-day2-03      # setup log, no SSH
 python instructor_setup/deploy_gcp.py replace aisb-day2-03   # fresh VM, same settings
 ```
 
-`status` shows where a failed VM stopped (`failed: <step>`). The full log is also
-on the VM in `/var/log/aisb-setup.log`. Rebooting a VM re-runs the steps that did
-not finish.
-
-`replace` creates the new VM first (the day's next number, e.g. `aisb-day2-13`, with
-a new IP) and deletes the old one only once the new one is ready. If creation or
-setup fails, the old VM stays, so a pair is never left without one. Add
-`--zone` to put the new VM in another zone. Uncommitted work on the old VM is lost
-when it is deleted, so have the pair push first if they can.
-
-Common failures:
-
-- **`ZONE_RESOURCE_POOL_EXHAUSTED`** (usually Day 7): the zone is out of L4s. Retry
-  with another zone, e.g. `--zone us-central1-b`, `us-east4-a`, or `europe-west4-a`.
-- **`Quota ... exceeded`**: raise the quota named in the error, or create fewer VMs.
-- **A Day 7 VM got a new IP**: GPU VMs cannot live-migrate, so GCP restarts them for
-  host maintenance, and a restart brings a new IP. `status` shows the current one.
+`replace` creates the new VM (next number, new IP) and deletes the old one only once
+the new one is ready. If the zone is out of L4s (`ZONE_RESOURCE_POOL_EXHAUSTED`),
+retry `create` or `replace` with `--zone us-central1-b` or another zone. GCP may
+restart a Day 7 VM for host maintenance, which changes its IP; `status` shows it.
 
 ### Security notes
 
-- **The VMs hold no GCP credentials** (`--no-service-account`). Participants are root
-  on them by design (on Day 7, that is the lab), and root on a VM with the default
-  service account could act on the whole project.
-- **The bootcamp network only allows SSH in**, and has no rule between VMs. Restrict
-  SSH to the venue with `--ssh-source-ranges 203.0.113.0/24` on `create`.
-- **The shared key reaches every VM.** Any participant can SSH into another pair's
-  VM. That is acceptable for throwaway VMs, but delete them after the session.
-- **The git key is readable by every participant** (on disk and in the VM's
-  metadata), as on the RunPod days. Anyone holding it can push to the repo as the
-  deploy key, so revoke it on GitHub after the cohort.
-- **The Day 2 OpenRouter key** is stored in the VM's metadata and in `~/aisb/.env`,
-  where participants need it. Deleting the VMs removes both.
-- **Containers cannot reach the metadata server**, which holds the OpenRouter and
-  git keys: a firewall rule on each VM stops code in Day 2's sandboxes from
-  reading them.
-- **Day 7 VMs are deliberately vulnerable** (container toolkit 1.17.7, runc 1.1.0,
-  automatic upgrades disabled). Delete them as soon as the lab ends.
+- **The VMs hold no GCP credentials**, because participants are root on them.
+- **The network only allows SSH in.** Restrict it to the venue with
+  `--ssh-source-ranges 203.0.113.0/24`.
+- **Every participant can read both shared keys** and reach every VM, as on the RunPod
+  days. Revoke the deploy key on GitHub after the cohort.
+- **Day 7 VMs are vulnerable by design.** Delete them as soon as the lab ends.
 
 ### Tear down
 
@@ -388,6 +332,3 @@ Common failures:
 python instructor_setup/deploy_gcp.py delete --all   # every bootcamp VM, plus the network
 python instructor_setup/deploy_gcp.py status         # verify nothing is left
 ```
-
-`day2_setup/setup_day2.py` still works for Day 2 VMs created some other way: it
-provisions any hosts listed in `day2_setup/instance.txt` over SSH.
