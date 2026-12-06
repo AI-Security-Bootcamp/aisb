@@ -11,8 +11,9 @@
 #     that key, exactly as on the RunPod pods, so participants push their
 #     answers the same way as on other days; without one, over HTTPS, read-only
 #   - the VS Code server extensions, so Remote-SSH works on first connect
-# Day 2 adds .venv-day2 and ~/aisb/.env; Day 7 adds the NVIDIA driver and the
-# deliberately vulnerable container stack from module1/setup.txt.
+# Day 2 adds .venv-day2 (preselected as the VS Code interpreter), ~/aisb/.env,
+# and the sandbox image and dataset its evaluations use; Day 7 adds the NVIDIA
+# driver and the deliberately vulnerable container stack from module1/setup.txt.
 #
 # Settings arrive as instance metadata written by deploy_gcp.py:
 #   aisb-day             "2" or "7"
@@ -188,7 +189,20 @@ setup_day2() {
     (umask 077 && printf 'OPENROUTER_API_KEY=%s\n' "$key" > "$REPO_DIR/.env")
     chown "$USER_NAME:" "$REPO_DIR/.env"
 
+    # Also makes .venv-day2 the default interpreter in VS Code, which is why
+    # this runs after the venv is built.
     install_vscode_extensions
+
+    step "pre-fetch the sandbox image and the APPS dataset"
+    # About 2 GB that the first evaluation would otherwise download while the
+    # participants wait. The repo's own script knows what to fetch; it runs as
+    # the participant so the downloads land in that user's caches. Best effort:
+    # a failed download only means the first evaluation fetches it instead.
+    # Branches without the script skip this step.
+    if [ -f "$REPO_DIR/2.2-monitoring/day2_utils/prefetch.py" ]; then
+        (cd "$REPO_DIR/2.2-monitoring" && as_participant "$venv/bin/python" -m day2_utils.prefetch) \
+            || echo "WARNING: pre-fetch failed; the first evaluation will download instead"
+    fi
 
     step "verify Docker and the Day 2 environment"
     as_participant docker run --rm hello-world >/dev/null

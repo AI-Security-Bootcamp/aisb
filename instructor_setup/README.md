@@ -269,7 +269,7 @@ from `gcp_vm_setup.sh` and reports its progress back.
 | | Day 2 | Day 7 |
 | --- | --- | --- |
 | VM | `e2-standard-4`, Ubuntu 24.04 | `g2-standard-4` (1x NVIDIA L4), Ubuntu 22.04 |
-| Gets | Docker, `.venv-day2`, `~/aisb/.env` | NVIDIA driver, Docker, the vulnerable stack from `module1/setup.txt` |
+| Gets | Docker, `.venv-day2` (preselected in VS Code), `~/aisb/.env`, the pre-fetched sandbox image and APPS dataset | NVIDIA driver, Docker, the vulnerable stack from `module1/setup.txt` |
 
 Participants log in as `participant` (sudo, Docker) with the shared key, and work
 in `~/aisb`. With `--git-private-key` they push their answers as on the RunPod
