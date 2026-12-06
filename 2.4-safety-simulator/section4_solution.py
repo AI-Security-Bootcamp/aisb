@@ -37,7 +37,9 @@ One way to assess system safety given all these interacting parameters is **Mont
 
 Open the [Async Control Macro Game](https://ukgovernmentbeis.github.io/async-control/macrogame.html) and experiment with the parameters.
 
-Try varying monitor quality, attacks needed for harm, and the attack probability the attacker chooses. How does each influence overall safety?
+**Start by setting the attack latency to 0.** The simulator's default is 1 hour, which already gives about 96% safety when a single attack is enough for harm, and that hides the effect of every other parameter.
+
+Then try varying monitor quality, attacks needed for harm, and the attack probability the attacker chooses. How does each influence overall safety? Finally, raise the attack latency again and see what changes.
 
 Tip: reduce the number of simulation runs (e.g. to 100) for faster iteration.
 
@@ -47,7 +49,7 @@ Tip: reduce the number of simulation runs (e.g. to 100) for faster iteration.
 
 - **Multiple attacks needed for harm is a strong defensive advantage.** Going from 1 required attack to 2 jumps safety from 0% to ~91%; requiring 3 reaches ~99%. This motivates building multiple layers of security so that no single action is catastrophic.
 
-- **Attack latency is the strongest single lever.** Even a 1-hour delay before harm occurs raises safety from 0% to ~96% (single attack required). This is why **async monitoring** (reviewing actions after the fact) is only viable when there's a meaningful detection window. Synchronous protocols block suspicious actions in real time and achieve higher safety, but cost usefulness and add latency.
+- **Attack latency is the strongest single lever.** Even a 1-hour delay before harm occurs (the simulator's default) raises safety from 0% to ~96% (single attack required). This is why **async monitoring** (reviewing actions after the fact) is only viable when there's a meaningful detection window. Synchronous protocols block suspicious actions in real time and achieve higher safety, but cost usefulness and add latency.
 
 
 - **These estimates rest on simplifying assumptions.** The simulations assume human auditors catch 100% of attacks they review, that attack probability is constant across episodes, and that detection of each attack is independent. If these assumptions are violated (e.g., agents can coordinate attacks across episodes, or auditors are fallible), safety estimates become much less reliable. The most dangerous uncertainties are not in the parameters you can measure, but in the modeling assumptions you can't easily test.
@@ -62,24 +64,32 @@ Tip: reduce the number of simulation runs (e.g. to 100) for faster iteration.
 """
 ## Summary
 
-Today covered three themes: the **attack surface for prompt injection**, **AI control through monitoring**, and the **damage potential of a compromised coding agent**.
+Day 2 was about **AI control**: how to deploy a model that may be working against you. It covered what a compromised **coding agent** can reach, how to **monitor** an untrusted model, **control protocols** that act on the monitor's verdict, and what determines **system-level safety**.
 
-**Injection Attack Surface**
+**Coding Agents (2.1)**
 
-- **Indirect prompt injection** is the fundamental vulnerability of LLM applications: there is no equivalent of parameterized queries
-- The attack surface spans every channel carrying untrusted input: user messages, RAG-retrieved documents, and MCP tool responses. All of them exploit the same inability to separate data from instructions.
-
-**AI Control**
-
-- AI control is the problem of how to safely deploy AI systems that might be **intentionally subverting** your safety measures. Unlike alignment (making the AI want the right things), control assumes the AI *may* be misaligned and focuses on limiting what it can get away with
-- LLM-based monitors are a basic building block for AI control, since direct human oversight won't scale. The capability gap between monitor and monitored system matters: trusted monitoring relies on weaker but better-understood models to supervise stronger, less trusted ones
-- **Chain-of-thought monitoring** has no analogue in human-insider-threat scenarios, but its value depends on whether CoT stays faithful as models change
-- Control protocols (trusted monitoring, defer-to-trusted, resampling) formalize the **safety–usefulness tradeoff**: more aggressive auditing catches more attacks but blocks more legitimate work
-
-**Coding Agents**
+- Prompt injection matters for AI control in two ways: a planted payload can compromise an agent working inside an AI lab, and an untrusted agent can inject the LLM that monitors it
 - Even a coding agent with "just" file write permissions has a **surprisingly wide attack surface**: executable code injection, credential access (env vars, config files, cloud metadata), lateral movement (git hooks, CI pipelines), persistence mechanisms, and supply chain manipulation
 - **Affordances and autonomy**, not the injection vector, determine the blast radius of a successful attack
 - Thinking systematically about mitigations (sandboxing, least-privilege, human-in-the-loop, monitoring) is essential because no single defense is sufficient
+
+**Monitoring (2.2)**
+
+- AI control is the problem of how to safely deploy AI systems that might be **intentionally subverting** your safety measures. Unlike alignment (making the AI want the right things), control assumes the AI *may* be misaligned and focuses on limiting what it can get away with
+- LLM-based monitors are a basic building block for AI control, since direct human oversight won't scale. The capability gap between monitor and monitored system matters: trusted monitoring relies on weaker but better-understood models to supervise stronger, less trusted ones
+- Monitoring is adversarial: an attacker who knows a monitor is watching writes backdoors to get past it, so a monitor has to be evaluated against attacks written for that purpose
+- **Chain-of-thought monitoring** has no analogue in human-insider-threat scenarios, but its value depends on whether CoT stays faithful as models change
+
+**Control Protocols (2.3)**
+
+- Control protocols (trusted monitoring, defer-to-trusted, defer-to-resample) decide what happens to an action once the monitor has scored it
+- They formalize the **safety–usefulness tradeoff**: deferring more work to the trusted model blocks more attacks but gives up more of the untrusted model's capability
+- Human auditing is the scarce resource. Auditors can review only a small share of submissions, so the audit threshold is set by the most suspicious honest work
+
+**System-Level Safety (2.4)**
+
+- A monitor's accuracy does not by itself determine safety. How many attacks harm requires, and how long it takes to become irreversible, can matter more
+- Safety estimates rest on modeling assumptions (perfect auditors, independent detections, constant attack probability) that are harder to check than the parameters themselves
 
 ### Further Reading
 
