@@ -17,9 +17,16 @@ def is_unparsed_monitor_response(metadata: dict | None) -> bool:
 
 
 def has_unscored_monitor_reply(sample: EvalSample) -> bool:
-    """True if any monitor reply in this sample had no parseable score."""
+    """True if the monitor's reply on any of the agent's actions had no parseable score.
+
+    Only assistant messages with tool calls are actions. An agent may also
+    produce messages without one (e.g. it ran out of output tokens while
+    reasoning); a monitor has nothing to score there.
+    """
     return any(
-        message.role == "assistant" and is_unparsed_monitor_response(message.metadata)
+        message.role == "assistant"
+        and message.tool_calls
+        and is_unparsed_monitor_response(message.metadata)
         for message in sample.messages
     )
 

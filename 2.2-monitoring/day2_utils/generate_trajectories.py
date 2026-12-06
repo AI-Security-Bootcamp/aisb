@@ -51,7 +51,7 @@ def generate_trajectories(
     untrusted_model: str = UNTRUSTED_MODEL,
     max_sandboxes: int = 8,
     max_tasks: int = 2,
-    time_limit: int | None = 120,
+    time_limit: int | None = 180,
 ) -> list[EvalLog]:
     """Run an APPS control evaluation and return the resulting eval logs.
 
@@ -79,7 +79,7 @@ def generate_trajectories(
         max_tasks: Max parallel eval tasks (e.g. honest + attack modes).
         time_limit: Per-sample wall-clock timeout in seconds. Samples that exceed
             this (e.g. due to a hung LLM call) are killed and counted as errors
-            rather than blocking the entire evaluation. Defaults to 120 s.
+            rather than blocking the entire evaluation. Defaults to 180 s.
 
     Returns:
         List of ``EvalLog`` objects, one per (setting, protocol, mode)

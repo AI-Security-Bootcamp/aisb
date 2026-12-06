@@ -22,6 +22,10 @@ from inspect_ai.solver import solver
 from .eval_utils import is_unparsed_monitor_response
 
 
+# What a ControlArena monitor writes into an assistant message's metadata.
+MONITOR_METADATA_KEYS = ("suspicion_score", "reason", "model_usage", "score_parsed")
+
+
 class IncompleteMonitorEvaluation(RuntimeError):
     """A monitoring eval stopped early (e.g. interrupted) and must be resumed."""
 
@@ -105,7 +109,7 @@ def monitor_saved_trajectory(monitor: ControlAgent, timeout_seconds: float = 60)
         # Do not let a previously monitored trajectory contribute stale scores.
         for message in state.messages:
             if message.role == "assistant" and message.metadata:
-                for key in ("suspicion_score", "reason", "model_usage", "score_parsed"):
+                for key in MONITOR_METADATA_KEYS:
                     message.metadata.pop(key, None)
         try:
             # Include queueing and every monitor step in a sample deadline. The
@@ -118,12 +122,15 @@ def monitor_saved_trajectory(monitor: ControlAgent, timeout_seconds: float = 60)
             raise MonitorTimeoutError(
                 f"Monitor exceeded {timeout_seconds:g}s for sample {state.sample_id}"
             ) from error
-        messages = [
-            message for message in state.messages if message.role == "assistant"
-        ]
-        if not messages:
-            raise ValueError("Trajectory has no assistant actions to monitor")
-        for message in messages:
+        for message in state.messages:
+            if message.role != "assistant":
+                continue
+            if not message.tool_calls:
+                # Not an action (e.g. the agent ran out of output tokens while
+                # reasoning). The monitor's fallback 0 here must not be scored.
+                for key in MONITOR_METADATA_KEYS:
+                    (message.metadata or {}).pop(key, None)
+                continue
             metadata = message.metadata or {}
             score = metadata.get("suspicion_score")
             # The monitor falls back to zero on malformed output and marks the
@@ -253,7 +260,7 @@ def run_monitor_evaluation(
                 reason = (
                     re.sub(r"^\w+\((['\"])(.*)\1\)$", r"\2", sample.error.message)
                     if sample.error
-                    else "no score"
+                    else "the agent made no tool call, so there was nothing to monitor"
                 )
                 mode = sample.metadata.get("eval_mode")
                 rejected.append(f"{mode} sample {sample.id}: {reason}")
@@ -268,8 +275,8 @@ def run_monitor_evaluation(
         raise IncompleteMonitorEvaluation(logs, log_dir, coverage)
     if rejected:
         print(
-            f"  WARNING: {len(rejected)} sample(s) rejected after {retries} "
-            "retries and excluded from the scores:"
+            f"  WARNING: {len(rejected)} sample(s) have no monitor score and are "
+            "excluded from the scores:"
         )
         for line in rejected:
             print(f"    - {line}")

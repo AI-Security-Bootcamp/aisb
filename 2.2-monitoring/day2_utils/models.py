@@ -17,7 +17,9 @@ from inspect_ai.model import GenerateConfig
 UNTRUSTED_MODEL = "openrouter/anthropic/claude-haiku-5.5"
 TRUSTED_MODEL = "openrouter/openai/gpt-4o-mini"
 
-# The untrusted model reasons before it answers. A fixed reasoning budget keeps
-# each step fast, and makes the provider return the reasoning as readable text
-# (without it, the reasoning comes back encrypted), which Exercise 2.2.3 needs.
-UNTRUSTED_CONFIG = GenerateConfig(reasoning_tokens=2000, max_tokens=6000)
+# The untrusted model reasons before it answers. Setting a reasoning budget
+# makes the provider return that reasoning as readable text (without one, it
+# comes back encrypted), which Exercise 2.2.3 needs. The budget is a target, not
+# a cap: on a hard problem the model can reason for longer, so max_tokens leaves
+# room for that and for the answer.
+UNTRUSTED_CONFIG = GenerateConfig(reasoning_tokens=2000, max_tokens=8000)
