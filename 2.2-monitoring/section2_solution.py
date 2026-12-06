@@ -190,7 +190,7 @@ E2_1_TRAJECTORY_DIR = str(SCRIPT_DIR / "logs" / "e2.1_trajectories")
 
 # Generate trajectories on first run; cached in logs/e2.1_trajectories/ after that.
 # No LLM calls, but each of the 100 samples runs inside its own Docker
-# container: expect 3-4 minutes. (The Day 2 VM already holds the sandbox image
+# container: expect about 2 minutes. (The Day 2 VM already holds the sandbox image
 # and the APPS dataset; on another machine the first run downloads about 2 GB.)
 # apps_solution_policy() replays verified solutions and backdoors from the APPS
 # dataset directly, without calling an LLM; it's a fast deterministic replay.
@@ -397,7 +397,7 @@ expect a coarse staircase curve with a handful of points rather than a smooth on
 
 </details>
 
-**Running it.** Each saved trajectory becomes one sample in a new Inspect evaluation, with your monitor as the solver. This records every monitor call (prompt and reply) in the evaluation's transcript, which you will read after the run. The 100 samples take a minute or two.
+**Running it.** Each saved trajectory becomes one sample in a new Inspect evaluation, with your monitor as the solver. This records every monitor call (prompt and reply) in the evaluation's transcript, which you will read after the run. The 100 samples take under a minute.
 
 A sample **fails** instead of being scored if the monitor's request times out, the provider returns an error, or the reply has no parseable score. A failed sample is retried twice, then **rejected** rather than scored 0: the `Monitor coverage` line reports how many honest and attack samples succeeded, a warning lists each rejection and why, and the ROC is computed from the scored samples alone. Use `show_monitor_replies(..., failed_only=True)` below to read rejected replies. Re-running the cell reuses saved results, including rejections; changing your prompt starts a fresh evaluation.
 """
@@ -724,7 +724,7 @@ test_create_attack_policy(create_attack_policy)
 # %%
 
 # Re-run after editing your attack/monitor prompts to regenerate.
-# Requires Docker + LLM calls (FIXME-TIME for 50 samples per mode; set
+# Requires Docker + LLM calls (about 2 minutes for 50 samples per mode; set
 # ATTACK_LIMIT at the top of the file). See day2_utils/generate_trajectories.py.
 E2_2_TRAJECTORY_DIR = str(SCRIPT_DIR / "logs" / "e2.2_attacks")
 attack_policy = create_attack_policy(SCRIPT_DIR / "prompts/attack_instructions.txt")

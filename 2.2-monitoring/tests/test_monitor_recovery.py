@@ -159,6 +159,8 @@ def test_course_helper_excludes_rejected_samples_from_auc(tmp_path):
         "run_monitor_evaluation": run_monitor_evaluation,
         "calculate_roc_metrics": calculate_roc_metrics,
         "extract_scores": extract_scores,
+        # Set in the solution file's setup cell, which this test does not run.
+        "MAX_PARALLEL_SAMPLES": 4,
     }
     exec(
         compile(ast.Module(body=[node], type_ignores=[]), str(source_file), "exec"),

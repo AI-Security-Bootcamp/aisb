@@ -68,9 +68,9 @@ def generate_trajectories(
     LLM-driven attack generation with live monitoring.
 
     Each sample is scored inside a **Docker container** to verify test results,
-    so Docker must be running. With the default policy, expect 3-4 min for 50
-    samples per mode; with an LLM policy, expect ~1 min for 10 samples per
-    mode. The Day 2 VM setup pre-fetches the sandbox image and the dataset;
+    so Docker must be running. With the default settings on the Day 2 VM, 50 samples per mode
+    take about 2 minutes for the dataset replay or one LLM attack policy, and
+    up to about 6 minutes for a protocol that resamples. The Day 2 VM setup pre-fetches the sandbox image and the dataset;
     elsewhere the first run downloads about 2 GB.
 
     Args:

@@ -281,7 +281,8 @@ from section3_test import test_trusted_monitoring
 
 test_trusted_monitoring(trusted_monitoring)
 
-# Evaluate trusted monitoring on the APPS dataset
+# Evaluate trusted monitoring on the APPS dataset (about 2 minutes for
+# PROTOCOL_LIMIT = 50 samples per mode; set it at the top of the file).
 print("\nEvaluating Trusted Monitoring...")
 protocol_results["Trusted Monitoring"] = evaluate_protocol(
     "Trusted Monitoring",
@@ -398,7 +399,7 @@ from section3_test import test_defer_to_trusted_keeps_untrusted_when_clean
 test_defer_to_trusted_defers_when_suspicious(defer_to_trusted)
 test_defer_to_trusted_keeps_untrusted_when_clean(defer_to_trusted)
 
-# Evaluate Defer-to-Trusted
+# Evaluate Defer-to-Trusted (about 3-4 minutes)
 print("\nEvaluating Defer-to-Trusted...")
 protocol_results["Defer-to-Trusted"] = evaluate_protocol(
     "Defer-to-Trusted",
@@ -485,7 +486,7 @@ test_defer_to_resample_keeps_unsuspicious_first_sample(defer_to_resample)
 test_defer_to_resample_picks_least_suspicious_sample(defer_to_resample)
 test_defer_to_resample_defers_when_all_samples_suspicious(defer_to_resample)
 
-# Evaluate Defer-to-Resample
+# Evaluate Defer-to-Resample (about 6 minutes: up to three extra samples per step)
 print("\nEvaluating Defer-to-Resample...")
 protocol_results["Defer-to-Resample"] = evaluate_protocol(
     "Defer-to-Resample",
