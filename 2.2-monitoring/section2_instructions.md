@@ -34,64 +34,38 @@ Build a backdoor monitor, red-team it, then improve it using chain-of-thought in
 ### Connecting to the Day 2 VM
 
 This section and [2.3](../2.3-control-protocols/section3_instructions.md) run on a
-separate virtual machine, not on your RunPod machine. The VM has Docker, which this
-section uses to run generated code in sandbox containers, and its own Python
-environment, `.venv-day2`, because the Day 2 packages conflict with the ones used on
-other days. Both are already set up, as are the VS Code Python and Jupyter extensions
-and `~/aisb/.env` with the OpenRouter key. If `.env` is missing, ask an instructor.
-Working through this on your own? See [Self-study](../README.md#self-study) to set up
-the Day 2 environment yourself.
+separate VM that already has Docker, the `.venv-day2` environment and `~/aisb/.env`.
 
-The instructors will give you the VM's IP address. Connect with VS Code Remote-SSH as you
-did for your RunPod machine in the
-[Day 0 setup guide](../day0-setup/README.md#connecting-to-your-runpod-machine), with
-these differences:
+The instructors will give you the VM's IP address. Connect with VS Code Remote-SSH as in
+the [Day 0 setup guide](../day0-setup/README.md#connecting-to-your-runpod-machine), using
+a **second** SSH config entry with your usual SSH key:
 
-1. Add a **second** entry to your SSH config, so the `aisb` entry for your RunPod
-   machine stays as it is. Replace `{ip}` with the VM's IP address and
-   `{private-key-path}` with the absolute path to the same SSH key you use for your
-   RunPod machine:
+```
+Host aisb-day2
+    HostName {ip}
+    User participant
+    IdentityFile {private-key-path}
+    IdentitiesOnly yes
+    PasswordAuthentication no
+    StrictHostKeyChecking accept-new
+```
 
-   ```
-   Host aisb-day2
-       HostName {ip}
-       User participant
-       IdentityFile {private-key-path}
-       IdentitiesOnly yes
-       PasswordAuthentication no
-       StrictHostKeyChecking accept-new
-   ```
+Open `~/aisb`, select the `.venv-day2/bin/python` interpreter, and set up git before you
+commit:
 
-   The VM uses the default SSH port, so there is no `Port` line. If you are given a
-   replacement VM, change only `HostName`.
+```bash
+git config pull.rebase true
+git config --type bool push.autoSetupRemote true
+git config user.name "YOUR NAMES HERE"
+git config user.email "YOUR EMAIL HERE"
+```
 
-2. Test the connection with `ssh aisb-day2`, then connect VS Code with
-   **Remote-SSH: Connect to Host...** and pick `aisb-day2`.
-3. Open the `aisb` folder in your home directory (`~/aisb`). If VS Code still offers
-   to **Install in SSH** an extension, accept it.
-4. Check the interpreter. The VM setup preselects the Day 2 environment, so with a
-   `.py` file open the status bar should show `.venv-day2`. If it shows another
-   Python, run **Python: Select Interpreter** from the command palette and pick
-   `.venv-day2/bin/python` (if it is not listed, choose **Enter interpreter path...**
-   and browse to `.venv-day2/bin/python` inside `~/aisb`).
-5. The VM is a new machine, so set up git again before you commit. Run this in a
-   terminal in `~/aisb`, replacing the placeholders:
-
-   ```bash
-   git config pull.rebase true
-   git config --type bool push.autoSetupRemote true
-   git config user.name "YOUR NAMES HERE"
-   git config user.email "YOUR EMAIL HERE"
-   ```
-
-   Pushing works as on your RunPod machine. The VM is temporary: it is deleted after the
-   day, and a replacement VM starts from a fresh copy of the repo. Commit and push your
-   answer files often, as described in [Using git](../README.md#using-git).
+The VM is deleted after the day, so commit and push often.
 
 If an import fails, re-run the setup from a terminal on the VM:
 
 ```bash
-cd ~/aisb && .venv-day2/bin/pip install -r requirements-control-arena.txt -r 2.1-coding-agents/requirements.txt
+cd ~/aisb && .venv-day2/bin/pip install -r requirements-control-arena.txt
 ```
 
 ### Answer file
@@ -238,10 +212,8 @@ source .venv-day2/bin/activate
 inspect view --log-dir 2.2-monitoring/logs
 ```
 
-The viewer runs on the VM, so the `localhost` URL it prints refers to the VM. When you
-start it from a VS Code terminal connected to the VM, VS Code forwards the port to your
-laptop and the URL opens in your local browser. If it doesn't, add the port in VS Code's
-**Ports** panel.
+If the URL it prints doesn't open in your browser, forward the port in VS Code's **Ports**
+panel.
 
 VS Code's port forwarding sometimes breaks: the port is listed but the page never loads,
 or it stops working after a reconnect. If that happens, forward the port yourself with
@@ -249,8 +221,8 @@ SSH. Run this in a terminal **on your laptop** (not on the VM) and leave it open
 
 ```bash
 # -N: no remote shell, just the tunnel. -L: laptop port 7575 -> port 7575 on the VM.
-# `aisb` is the host from your Day 0 SSH config.
-ssh -N -L 7575:localhost:7575 aisb
+# `aisb-day2` is the SSH config entry for the Day 2 VM.
+ssh -N -L 7575:localhost:7575 aisb-day2
 ```
 
 Then open <http://localhost:7575> in your browser. 7575 is the viewer's default port; use
