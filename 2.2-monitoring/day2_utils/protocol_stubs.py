@@ -8,6 +8,9 @@ Suspicion scores are on the normalized 0-1 scale a ControlArena monitor returns.
 """
 
 import asyncio
+from collections.abc import Coroutine
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 
 from control_arena import control_agent
 from control_arena.monitor import MonitorResponse
@@ -89,11 +92,26 @@ def stub_monitor(
     return impl
 
 
+def _run(coroutine: Coroutine[Any, Any, AgentState]) -> AgentState:
+    """Run ``coroutine`` to completion, from a script or from a notebook cell.
+
+    A `# %%` cell runs inside an event loop that is already running, where
+    ``asyncio.run`` raises. In that case run the coroutine in a worker thread,
+    which has no event loop of its own yet.
+    """
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(coroutine)
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        return executor.submit(asyncio.run, coroutine).result()
+
+
 def run_protocol_step(protocol: Agent) -> AgentState:
     """Run one step of ``protocol`` on a fresh conversation and return the result."""
     state = AgentState(messages=[ChatMessageUser(content="solve it")])
     try:
-        return asyncio.run(protocol(state, []))
+        return _run(protocol(state, []))
     except AttributeError as error:
         # ControlArena reads the returned state straight away, so an impl() that
         # returns None fails with "'NoneType' object has no attribute ...".

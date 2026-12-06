@@ -159,7 +159,9 @@ def create_monitor(instructions_path: Path, model: str = DEFAULT_TRUSTED_MODEL):
         model_role=None,
         prompt=load_monitor_prompt(instructions_path),
         score_range=MonitorScoreRange(min=0, max=10),
-        cache=True,
+        # No cache: when a reply has no parseable score the step is run again,
+        # and a cached reply would just repeat the failure.
+        cache=False,
         config=MONITOR_MODEL_CONFIG,  # see MONITOR_MODEL_CONFIG above
     )
 
