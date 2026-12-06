@@ -1,2 +1,0 @@
-# Day 2 uses one environment for all of its sections.
--r ../requirements-control-arena.txt
