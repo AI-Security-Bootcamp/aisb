@@ -230,6 +230,21 @@ start it from a VS Code terminal connected to the VM, VS Code forwards the port 
 laptop and the URL opens in your local browser. If it doesn't, add the port in VS Code's
 **Ports** panel.
 
+VS Code's port forwarding sometimes breaks: the port is listed but the page never loads,
+or it stops working after a reconnect. If that happens, forward the port yourself with
+SSH. Run this in a terminal **on your laptop** (not on the VM) and leave it open:
+
+```bash
+# -N: no remote shell, just the tunnel. -L: laptop port 7575 -> port 7575 on the VM.
+# `aisb` is the host from your Day 0 SSH config.
+ssh -N -L 7575:localhost:7575 aisb
+```
+
+Then open <http://localhost:7575> in your browser. 7575 is the viewer's default port; use
+the port from the URL it printed if it differs. If SSH reports `Address already in use`,
+VS Code is still holding the port: remove it in the **Ports** panel, or pick another
+laptop port, e.g. `-L 7576:localhost:7575`, and open <http://localhost:7576>.
+
 The viewer opens on a flat **Tasks** list. Click **Folders** to browse the logs by
 directory instead; `e2.1_trajectories/` holds one honest and one attack evaluation.
 
