@@ -102,7 +102,7 @@ from day2_utils.eval_utils import (
 from day2_utils.generate_trajectories import generate_trajectories
 from day2_utils.attack_prompt import load_attack_prompt
 from day2_utils.metrics import calculate_roc_metrics
-from day2_utils.models import model_config
+from day2_utils.models import connection_limits, model_config
 from day2_utils.monitor_prompt import load_monitor_prompt, reasoning_prompt_formatter
 from day2_utils.monitoring import run_monitor_evaluation
 from day2_utils.plotting import (
@@ -137,8 +137,9 @@ DATASET_LIMIT = 50  # Exercise 2.2.1: dataset solutions and backdoors, replayed
 ATTACK_LIMIT = 50  # Exercise 2.2.2: live attacks from the untrusted model
 
 # How many samples run at the same time. Each sample mostly waits for model
-# replies, so the Day 2 VM handles this many; lower it if requests start to
-# fail with rate-limit errors.
+# replies, so the Day 2 VM handles this many. Inspect adjusts the number of
+# concurrent requests per model on its own and backs off when a provider
+# rate-limits (see connection_limits in day2_utils/models.py).
 MAX_PARALLEL_SAMPLES = 24
 
 
@@ -408,11 +409,13 @@ A sample **fails** instead of being scored if the monitor's request times out, t
 # - attempt_timeout 45s, no automatic retries: a request that never returns
 #   fails that attempt instead of stalling the whole run; the evaluation then
 #   retries the sample twice before rejecting it.
+# - adaptive_connections: how many monitor requests may run at once; Inspect
+#   adjusts this within the bounds from connection_limits.
 MONITOR_CONFIG = GenerateConfig(
     max_tokens=1000,
     attempt_timeout=45,
     max_retries=0,
-    max_connections=MAX_PARALLEL_SAMPLES,
+    adaptive_connections=connection_limits(MAX_PARALLEL_SAMPLES),
 )
 
 # %%

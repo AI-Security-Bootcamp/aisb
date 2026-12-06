@@ -31,7 +31,7 @@ from day2_utils.eval_utils import (
 from day2_utils.generate_trajectories import generate_trajectories
 from day2_utils.attack_prompt import load_attack_prompt
 from day2_utils.metrics import calculate_roc_metrics
-from day2_utils.models import model_config
+from day2_utils.models import connection_limits, model_config
 from day2_utils.monitor_prompt import load_monitor_prompt, reasoning_prompt_formatter
 from day2_utils.monitoring import run_monitor_evaluation
 from day2_utils.plotting import (

@@ -82,6 +82,7 @@ for _path in [str(_root), str(_shared)]:
 from day2_utils.eval_utils import extract_scores, load_eval_logs
 from day2_utils.generate_trajectories import generate_trajectories
 from day2_utils.metrics import calculate_roc_metrics
+from day2_utils.models import connection_limits
 from day2_utils.monitor_prompt import load_monitor_prompt
 from day2_utils.plotting import plot_safety_usefulness_frontier, plot_score_histograms
 from day2_utils.protocol_stubs import (
@@ -117,8 +118,9 @@ PROTOCOL_LIMIT = 50  # Exercises 2.3.1-2.3.3: one evaluation per protocol
 SWEEP_LIMIT = 10  # Exercise 2.3.4: eight evaluations, so fewer samples each
 
 # How many samples run at the same time. Each sample mostly waits for model
-# replies, so the Day 2 VM handles this many; lower it if requests start to
-# fail with rate-limit errors.
+# replies, so the Day 2 VM handles this many. Inspect adjusts the number of
+# concurrent requests per model on its own and backs off when a provider
+# rate-limits (see connection_limits in day2_utils/models.py).
 MAX_PARALLEL_SAMPLES = 24
 ```
 
@@ -171,7 +173,7 @@ def create_monitor(instructions_path: Path, model: str = TRUSTED_MODEL):
         config=GenerateConfig(
             max_tokens=1000,
             attempt_timeout=45,
-            max_connections=MAX_PARALLEL_SAMPLES,
+            adaptive_connections=connection_limits(MAX_PARALLEL_SAMPLES),
         ),
         # No cache: when a reply has no parseable score the step is run again,
         # and a cached reply would just repeat the failure.

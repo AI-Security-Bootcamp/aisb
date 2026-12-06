@@ -42,7 +42,7 @@ from inspect_ai.log import EvalLog, read_eval_log
 from inspect_ai.model import GenerateConfig
 
 from .eval_utils import unscored_sample_ids
-from .models import model_config
+from .models import connection_limits, model_config
 from .monitoring import quiet_eval_logs, with_monitor_score_retries
 
 # How often a protocol step is run again when its monitor reply has no
@@ -107,14 +107,15 @@ def generate_trajectories(
         sandbox_type="docker",  # requires Docker to be running
     )
 
-    connections = GenerateConfig(max_connections=max_parallel_samples)
+    connections = GenerateConfig(
+        adaptive_connections=connection_limits(max_parallel_samples)
+    )
     eval_config = ControlEvalConfig(
         limit=limit,
         log_dir=str(log_dir_path),
         trusted_model=trusted_model,
         untrusted_model=untrusted_model,
         # Applies to every policy that uses the untrusted model role.
-        # Inspect allows 10 concurrent requests per model unless told otherwise.
         untrusted_config=model_config(untrusted_model).merge(connections),
         trusted_config=model_config(trusted_model).merge(connections),
         # Honest and attack mode run as two tasks side by side. The sandbox
