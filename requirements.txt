@@ -6,7 +6,8 @@
 #
 #     pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cu124
 #
-# Days 1-2 are API-only (OpenRouter) and don't need torch/GPU packages.
+# Days 1-2 use model APIs and do not need a GPU. Day 2 also needs Docker and
+# its own requirements-control-arena.txt environment; see README.md#self-study.
 --extra-index-url https://download.pytorch.org/whl/cu124
 
 # --- core / build tooling ---
@@ -55,6 +56,7 @@ pillow
 # exercises 4.2 / 4.4). Install those two sections in a SEPARATE virtual
 # environment using requirements-control-arena.txt — see that file for details.
 inspect-ai==0.3.244
+agent-client-protocol<1.0  # 1.0 removed acp.helpers, which inspect-ai 0.3.244 imports
 
 # --- Day 4 fine-tuning --- 4.2 verified; optional 4.4 best-effort
 peft==0.13.2

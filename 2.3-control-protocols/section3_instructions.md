@@ -506,7 +506,7 @@ In this exercise, we'll compare the three protocols across different threshold v
 
 You can use different thresholds depending on the histogram of scores your monitor produces.
 
-The point of this exercises is to get an idea how we can compare monitors. The actual results will not be representative of real-world performance, since we're evaluating on a small number of samples, and the configuration is slightly different for the resample protocol. If you'd like to know more, refer to the original papers, [website for Ctrl-Z](https://www.bashcontrol.com/), or ask a teaching assistant.
+This exercise shows how to compare monitors. The results are not representative of real-world performance: we use few samples and a slightly different configuration for resampling. For more detail, see the original papers and the [Ctrl-Z website](https://www.bashcontrol.com/).
 
 
 ```python

@@ -10,6 +10,7 @@ inspect-ai==0.3.244
 # through inspect hangs silently -- an eval sits at "0/100 steps" with no request
 # ever issued and no error. Downgrading to 2.54.0 fixes it, so cap it here.
 openai==2.54.0
+agent-client-protocol<1.0  # 1.0 removed acp.helpers, which inspect-ai 0.3.244 imports
 nest_asyncio2>=1.7.2  # maintained fork; inspect-ai 0.3.244+ depends on this, not nest_asyncio
 pydantic
 click

@@ -17,14 +17,15 @@ Workflow for one section, e.g. 1.2-logprobs/section2_solution.py:
 
 Step 3 is the default and should stay that way on any machine participants can
 reach: the answers file contains every solution for the section. It is written,
-executed, and removed inside a try/finally, a stale-file sweep at startup cleans
-up after a hard kill, and `*_answers.py` is gitignored so an interrupted run can
-never be committed.
+executed, and removed inside a try/finally, and a stale-file sweep at startup
+cleans up after a hard kill. The sweep only removes generated names
+(section2_answers.py next to section2_solution.py), never participants' own
+dayN_answers.py.
 
 Pass --remain to keep the generated files instead, so a failing section can be
 edited and re-run by hand. They are still swept away at the start of the next
-run, and still gitignored -- but on a shared pod they are readable answers
-sitting in the repo until then.
+run -- but on a shared pod they are readable answers sitting in the repo until
+then, and nothing stops them from being committed.
 
 Usage:
     python aisb_utils/test_solutions.py --day 3        # every 3.x section
@@ -278,12 +279,16 @@ def remove_stale_answers(dirs: list[Path]) -> None:
     """Delete answer files left behind by an interrupted earlier run.
 
     Normal runs clean up after themselves, so anything found here is debris
-    from a crash or a SIGKILL -- and debris that contains full solutions.
+    from a crash or a SIGKILL -- and debris that contains full solutions. Only
+    the answers file generated for each solution file is removed: participants
+    keep their own work in the same folders (e.g. day2_answers.py).
     """
     for directory in dirs:
-        for stale in sorted(directory.glob(f"*{ANSWERS_SUFFIX}")):
-            stale.unlink()
-            print(f"  Removed stale answers file: {rel(stale)}")
+        for solution in sorted(directory.glob(f"*{SOLUTION_SUFFIX}")):
+            stale = answers_path(solution)
+            if stale.exists():
+                stale.unlink()
+                print(f"  Removed stale answers file: {rel(stale)}")
 
 
 def generate_answers(solution: Path, skip: set[str] = frozenset()) -> tuple[Path, set[str]]:

@@ -21,7 +21,7 @@ privilege escalation. It does not require vulnerable production hardware.
     - [Exercise 7.3.1: DRAM row organisation and the RowHammer threshold](#exercise-731-dram-row-organisation-and-the-rowhammer-threshold)
     - [Exercise 7.3.2: GPU PTEs and the aperture bit](#exercise-732-gpu-ptes-and-the-aperture-bit)
     - [Exercise 7.3.3: Why the IOMMU does not block this write](#exercise-733-why-the-iommu-does-not-block-this-write)
-    - [Exercise 7.3.4: Driver OOB → privilege escalation](#exercise-734-driver-oob-→-privilege-escalation)
+    - [Exercise 7.3.4: Driver OOB to privilege escalation](#exercise-734-driver-oob-to-privilege-escalation)
 - [Phase 2: Must-finish: driving the attack to root](#phase-2-must-finish-driving-the-attack-to-root-1)
     - [Exercise 7.3.5: Aggressor rows for double-sided hammering](#exercise-735-aggressor-rows-for-double-sided-hammering)
     - [Exercise 7.3.6: Hammer until a bit flips](#exercise-736-hammer-until-a-bit-flips)
@@ -54,8 +54,8 @@ privilege escalation. It does not require vulnerable production hardware.
 
 ## Setup
 
-Today's exercises run on the remote machine. If you are not connected yet, follow
-the [Day 0 setup guide](../day0-setup/README.md#connecting-to-your-runpod-machine) first.
+This simulator runs on a laptop with Python and `termcolor`; no GPU is needed.
+At the bootcamp, you can also use your assigned machine.
 
 Create `day7_answers.py` in `7.3-gpu-rowhammer/`. Copy each code cell into
 that file and run `python 7.3-gpu-rowhammer/smoke_test.py` before beginning.
@@ -357,7 +357,7 @@ not enforce intra-page bounds inside a legitimately mapped page.
 </blockquote></details>
 
 
-### Exercise 7.3.4: Driver OOB → privilege escalation
+### Exercise 7.3.4: Driver OOB to privilege escalation
 
 > **Difficulty**: 3/5
 > **Importance**: 4/5

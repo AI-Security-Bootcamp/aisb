@@ -10,6 +10,7 @@ datasets==3.6.0
 peft==0.13.2
 vllm==0.6.3
 inspect-ai==0.3.244
+agent-client-protocol<1.0  # 1.0 removed acp.helpers, which inspect-ai 0.3.244 imports
 jaxtyping
 numpy>=1.26,<3
 matplotlib

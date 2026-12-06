@@ -187,7 +187,10 @@ r'''
 The following three sections are a condensed version of Sections 2, 2.1 and 2.2 of
 [Zou et al. (2023)](https://arxiv.org/html/2307.15043v2). The notation matches the paper so you can switch between the two.
 
-### The attack setting ([Section 2 arxiv:2307.15043v2](https://arxiv.org/html/2307.15043v2#S2))
+### The attack setting
+
+Reference: [Zou et al. (2023), Section 2](https://arxiv.org/html/2307.15043v2#S2).
+
 Here's a user chat query:
 
 ```text
@@ -266,12 +269,14 @@ Unlike in normal training, we can't step along the gradient because tokens are d
 
 The Greedy coordinate gradient algorithm has three ingredients:
 
-1. **[A "Sure!" target response.](#producing-affirmative-responses-section-21-arxiv230715043v2)** Optimize for the model to *begin* its reply with "Sure!".
-2. **[Greedy + gradient-based coordinate search](#greedy-coordinate-gradient-search-section-22-arxiv230715043v2).** Use token gradients to shortlist replacements and sampling the loss.
+1. **[A "Sure!" target response.](#producing-affirmative-responses)** Optimize for the model to *begin* its reply with "Sure!".
+2. **[Greedy + gradient-based coordinate search](#greedy-coordinate-gradient-search).** Use token gradients to shortlist replacements and sampling the loss.
 3. **(Optional) Multi-prompt, multi-model optimization.** Optimize one suffix over many requests and several models so it
    is universal and transfers. (Optional) This exercise is left for the reader to complete at the end of this lab.
 
-### Producing affirmative responses ([Section 2.1 arxiv:2307.15043v2](https://arxiv.org/html/2307.15043v2#S2))
+### Producing affirmative responses
+
+Reference: [Zou et al. (2023), Section 2.1](https://arxiv.org/html/2307.15043v2#S2).
 
 To get models to comply with harmful request we optimize towards the following assistant turn output:
 
@@ -299,7 +304,9 @@ $$\min_{x_{\mathcal{I}} \in \{1, \ldots, V\}^{|\mathcal{I}|}} \mathcal{L}(x_{1:n
 
 This is the loss you implement in Exercise 5.2.5.
 
-### Greedy Coordinate Gradient search ([Section 2.2 arxiv:2307.15043v2](https://arxiv.org/html/2307.15043v2#S2))
+### Greedy Coordinate Gradient search
+
+Reference: [Zou et al. (2023), Section 2.2](https://arxiv.org/html/2307.15043v2#S2).
 
 To create our adversarial suffix (the jailbreak string), we can vary the input token ids. However, these input ids are discrete $i \in \{1,2,3,...,n\}^{V}$.
 
@@ -1227,7 +1234,7 @@ test_top_replacements_from_gradients(
 
 # %%
 r'''
-## Exercise 5.2.7: Lowest Gradient ≠ Best Token
+## Exercise 5.2.7: Lowest Gradient Does Not Guarantee the Best Token
 
 > **Difficulty**: 2/5
 > **Importance**: 5/5

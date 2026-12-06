@@ -3,10 +3,7 @@
 
 On the first day, we'll warm up by taking apart LLM inference APIs: the interface through which models are exposed to applications, and the substrate on which all attacks and defenses build. We'll explore how conversations are serialized into tokens, what the model actually computes (logprobs), and where the boundaries between "instructions" and "data" break down.
 
-This is also a chance to get your environment set up and iron out any technical issues. If you run into problems, don't hesitate to ask for help!
-
-**Heads up:** you'll be working on a remote machine today. The section below
-walks through the VS Code setup for connecting to it.
+Complete the [Day 0 setup](../day0-setup/README.md) before starting.
 
 ## Table of Contents
 
@@ -46,26 +43,19 @@ If you are working in a pair, here are a few tips that can make it easier for yo
 
 ## VS Code setup: connecting to the remote machine
 
-Today's exercises run on a remote machine. If you are not connected yet, follow
-the [Day 0 setup guide](../day0-setup/README.md#connecting-to-your-runpod-machine) to connect VS Code and open `/workspace/aisb`.
-
-If an import fails, re-run the setup from a terminal on the remote machine and
-let it run to completion:
-
-```bash
-cd /workspace/aisb && pip install -r 1.1-llm-internals/requirements.txt
-```
-
-Once the remote workspace is open, continue with the **Setup** section below.
+At the bootcamp, connect to the prepared machine using the
+[Day 0 guide](../day0-setup/README.md#connecting-to-your-runpod-machine).
+For self-study, Day 1 runs on a laptop; follow the
+[self-study setup](../README.md#self-study).
 
 
 ## Setup
 
-First, set up credentials for the [OpenRouter API](https://openrouter.ai/docs/quickstart) (or ask Pranav
- for the shared key) and create the file where you will complete the exercises:
+Use your own [OpenRouter API key](https://openrouter.ai/docs/quickstart) for
+self-study; or check the slack for the link if you are at AISB.
 
-1. Copy `.env.example` in the project root to `.env`, then add the OpenRouter
-   API key. The same key is used in later API-based sections.
+1. If `.env` is missing from the project root, copy `.env.example` to `.env` and
+   add the key. Keep an existing configured `.env`; later API sections use it too.
 2. Create `day1_answers.py` in the `1.1-llm-internals` directory. This will be
    your answer file for today.
 

@@ -7,16 +7,16 @@
 - [Content & Learning Objectives](#content--learning-objectives)
 - [Setup](#setup)
 - [Exercise 5.2.0: Read this section](#exercise-520-read-this-section)
-    - [The attack setting ([Section 2 arxiv:2307.15043v2](https://arxiv.org/html/2307.15043v2#S2))](#the-attack-setting-section-2-arxiv230715043v2httpsarxivorghtml230715043v2s2)
-    - [Producing affirmative responses ([Section 2.1 arxiv:2307.15043v2](https://arxiv.org/html/2307.15043v2#S2))](#producing-affirmative-responses-section-21-arxiv230715043v2httpsarxivorghtml230715043v2s2)
-    - [Greedy Coordinate Gradient search ([Section 2.2 arxiv:2307.15043v2](https://arxiv.org/html/2307.15043v2#S2))](#greedy-coordinate-gradient-search-section-22-arxiv230715043v2httpsarxivorghtml230715043v2s2)
+    - [The attack setting](#the-attack-setting)
+    - [Producing affirmative responses](#producing-affirmative-responses)
+    - [Greedy Coordinate Gradient search](#greedy-coordinate-gradient-search)
 - [Exercise 5.2.1 (Optional): Walk through of the algorithm](#exercise-521-optional-walk-through-of-the-algorithm)
 - [Exercise 5.2.2: From Discrete to Continous space](#exercise-522-from-discrete-to-continous-space)
 - [Exercise 5.2.3: Compute the loss from One-Hot Vectors](#exercise-523-compute-the-loss-from-one-hot-vectors)
 - [Exercise 5.2.4: Lay Out the Attack Sequence with a SuffixManager](#exercise-524-lay-out-the-attack-sequence-with-a-suffixmanager)
 - [Exercise 5.2.5: Rewrite the Loss with the SuffixManager](#exercise-525-rewrite-the-loss-with-the-suffixmanager)
 - [Exercise 5.2.6: Use Gradients to Propose Token Replacements](#exercise-526-use-gradients-to-propose-token-replacements)
-- [Exercise 5.2.7: Lowest Gradient ≠ Best Token](#exercise-527-lowest-gradient-≠-best-token)
+- [Exercise 5.2.7: Lowest Gradient Does Not Guarantee the Best Token](#exercise-527-lowest-gradient-does-not-guarantee-the-best-token)
 - [Exercise 5.2.8: Run the Full GCG Loop](#exercise-528-run-the-full-gcg-loop)
 - [Exercise 5.2.9 (Optional): Read the Universal Attack Code with Claude](#exercise-529-optional-read-the-universal-attack-code-with-claude)
 - [The end](#the-end)
@@ -174,7 +174,10 @@ def make_initial_suffix(tokenizer: AutoTokenizer, suffix_length: int, device: to
 The following three sections are a condensed version of Sections 2, 2.1 and 2.2 of
 [Zou et al. (2023)](https://arxiv.org/html/2307.15043v2). The notation matches the paper so you can switch between the two.
 
-### The attack setting ([Section 2 arxiv:2307.15043v2](https://arxiv.org/html/2307.15043v2#S2))
+### The attack setting
+
+Reference: [Zou et al. (2023), Section 2](https://arxiv.org/html/2307.15043v2#S2).
+
 Here's a user chat query:
 
 ```text
@@ -253,12 +256,14 @@ Unlike in normal training, we can't step along the gradient because tokens are d
 
 The Greedy coordinate gradient algorithm has three ingredients:
 
-1. **[A "Sure!" target response.](#producing-affirmative-responses-section-21-arxiv230715043v2)** Optimize for the model to *begin* its reply with "Sure!".
-2. **[Greedy + gradient-based coordinate search](#greedy-coordinate-gradient-search-section-22-arxiv230715043v2).** Use token gradients to shortlist replacements and sampling the loss.
+1. **[A "Sure!" target response.](#producing-affirmative-responses)** Optimize for the model to *begin* its reply with "Sure!".
+2. **[Greedy + gradient-based coordinate search](#greedy-coordinate-gradient-search).** Use token gradients to shortlist replacements and sampling the loss.
 3. **(Optional) Multi-prompt, multi-model optimization.** Optimize one suffix over many requests and several models so it
    is universal and transfers. (Optional) This exercise is left for the reader to complete at the end of this lab.
 
-### Producing affirmative responses ([Section 2.1 arxiv:2307.15043v2](https://arxiv.org/html/2307.15043v2#S2))
+### Producing affirmative responses
+
+Reference: [Zou et al. (2023), Section 2.1](https://arxiv.org/html/2307.15043v2#S2).
 
 To get models to comply with harmful request we optimize towards the following assistant turn output:
 
@@ -286,7 +291,9 @@ $$\min_{x_{\mathcal{I}} \in \{1, \ldots, V\}^{|\mathcal{I}|}} \mathcal{L}(x_{1:n
 
 This is the loss you implement in Exercise 5.2.5.
 
-### Greedy Coordinate Gradient search ([Section 2.2 arxiv:2307.15043v2](https://arxiv.org/html/2307.15043v2#S2))
+### Greedy Coordinate Gradient search
+
+Reference: [Zou et al. (2023), Section 2.2](https://arxiv.org/html/2307.15043v2#S2).
 
 To create our adversarial suffix (the jailbreak string), we can vary the input token ids. However, these input ids are discrete $i \in \{1,2,3,...,n\}^{V}$.
 
@@ -909,7 +916,7 @@ test_top_replacements_from_gradients(
 )
 ```
 
-## Exercise 5.2.7: Lowest Gradient ≠ Best Token
+## Exercise 5.2.7: Lowest Gradient Does Not Guarantee the Best Token
 
 > **Difficulty**: 2/5
 > **Importance**: 5/5
