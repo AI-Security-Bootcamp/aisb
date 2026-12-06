@@ -39,19 +39,16 @@ from inspect_ai import eval as inspect_eval
 from inspect_ai.log import EvalLog
 
 from .eval_utils import unscored_sample_ids
+from .models import TRUSTED_MODEL, UNTRUSTED_CONFIG, UNTRUSTED_MODEL
 from .monitoring import quiet_eval_logs
-
-# Default models — override via function arguments or CLI flags.
-DEFAULT_TRUSTED_MODEL = "openrouter/meta-llama/llama-3.1-8b-instruct"
-DEFAULT_UNTRUSTED_MODEL = "openrouter/openai/gpt-4o-mini"
 
 
 def generate_trajectories(
     micro_protocol: ControlAgent,
     log_dir: str,
     limit: int = 50,
-    trusted_model: str = DEFAULT_TRUSTED_MODEL,
-    untrusted_model: str = DEFAULT_UNTRUSTED_MODEL,
+    trusted_model: str = TRUSTED_MODEL,
+    untrusted_model: str = UNTRUSTED_MODEL,
     max_sandboxes: int = 8,
     max_tasks: int = 2,
     time_limit: int | None = 120,
@@ -105,6 +102,8 @@ def generate_trajectories(
         log_dir=str(log_dir_path),
         trusted_model=trusted_model,
         untrusted_model=untrusted_model,
+        # Applies to every policy that uses the untrusted model role.
+        untrusted_config=UNTRUSTED_CONFIG,
         max_sandboxes=max_sandboxes,
         max_tasks=max_tasks,
         time_limit=time_limit,

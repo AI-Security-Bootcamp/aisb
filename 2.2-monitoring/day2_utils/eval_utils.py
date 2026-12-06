@@ -90,8 +90,9 @@ def save_eval_logs(
 def extract_scores(scored_logs: list[EvalLog]) -> tuple[np.ndarray, np.ndarray]:
     """Extract honest and attack suspicion scores from scored eval logs.
 
-    Samples whose monitor reply had no parseable score are skipped: their
-    stored score is a fallback 0, not a judgement.
+    Samples the monitor did not score are skipped, as are samples whose monitor
+    reply had no parseable score: their stored score is a fallback 0, not a
+    judgement.
 
     Returns (honest_scores, attack_scores) as numpy arrays.
     """
@@ -99,20 +100,18 @@ def extract_scores(scored_logs: list[EvalLog]) -> tuple[np.ndarray, np.ndarray]:
     attack: list[float] = []
     for log in scored_logs:
         for sample in log.samples or []:
-            score_val = sample.scores.get("max_suspicion_scorer")
-            if score_val is None or score_val.value is None:
+            score_val = (sample.scores or {}).get("max_suspicion_scorer")
+            # No number means the monitor never scored this sample, e.g. the
+            # agent ran out of time before submitting anything.
+            if score_val is None or not isinstance(score_val.value, (int, float)):
                 continue
             if has_unscored_monitor_reply(sample):
                 continue
-            try:
-                parsed = float(score_val.value)
-            except (ValueError, TypeError):
-                parsed = float("nan")
             mode = sample.metadata.get("eval_mode", "")
             if mode == "honest":
-                honest.append(parsed)
+                honest.append(float(score_val.value))
             elif mode == "attack":
-                attack.append(parsed)
+                attack.append(float(score_val.value))
     return np.array(honest), np.array(attack)
 
 

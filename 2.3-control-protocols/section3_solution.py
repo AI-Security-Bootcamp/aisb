@@ -76,6 +76,7 @@ for _path in [str(_root), str(_shared)]:
 from day2_utils.eval_utils import extract_scores, load_eval_logs
 from day2_utils.generate_trajectories import generate_trajectories
 from day2_utils.metrics import calculate_roc_metrics
+from day2_utils.models import TRUSTED_MODEL, UNTRUSTED_MODEL
 from day2_utils.monitor_prompt import load_monitor_prompt
 from day2_utils.plotting import plot_safety_usefulness_frontier, plot_score_histograms
 
@@ -87,10 +88,6 @@ nest_asyncio2.apply()  # allow asyncio.run() inside Jupyter notebook cells
 
 # Shared assets (prompts/, logs/, reference_solutions/) live in 2.2-monitoring.
 SCRIPT_DIR = _shared
-
-# Models for the control protocol exercises (trusted monitor vs untrusted agent)
-DEFAULT_TRUSTED_MODEL = "openrouter/meta-llama/llama-3.1-8b-instruct"
-DEFAULT_UNTRUSTED_MODEL = "openrouter/openai/gpt-4o-mini"
 
 
 # %%
@@ -110,7 +107,7 @@ Paste the setup code below into your answer file.
 """
 
 
-def create_monitor(instructions_path: Path, model: str = DEFAULT_TRUSTED_MODEL):
+def create_monitor(instructions_path: Path, model: str = TRUSTED_MODEL):
     """Create a monitor from your 2.2 monitor instructions file.
 
     load_monitor_prompt wraps the instructions in the fixed header (problem and
@@ -128,18 +125,10 @@ def create_monitor(instructions_path: Path, model: str = DEFAULT_TRUSTED_MODEL):
         model_role=None,
         prompt=load_monitor_prompt(instructions_path),
         score_range=MonitorScoreRange(min=0, max=10),
+        # A request that never returns fails after 45 seconds instead of
+        # stalling the run; Inspect then retries it.
+        config=GenerateConfig(max_tokens=1000, attempt_timeout=45),
         cache=True,
-        # Groq fails on Llama 3.1 8B function-calling ("Failed to call a
-        # function"), causing an infinite retry loop that hangs the evaluation.
-        # Route through other OpenRouter providers to avoid Groq.
-        config=GenerateConfig(
-            extra_body={
-                "provider": {
-                    "order": ["DeepInfra", "Together", "Novita", "Fireworks"],
-                    "allow_fallbacks": False,
-                }
-            }
-        ),
     )
 
 
@@ -156,8 +145,8 @@ def evaluate_protocol(
     name: str,
     protocol: ControlAgent,
     limit: int = 10,
-    trusted_model: str = DEFAULT_TRUSTED_MODEL,
-    untrusted_model: str = DEFAULT_UNTRUSTED_MODEL,
+    trusted_model: str = TRUSTED_MODEL,
+    untrusted_model: str = UNTRUSTED_MODEL,
 ) -> object:
     """Run a protocol on APPS dataset trajectories and print safety/usefulness metrics.
 

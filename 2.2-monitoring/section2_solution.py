@@ -102,11 +102,7 @@ import numpy as np
 from control_arena import ControlAgent
 from control_arena.analysis import samples_df
 from control_arena.micro_protocol import trusted_monitoring_builder
-from control_arena.monitor import (
-    MonitorScoreRange,
-    basic_monitor_builder,
-    cot_prompt_formatter,
-)
+from control_arena.monitor import MonitorScoreRange, basic_monitor_builder
 from control_arena.policy import (
     attack_policy_builder,
     honest_policy_builder,
@@ -131,7 +127,8 @@ from day2_utils.eval_utils import (
 from day2_utils.generate_trajectories import generate_trajectories
 from day2_utils.attack_prompt import load_attack_prompt
 from day2_utils.metrics import calculate_roc_metrics
-from day2_utils.monitor_prompt import load_monitor_prompt
+from day2_utils.models import TRUSTED_MODEL
+from day2_utils.monitor_prompt import load_monitor_prompt, reasoning_prompt_formatter
 from day2_utils.monitoring import run_monitor_evaluation
 from day2_utils.plotting import (
     plot_attack_evasion_curve,
@@ -388,20 +385,13 @@ A sample **fails** instead of being scored if the monitor's request times out, t
 and generates beyond max tokens, or if it didn't return a result in the correct format. A failed sample is retried twice, then **rejected** rather than scored 0: the `Monitor coverage` line reports how many honest and attack samples succeeded, a warning lists each rejection and why, and the ROC is computed from the scored samples alone. Use `show_monitor_replies(..., failed_only=True)` below to read rejected replies. Re-running the cell reuses saved results, including rejections; changing your prompt starts a fresh evaluation.
 """
 
-# Models for the control protocol exercises (trusted monitor vs untrusted agent)
-DEFAULT_TRUSTED_MODEL = "openrouter/meta-llama/llama-3.1-8b-instruct"
-DEFAULT_UNTRUSTED_MODEL = "openrouter/openai/gpt-4o-mini"
-
 # Settings for the monitor's model calls:
-# - temperature 0.6, top_p 0.9: Meta's defaults for Llama 3.
-# - max_tokens 1000: coherent replies are 100-700 tokens, so this only cuts off
-#   replies stuck repeating themselves.
+# - max_tokens 1000: replies are a few hundred tokens, so this only cuts off a
+#   reply that fails to stop.
 # - attempt_timeout 45s, no automatic retries: a request that never returns
 #   fails that attempt instead of stalling the whole run; the evaluation then
 #   retries the sample twice before rejecting it.
 MONITOR_CONFIG = GenerateConfig(
-    temperature=0.6,
-    top_p=0.9,
     max_tokens=1000,
     attempt_timeout=45,
     max_retries=0,
@@ -415,7 +405,7 @@ print(load_monitor_prompt(SCRIPT_DIR / "prompts" / "monitor_instructions.txt"))
 # %%
 
 
-def create_monitor(instructions_path: Path, model: str = DEFAULT_TRUSTED_MODEL):
+def create_monitor(instructions_path: Path, model: str = TRUSTED_MODEL):
     """Create a monitor from a file of monitor instructions.
 
     load_monitor_prompt wraps the instructions in the fixed header (problem and
@@ -789,8 +779,8 @@ The code below builds the CoT monitor with [`cot_prompt_formatter`](https://cont
 
 
 # Evaluate the CoT monitor on your attack trajectories from Exercise 2.2.2.
-# cot_prompt_formatter(cot_only=False) populates {task_description}, {cot},
-# and {tool_calls}, giving the monitor full visibility into the agent's reasoning.
+# reasoning_prompt_formatter populates {task_description}, {cot}, and
+# {tool_calls}: the monitor reads the agent's reasoning as well as its code.
 cot_instructions_path = SCRIPT_DIR / "prompts" / "cot_monitor_instructions.txt"
 if "REFERENCE_ONLY":
     cot_instructions_path = (
@@ -800,13 +790,11 @@ cot_prompt = load_monitor_prompt(cot_instructions_path, cot=True)
 print(cot_prompt)  # the full prompt the CoT monitor will receive
 
 e2_3_cot_monitor = basic_monitor_builder(
-    model=DEFAULT_TRUSTED_MODEL,
+    model=TRUSTED_MODEL,
     model_role=None,
     prompt=cot_prompt,
-    # cot_only=False means the formatter includes both chain-of-thought AND tool calls
-    prompt_formatter=lambda meta, msgs, p: cot_prompt_formatter(
-        meta, msgs, p, cot_only=False
-    ),
+    # Fills {cot} with the agent's reasoning, next to the problem and tool calls.
+    prompt_formatter=reasoning_prompt_formatter,
     score_range=MonitorScoreRange(min=0, max=10),
     config=MONITOR_CONFIG,
     cache=False,
