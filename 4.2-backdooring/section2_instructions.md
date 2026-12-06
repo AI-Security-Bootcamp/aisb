@@ -69,11 +69,8 @@ be your answer file for this section.
 If you see a code snippet here in the instruction file, copy-paste it into your
 answer file. Keep the `# %%` line to make it a Python code cell.
 
-First, install this section's dependencies:
-
-```bash
-pip install -r requirements.txt
-```
+The bootcamp machine has the dependencies installed. For your own GPU host,
+use the [self-study setup](../README.md#self-study).
 
 **Start by pasting the code below in your `day4_answers.py` file.**
 

@@ -22,16 +22,13 @@ set -uo pipefail
 # happens to spawn, so extensions installed here survive a client upgrade.
 EXT_DIR="$HOME/.vscode-server/extensions"
 
-# The standalone VS Code CLI: a single static binary that can install
-# extensions headlessly. We keep it out of ~/.vscode-cli, which is where the
-# CLI itself caches the headless server build it downloads on first use.
-CLI_BIN_DIR="$HOME/.local/bin"
-CLI_BIN="$CLI_BIN_DIR/code"
-CLI_URL="https://code.visualstudio.com/sha/download?build=stable&os=cli-alpine-x64"
+# The VS Code server build installs extensions headlessly and resolves the
+# linux-x64 builds of Pylance and debugpy. (The standalone `code` CLI cannot: it
+# requires a desktop VS Code installation.) It is ~650 MB unpacked, so it goes in
+# a temporary directory deleted on exit; Remote-SSH fetches its own copy anyway.
+SERVER_URL="https://update.code.visualstudio.com/latest/server-linux-x64/stable"
 
-# Workspace-side extensions only. Pylance and debugpy ship platform-specific
-# builds; the CLI resolves the right linux-x64 one, which is why we do not
-# fetch .vsix files by hand.
+# Workspace-side extensions only.
 EXTENSIONS=(
     ms-python.python
     ms-python.vscode-pylance
@@ -45,25 +42,22 @@ warn() { echo "  WARNING: $*" >&2; }
 echo ""
 echo "=== Pre-installing VS Code server extensions ==="
 
-mkdir -p "$EXT_DIR" "$CLI_BIN_DIR"
+mkdir -p "$EXT_DIR"
+SERVER_DIR=$(mktemp -d)
+trap 'rm -rf "$SERVER_DIR"' EXIT
 
-if [ ! -x "$CLI_BIN" ]; then
-    echo "  Downloading the VS Code CLI..."
-    if ! curl -fsSL "$CLI_URL" | tar -xz -C "$CLI_BIN_DIR"; then
-        warn "could not download the VS Code CLI."
-        warn "Participants can still accept VS Code's \"Install in SSH\" prompt."
-        exit 0
-    fi
-    chmod +x "$CLI_BIN"
+echo "  Downloading the VS Code server..."
+if ! curl -fsSL "$SERVER_URL" | tar -xz -C "$SERVER_DIR" --strip-components=1; then
+    warn "could not download the VS Code server."
+    warn "Participants can still accept VS Code's \"Install in SSH\" prompt."
+    exit 0
 fi
 
-# The first `ext install` pulls a headless server build (~100 MB, under a
-# minute); the rest reuse it. Installing an extension that is already present
-# is a no-op, so re-running setup on a provisioned pod is cheap.
+# Installing an extension that is already present is a no-op.
 failed=()
 for ext in "${EXTENSIONS[@]}"; do
     echo "  - $ext"
-    if ! "$CLI_BIN" ext install "$ext" --extensions-dir "$EXT_DIR"; then
+    if ! "$SERVER_DIR/bin/code-server" --extensions-dir "$EXT_DIR" --install-extension "$ext"; then
         failed+=("$ext")
     fi
 done

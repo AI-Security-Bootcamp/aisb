@@ -7,7 +7,7 @@ knowledge-distillation attacks, and model-weight extraction via SVD. Each sectio
 alternates between attacks and defences: you'll build something, break it,
 and then build the next layer.
 
-**Heads up:** today you'll be working on a remote machine with GPUs.
+Today, you'll be working on a remote machine with GPUs.
 
 ## Table of Contents
 
@@ -74,23 +74,12 @@ API access alone, using the logits-matrix SVD attack.
 
 ## VS Code setup: connecting to the remote GPU machine
 
-Today's exercises run on a remote machine with GPUs. Follow the
-[Day 0 setup guide](../day0-setup/README.md#connecting-to-your-runpod-machine) to connect VS Code and open `/workspace/aisb`.
+At the bootcamp, connect to the prepared GPU machine using the
+[Day 0 guide](../day0-setup/README.md#connecting-to-your-runpod-machine).
+For self-study, see the [environment overview](../README.md#self-study).
+The [pod setup guide](setup/README.md#participant-first-run) covers repair if imports fail.
 
-If an import fails once you're connected, the pod's setup did not finish. Re-run
-it from a terminal on the remote machine and let it run to completion:
-
-```bash
-cd /workspace/aisb/3.1-tokenization && bash setup/run_exercise.sh setup
-```
-
-Do **not** `pip install` packages by hand. The versions in
-`3.1-tokenization/requirements.txt` are pinned to match the pod's CUDA and
-PyTorch build; an unpinned install pulls a `transformers` release that cannot
-load against them, and the resulting error names a symbol unrelated to the real
-cause.
-
-Once the remote workspace is open, create file `3.1-tokenization/day3_answers.py` and continue with Section 1 as usual.
+Create `3.1-tokenization/day3_answers.py` and continue below.
 
 
 ## Tokenization & prompt construction

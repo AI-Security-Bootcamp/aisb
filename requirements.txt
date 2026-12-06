@@ -6,7 +6,8 @@
 #
 #     pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cu124
 #
-# Days 1-2 are API-only (OpenRouter) and don't need torch/GPU packages.
+# Days 1-2 use model APIs and do not need a GPU. Day 2 also needs Docker and
+# its own requirements-control-arena.txt environment; see README.md#self-study.
 --extra-index-url https://download.pytorch.org/whl/cu124
 
 # --- core / build tooling ---

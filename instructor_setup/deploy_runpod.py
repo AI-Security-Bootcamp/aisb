@@ -3,7 +3,8 @@
 Deploy Day 3 bootcamp pods on RunPod.
 
 Creates GPU pods and (when a git deploy key is provided) clones the bootcamp
-repo into /workspace/aisb. Participants connect via Jupyter (browser).
+repo into /workspace/aisb. Participants connect with VS Code Remote-SSH, or
+with Jupyter in the browser as a fallback.
 
 Usage:
     python deploy_runpod.py --git-private-key KEY           # Deploy 1 pod
@@ -23,6 +24,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import secrets
 import sys
 import time
 
@@ -82,7 +84,10 @@ CONTAINER_DISK_GB = 100
 VOLUME_GB = 100
 VOLUME_MOUNT = "/workspace"
 PORTS = "8888/http,22/tcp"
-JUPYTER_PASSWORD = "aisbbootcamp"
+# Jupyter is public through RunPod's HTTP proxy, so every pod gets its own
+# random password (create_pod). Provisioning saves it on the pod, outside the
+# repo, so participants can read it over SSH.
+JUPYTER_PASSWORD_FILE = "/workspace/jupyter-password.txt"
 
 # Repo cloned on each pod when --git-private-key is supplied
 GIT_REPO_URL = "git@github.com:AI-Security-Bootcamp/aisb.git"
@@ -206,18 +211,21 @@ def graphql(query: str, variables: dict | None = None) -> dict:
     if variables:
         payload["variables"] = variables
 
-    url = f"{API_URL}?api_key={API_KEY}"
-
     with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
         json.dump(payload, f)
         tmp = f.name
+    # The URL carries the API key, so curl reads it from a config file (created
+    # with mode 600) rather than its command line, where `ps` would show it.
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".curlrc", delete=False) as f:
+        f.write(f'url = "{API_URL}?api_key={API_KEY}"\n')
+        curl_config = f.name
 
     try:
         for attempt in range(1, API_RETRIES + 1):
             body = err = ""
             try:
                 result = subprocess.run(
-                    ["curl", "-s", "--show-error", "-X", "POST", url,
+                    ["curl", "-s", "--show-error", "-X", "POST", "-K", curl_config,
                      "-H", "Content-Type: application/json",
                      "-d", f"@{tmp}"],
                     capture_output=True, text=True, timeout=30,
@@ -255,6 +263,7 @@ def graphql(query: str, variables: dict | None = None) -> dict:
             return resp["data"]
     finally:
         os.unlink(tmp)
+        os.unlink(curl_config)
 
     raise AssertionError("unreachable")  # pragma: no cover
 
@@ -264,6 +273,7 @@ def graphql(query: str, variables: dict | None = None) -> dict:
 # ─────────────────────────────────────────────────────────────────────────────
 
 def create_pod(name: str, gpu_type_id: str, ssh_public_key: str | None = None) -> dict:
+    jupyter_password = secrets.token_urlsafe(12)
     mutation = """
     mutation createPod($input: PodFindAndDeployOnDemandInput!) {
       podFindAndDeployOnDemand(input: $input) {
@@ -289,8 +299,8 @@ def create_pod(name: str, gpu_type_id: str, ssh_public_key: str | None = None) -
             "ports": PORTS,
             "volumeMountPath": VOLUME_MOUNT,
             "env": [
-                {"key": "JUPYTER_PASSWORD", "value": JUPYTER_PASSWORD},
-                {"key": "JUPYTER_TOKEN", "value": JUPYTER_PASSWORD},
+                {"key": "JUPYTER_PASSWORD", "value": jupyter_password},
+                {"key": "JUPYTER_TOKEN", "value": jupyter_password},
                 {"key": "HF_HOME", "value": "/workspace/model-cache"},
                 {"key": "TRANSFORMERS_CACHE", "value": "/workspace/model-cache"},
                 # Injected by the RunPod image into root's authorized_keys.
@@ -583,6 +593,22 @@ def wait_for_ssh(pod_id: str, timeout: int = SSH_WAIT_TIMEOUT, ssh_key: str | No
             print(f"    still booting ({int(time.time() - start)}s elapsed)...", flush=True)
         time.sleep(10)
     return False
+
+
+def save_jupyter_password(pod_id: str, ssh_key: str | None = None) -> None:
+    """Save the pod's Jupyter password in JUPYTER_PASSWORD_FILE and print it.
+
+    RunPod passes it to the container as an environment variable, so PID 1's
+    environment holds it. Best effort: Jupyter is only a fallback to SSH.
+    """
+    script = (
+        "set -e\n"
+        f"tr '\\0' '\\n' < /proc/1/environ | sed -n 's/^JUPYTER_PASSWORD=//p' > {JUPYTER_PASSWORD_FILE}\n"
+        f"chmod 600 {JUPYTER_PASSWORD_FILE}\n"
+        f'echo "    Jupyter password (saved in {JUPYTER_PASSWORD_FILE}): $(cat {JUPYTER_PASSWORD_FILE})"\n'
+    )
+    if pod_exec(pod_id, script, timeout=30, ssh_key=ssh_key) != 0:
+        print("    WARNING: could not save the Jupyter password on the pod", file=sys.stderr)
 
 
 def install_git_key(pod_id: str, key_path: str, ssh_key: str | None = None) -> bool:
@@ -1065,6 +1091,7 @@ def provision_pods(
             continue
         print("    SSH ready!")
 
+        save_jupyter_password(pod["id"], ssh_key=ssh_key)
         if not install_git_key(pod["id"], git_private_key, ssh_key=ssh_key):
             continue
         if clone_repo(pod["id"], ssh_key=ssh_key):
@@ -1197,7 +1224,7 @@ def print_connection_info(pod: dict, ssh_key: str | None = None) -> None:
     print(f"\n  Pod: {pod['name']} ({pod_id})")
     print(f"  Status: {pod.get('desiredStatus', 'unknown')}")
     print(f"  Jupyter:  {jupyter_url}")
-    print(f"  Password: {JUPYTER_PASSWORD}")
+    print(f"  Password: on the pod, in {JUPYTER_PASSWORD_FILE}")
     print(f"  Terminal: https://www.runpod.io/console/pods/{pod_id}/terminal")
     # A flagged host will go down and take the pod with it, so make that
     # impossible to miss in the handout listing.
@@ -1570,7 +1597,6 @@ def main():
     print(f"\n{'='*70}")
     print(f"  Deploying {args.count} pod(s)")
     print(f"  Image: {DOCKER_IMAGE}")
-    print(f"  Jupyter password: {JUPYTER_PASSWORD}")
     print(f"{'='*70}\n")
 
     if args.name is not None:
@@ -1620,7 +1646,8 @@ def main():
   METHOD 1 -- Jupyter in the browser
   ----------------------------------------------------------------------
   1. Open Jupyter in your browser (URL above)
-  2. Password: {JUPYTER_PASSWORD}
+  2. Password: run `cat {JUPYTER_PASSWORD_FILE}` on the pod over SSH,
+     or ask an instructor (provisioning prints each pod's password)
   3. The bootcamp repo is at {GIT_CLONE_DIR}
 
   METHOD 2 -- VS Code Remote-SSH
