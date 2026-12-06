@@ -10,7 +10,6 @@ from pathlib import Path
 import nest_asyncio2
 import numpy as np
 from control_arena import ControlAgent
-from control_arena.analysis import samples_df
 from control_arena.micro_protocol import trusted_monitoring_builder
 from control_arena.monitor import MonitorScoreRange, basic_monitor_builder
 from control_arena.policy import (
@@ -25,6 +24,7 @@ from inspect_ai.model import GenerateConfig
 from day2_utils.eval_utils import (
     extract_scores,
     load_eval_logs,
+    samples_df,
     show_monitor_replies,
     unscored_sample_ids,
 )
