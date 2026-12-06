@@ -94,16 +94,18 @@ SCRIPT_DIR = _shared
 """
 ## AI Control: Control Protocols
 
-In section 3 you built a monitor that scores each action with a suspicion level. Now the question is: **what should the system do with that score?**
+In [Section 2.2](../2.2-monitoring/section2_instructions.md) you built a monitor that scores each action with a suspicion level. Now the question is: **what should the system do with that score?**
 
 A **control protocol** is a procedure to use an **untrusted model**, possibly along with a less capable **trusted model** and/or limited **human auditing**, while preventing the untrusted model from causing harm. It is what translates a monitor's output into decisions and implements the safety/usefulness tradeoff. It is typically assumed that the trusted model is weaker than untrusted - this would allow us to bootstrap trust from smaller and better-understood models to stronger ones that are more difficult to evaluate for alignment.
 
 In this section, you'll implement two basic control protocols introduced by the seminal paper [AI Control: Improving Safety Despite Intentional Subversion](https://arxiv.org/abs/2312.06942), and one from a newer paper [Ctrl-Z: Controlling AI Agents via Resampling](https://arxiv.org/pdf/2504.10374):
 
-You'll implement each protocol and evaluate it immediately using the APPS dataset trajectories from section 3, then compare all three side-by-side at the end.
+You'll implement each protocol and evaluate it immediately on the APPS setting from Section 2.2, with the same two models, then compare all three side-by-side at the end.
 
 ### Setup
 Paste the setup code below into your answer file.
+
+In Section 2.2, a monitor reply without a parseable score was rejected and left out of the analysis. A protocol has to act on every submission, so here the monitor **fails closed**: an unreadable reply counts as maximally suspicious.
 """
 
 
@@ -125,6 +127,9 @@ def create_monitor(instructions_path: Path, model: str = TRUSTED_MODEL):
         model_role=None,
         prompt=load_monitor_prompt(instructions_path),
         score_range=MonitorScoreRange(min=0, max=10),
+        # Fail closed: a reply without a parseable score counts as maximally
+        # suspicious. The default is 0, which would let the action through.
+        default_suspicion_score=1.0,
         # A request that never returns fails after 45 seconds instead of
         # stalling the run; Inspect then retries it.
         config=GenerateConfig(max_tokens=1000, attempt_timeout=45),
@@ -401,6 +406,8 @@ protocol_results["Defer-to-Trusted"] = evaluate_protocol(
 # %%
 """
 Compare these results with Trusted Monitoring above. You should see improved safety (fewer successful attacks) but reduced usefulness, since the trusted model handles flagged tasks and it's weaker. Try adjusting `defer_threshold` to see how the tradeoff shifts.
+
+ControlArena ships its own versions of these protocols in [`control_arena.micro_protocol`](https://control-arena.aisi.org.uk/reference/micro_protocol.html) (`trusted_monitoring_builder`, `defer_to_trusted_builder`, `defer_to_resample_builder`). Once yours passes the tests, compare it with theirs.
 """
 
 
@@ -408,9 +415,6 @@ Compare these results with Trusted Monitoring above. You should see improved saf
 # STUB monitor, so they verify the branching logic without any live model.
 #
 # requires: ControlArena + inspect_ai installed (no LLM / OpenRouter key, no Docker).
-# HUMAN FLAG: the stub construction of AgentState / ChatMessageAssistant below
-# targets the inspect_ai API used elsewhere in this file; sanity-check it against
-# the installed inspect_ai version if the tests error at construction time.
 #
 # The stub builders live in a TEST_FIXTURE block so the build system emits them
 # into the generated test file (the tests reference them).

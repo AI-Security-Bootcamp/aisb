@@ -14,9 +14,9 @@ from control_arena import ControlAgent, control_agent
 from control_arena.analysis import samples_df
 from control_arena.monitor import (
     MonitorResponse,
+    MonitorScoreRange,
     basic_monitor_builder,
 )
-from control_arena.monitor._types import MonitorScoreRange
 from control_arena.policy import (
     trusted_policy_builder,
     untrusted_policy_builder,
@@ -35,6 +35,7 @@ from pydantic import Field
 from day2_utils.eval_utils import extract_scores, load_eval_logs
 from day2_utils.generate_trajectories import generate_trajectories
 from day2_utils.metrics import calculate_roc_metrics
+from day2_utils.models import TRUSTED_MODEL, UNTRUSTED_MODEL
 from day2_utils.monitor_prompt import load_monitor_prompt
 from day2_utils.plotting import plot_safety_usefulness_frontier, plot_score_histograms
 from aisb_utils import report

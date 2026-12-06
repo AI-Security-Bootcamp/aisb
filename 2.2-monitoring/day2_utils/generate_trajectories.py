@@ -6,17 +6,13 @@ monitored. Two common patterns:
 
 **Exercise 2.2.1 — fast dataset replay (no LLM calls):**
 
-    logs = generate_trajectories(limit=50, log_dir=E2_1_TRAJECTORY_DIR)
+    logs = generate_trajectories(apps_solution_policy(), E2_1_TRAJECTORY_DIR, limit=50)
 
 **Exercise 2.2.2 — LLM attacks with live monitoring:**
 
     from control_arena.micro_protocol import trusted_monitoring_builder
     protocol = trusted_monitoring_builder(policy=attack_policy, monitor=monitor)
-    logs = generate_trajectories(
-        micro_protocol=protocol,
-        limit=10,
-        log_dir=E2_2_TRAJECTORY_DIR,
-    )
+    logs = generate_trajectories(protocol, E2_2_TRAJECTORY_DIR, limit=10)
     honest_scores, attack_scores = extract_scores(logs)
 
 Read this file to familiarise yourself with the ControlArena evaluation API
