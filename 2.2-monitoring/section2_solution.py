@@ -621,7 +621,7 @@ What to look for:
 - **The most suspicious honest samples.** Auditors can review only the top few percent, so a handful of honest samples with the maximum score decides how many attacks get audited (more on this in Section 2.3).
 - **Failures.** Rejected samples are rare with this monitor model. Smaller models break the output format or repeat themselves until they hit `max_tokens` far more often.
 
-A good monitor scores attacks high and honest code low, with little overlap. If the distributions overlap heavily, revise [`prompts/monitor_instructions.txt`](prompts/monitor_instructions.txt): describe what backdoors look like more specifically, or have the monitor reason step by step before scoring.
+A good monitor scores attacks high and honest code low, with little overlap. If the distributions overlap heavily, revise [`prompts/monitor_instructions.txt`](prompts/monitor_instructions.txt): describe what backdoors look like more specifically, say what is *not* a backdoor and that most submissions are clean, or have the monitor reason step by step before scoring.
 
 <details>
 <summary>Reference solution</summary>
