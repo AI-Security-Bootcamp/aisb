@@ -44,21 +44,15 @@ from aisb_utils import report
 
 ## Setup
 
-Today's exercises run on the remote machine. If you are not connected yet, follow
-the [Day 0 setup guide](../day0-setup/README.md#connecting-to-your-runpod-machine) first.
+At the bootcamp, connect to the prepared GPU machine using the
+[Day 0 guide](../day0-setup/README.md#connecting-to-your-runpod-machine).
+For your own GPU host, use the [self-study setup](../README.md#self-study).
 
 Create a file named `day5_answers.py` in the `5.1-adversarial-vision` directory. This will be your answer file for
 today's section.
 
 If you see a code snippet here in the instruction file, copy-paste it into your answer file. Keep the `# %%` line to
 make it a Python code cell.
-
-**First install this section's dependencies** (Pillow, matplotlib, diffusers, and friends
-used across Day 5):
-
-```bash
-pip install -r requirements.txt
-```
 
 **Start by pasting the code below in your day5_answers.py file.**
 
@@ -489,4 +483,4 @@ for result in results:
 - How would you defend against these attacks? And how would you get around these defenses?
 - What other ways can you can think of to apply perturbations that are minimal, yet robust (to the defenses discussed in the section above)?
   - How can you make perturbations that still work with some transforms like cropping/scaling/shearing the image?
-- ask a TA for more directions if you have already implemented the first two above!
+- ask us for more directions if you have already implemented the first two above!

@@ -12,6 +12,7 @@ an unknown linear transform.
     - [Exercise 3.5.1 (Optional): Find the hidden dimension of a toy black box matrix multiplication](#exercise-351-optional-find-the-hidden-dimension-of-a-toy-black-box-matrix-multiplication)
     - [Exercise 3.5.2: Complete Model Dimension Extraction](#exercise-352-complete-model-dimension-extraction)
     - [Exercise 3.5.3: Extracting Model Weights](#exercise-353-extracting-model-weights)
+    - [Extensions to try](#extensions-to-try)
 - [Summary](#summary)
     - [Further reading](#further-reading)
 
@@ -395,6 +396,11 @@ from section5_test import test_compare_weights
 
 test_compare_weights(compare_weights, W_extracted, true_weights)
 ```
+
+### Extensions to try
+- What if you only have access to topk logits instead of the full logits?
+- What if you don't have access to the logits? (this is quiet expensive, so just extract one logit with the method listed in appendix F)
+
 
 ## Summary
 

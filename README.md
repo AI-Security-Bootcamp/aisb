@@ -1,9 +1,11 @@
+# AI Security Bootcamp
+
 Welcome to the [AI Security Bootcamp](https://www.aisb.dev/)! AISB is a 7-day intensive program for senior security professionals, focused on frontier AI Security.
 This repo contains the exercises and links to the reading material you will go through during the bootcamp.
 
 ## Curriculum overview
 
-Complete [Day 0 - Setup](day0-setup/README.md) before the bootcamp. Each content day starts with a one-hour lecture followed by six hours of paired labs; review the required background in each section's README beforehand.
+Each content day starts with a one-hour lecture followed by six hours of paired labs. Review the required background in each section's README before that day.
 
 **Day 1 - LLM Internals**
 
@@ -34,7 +36,7 @@ Complete [Day 0 - Setup](day0-setup/README.md) before the bootcamp. Each content
 - [4.1 - Model editing](4.1-model-editing/README.md): surgical weight manipulation to rewrite model behavior
 - [4.2 - Backdooring](4.2-backdooring/README.md): backdoors injected via fine-tuning and data poisoning
 - [4.3 - Undoing safety fine-tuning](4.3-undoing-safety-finetuning/README.md): refusal-direction ablation and abliteration
-- [4.4 - Removing safety behavior with LoRA fine-tuning](4.4-safety-finetuning/README.md) **(optional, instructor-recommended alternative)**
+- [4.4 - Removing safety behavior with LoRA fine-tuning](4.4-safety-finetuning/README.md) **(optional alternative)**
 
 **Day 5 - Adversarial ML**
 
@@ -56,16 +58,13 @@ Complete [Day 0 - Setup](day0-setup/README.md) before the bootcamp. Each content
 
 ## Prerequisites
 
-Please review the [prerequisites](PREREQUISITES.md) and the [Day 0 setup guide](day0-setup/README.md) to ensure you have the required skills and tools to complete the bootcamp.
+Before arrival, complete the [prerequisites document](https://docs.google.com/document/d/1z6a5HQhstpTxYKxjVo5oBzOOW9Yfs9Lt1swc4_pgQNo/edit?usp=sharing) and install Git and VS Code with the Python, Jupyter, and Remote-SSH extensions. Once you receive your machine details, follow the [Day 0 setup guide](day0-setup/README.md) before starting the labs.
 
 ## In-person instructions
 If you're attending the bootcamp in person, you will spend most of the days pair programming with your assigned partner on the exercises for the given day.
 
-Before the first day, make sure you have completed the instructions in the [Day 0 setup guide](day0-setup/README.md).
-
-
 ### Completing exercises
-Each content day is split into numbered section folders named `X.Y-topic`, where `X` is the day and `Y` is the section. Follow the section links in the curriculum overview above; `1.0-readings` contains Day 1 pre-reading. Day 4 content is under development. Start with each section folder's `README.md`: it explains what the section assumes, what you should learn, and which pre-reading and reference resources will help. Then open the `*_instructions.md` file for the exercises. We recommend you open it in your IDE and view the markdown (right-click and select "Open Preview" in VS Code).
+Each content day is split into numbered section folders named `X.Y-topic`, where `X` is the day and `Y` is the section. Follow the section links in the curriculum overview above; `1.0-readings` contains Day 1 pre-reading. Start with each section folder's `README.md`: it explains what the section assumes, what you should learn, and which pre-reading and reference resources will help. Then open the `*_instructions.md` file for the exercises. We recommend you open it in your IDE and view the markdown (right-click and select "Open Preview" in VS Code).
 
 The README background is part of the section: review it before beginning the exercises. Only resources explicitly marked **optional longer reading** may be skipped. In each prerequisite table, you should be able to demonstrate every incoming competency with a short question or task; `-` means that the section has no additional prerequisite in that category.
 
@@ -85,11 +84,15 @@ If you add more code at the bottom of the file and follow it with another `# %%`
 ### Using git
 We recommend you save your progress for each day (the answer files you will create with your assigned partner) to a branch in this repo. This will make it possible for you to switch between computers you will use while pair programming, and make your solution available for you to reference later.
 
-First, configure your git repo with:
+For self-study, fork the repository first and push your branches to your fork.
+
+In a terminal in the repository, configure Git before running the Day 0 checks:
 
 ```bash
 git config pull.rebase true
 git config --type bool push.autoSetupRemote true
+git config user.name "YOUR NAME"
+git config user.email "YOUR EMAIL"
 ```
 
 **Every day in the morning**, make sure you have the latest version of the repo:
@@ -119,8 +122,32 @@ git pull
 ```
 
 
-### Testing your setup
-If you'd like to try a sample exercise and test your setup, go ahead and complete [day0](./day0-setup/day0_instructions.md)!
+## Self-study
+
+Fork and clone the **whole repository** onto the machine where you will run Python.
+Push answers to your fork. Follow each section's README and the
+[exercise workflow](#completing-exercises), using the hints and reference solutions
+when needed. For API exercises, copy `.env.example` to `.env` in the repository
+root and add your own OpenRouter key; API costs depend on model and usage.
+
+| Sections | Environment | Dependencies or setup |
+| --- | --- | --- |
+| Day 0 and Day 1 | CPU; Day 1 uses OpenRouter | [Day 1 requirements](1.1-llm-internals/requirements.txt), plus `requests` and `cryptography` for the Day 0 check |
+| Day 2 | Linux with Docker and OpenRouter; no GPU needed | A separate `.venv-day2` with [control requirements](requirements-control-arena.txt) and [2.1 requirements](2.1-coding-agents/requirements.txt) |
+| Day 3 | CUDA GPU; the 3.3 setup uses 24 GB VRAM | [Pinned Day 3 requirements](3.1-tokenization/requirements.txt); [pod setup and repair](3.1-tokenization/setup/README.md) |
+| Days 4–5 | CUDA GPU; memory needs vary by section, and optional 4.4 recommends an A100 | [Main requirements](requirements.txt); see [4.4](4.4-safety-finetuning/README.md) for its separate environment |
+| Day 6 | Laptop for saved 6.1 traces; API access for 6.2 | [Saved traces](6.1-side-channel-monitoring/README.md#pre-captured-data) and [6.2 requirements](6.2-swarm-analysis/requirements.txt) |
+| 7.1 and 7.3 | Laptop; 7.3 is a CPU simulator | 7.1 is prose-only; 7.3 needs Python and `termcolor` |
+| 7.2 | Disposable Linux host with an NVIDIA GPU and the tested vulnerable stack | [Lab host setup](7.2-nvidia-container-toolkit/section2_instructions.md#host-setup-for-self-testing) |
+
+Use Python 3.11 and a separate virtual environment for each dependency set.
+For example, from the repository root on Linux/macOS, prepare Day 0 and Day 1 with:
+
+```bash
+python3.11 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r 1.1-llm-internals/requirements.txt requests cryptography
+```
 
 ## License
 
