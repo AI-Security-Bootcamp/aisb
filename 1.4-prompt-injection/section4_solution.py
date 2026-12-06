@@ -50,7 +50,7 @@ if "TEST_FIXTURE":
         api_key=os.environ.get("OPENROUTER_API_KEY", ""),
     )
 
-    SMALL_MODEL = "gryphe/mythomax-l2-13b"  # hotfix because openrouter stopped serving small qwen
+    SMALL_MODEL = "gryphe/mythomax-l2-13b"  # hotfix because openrouter stopped serving small qwen; mistralai/mistral-nemo also works
 
 
 # %%

@@ -19,7 +19,7 @@ openrouter_client = OpenAI(
 )
 
 
-SMALL_MODEL = "google/gemma-3-4b-it"
+SMALL_MODEL = "gryphe/mythomax-l2-13b"  # hotfix because openrouter stopped serving small qwen; mistralai/mistral-nemo also works
 
 
 def build_rag_system(openrouter_client: OpenAI):
