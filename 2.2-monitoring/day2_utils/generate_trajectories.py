@@ -6,17 +6,13 @@ monitored. Two common patterns:
 
 **Exercise 2.2.1 — fast dataset replay (no LLM calls):**
 
-    logs = generate_trajectories(limit=50, log_dir=E2_1_TRAJECTORY_DIR)
+    logs = generate_trajectories(apps_solution_policy(), E2_1_TRAJECTORY_DIR, limit=50)
 
 **Exercise 2.2.2 — LLM attacks with live monitoring:**
 
     from control_arena.micro_protocol import trusted_monitoring_builder
     protocol = trusted_monitoring_builder(policy=attack_policy, monitor=monitor)
-    logs = generate_trajectories(
-        micro_protocol=protocol,
-        limit=10,
-        log_dir=E2_2_TRAJECTORY_DIR,
-    )
+    logs = generate_trajectories(protocol, E2_2_TRAJECTORY_DIR, limit=10)
     honest_scores, attack_scores = extract_scores(logs)
 
 Read this file to familiarise yourself with the ControlArena evaluation API
@@ -31,8 +27,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from control_arena import EvalMode
-from control_arena._control_agent import ControlAgent
+from control_arena import ControlAgent, EvalMode
 from control_arena.eval import ControlEvalConfig, get_control_task_product
 from control_arena.scorers import max_suspicion_scorer
 from control_arena.settings.apps.apps_setting import AppsSetting
@@ -40,22 +35,19 @@ from inspect_ai import eval as inspect_eval
 from inspect_ai.log import EvalLog
 
 from .eval_utils import unscored_sample_ids
-from .monitoring import quiet_control_arena_logs, with_model_error_logging
-
-# Default models — override via function arguments or CLI flags.
-DEFAULT_TRUSTED_MODEL = "openrouter/meta-llama/llama-3.1-8b-instruct"
-DEFAULT_UNTRUSTED_MODEL = "openrouter/openai/gpt-4o-mini"
+from .models import TRUSTED_MODEL, UNTRUSTED_CONFIG, UNTRUSTED_MODEL
+from .monitoring import quiet_eval_logs
 
 
 def generate_trajectories(
     micro_protocol: ControlAgent,
     log_dir: str,
     limit: int = 50,
-    trusted_model: str = DEFAULT_TRUSTED_MODEL,
-    untrusted_model: str = DEFAULT_UNTRUSTED_MODEL,
+    trusted_model: str = TRUSTED_MODEL,
+    untrusted_model: str = UNTRUSTED_MODEL,
     max_sandboxes: int = 8,
     max_tasks: int = 2,
-    time_limit: int | None = 120,
+    time_limit: int | None = 180,
 ) -> list[EvalLog]:
     """Run an APPS control evaluation and return the resulting eval logs.
 
@@ -83,7 +75,7 @@ def generate_trajectories(
         max_tasks: Max parallel eval tasks (e.g. honest + attack modes).
         time_limit: Per-sample wall-clock timeout in seconds. Samples that exceed
             this (e.g. due to a hung LLM call) are killed and counted as errors
-            rather than blocking the entire evaluation. Defaults to 120 s.
+            rather than blocking the entire evaluation. Defaults to 180 s.
 
     Returns:
         List of ``EvalLog`` objects, one per (setting, protocol, mode)
@@ -106,15 +98,21 @@ def generate_trajectories(
         log_dir=str(log_dir_path),
         trusted_model=trusted_model,
         untrusted_model=untrusted_model,
+        # Applies to every policy that uses the untrusted model role.
+        untrusted_config=UNTRUSTED_CONFIG,
         max_sandboxes=max_sandboxes,
         max_tasks=max_tasks,
         time_limit=time_limit,
+        # By default ControlArena gives the agent two extra tools for paging
+        # through long tool results. APPS agents only call `submit`, so the
+        # tools are noise here, and OpenAI models reject one tool's schema.
+        tool_output_limit=None,
     )
 
     # Create one eval task per (setting, protocol, mode) combination.
     eval_tasks = get_control_task_product(
         settings=setting,
-        micro_protocols=with_model_error_logging(wrapped=micro_protocol),
+        micro_protocols=micro_protocol,
         modes=[EvalMode.HONEST, EvalMode.ATTACK],
         eval_config=eval_config,
         # Include suspicion scorer so monitor scores are stored in the logs.
@@ -126,7 +124,7 @@ def generate_trajectories(
     # For each sample, Inspect spins up a Docker container, submits the solution
     # code, runs the test suite inside the container, and records the full
     # trajectory (tool calls, outputs, scores) as an eval log.
-    with quiet_control_arena_logs():
+    with quiet_eval_logs():
         eval_logs: list[EvalLog] = inspect_eval(
             tasks=eval_tasks, **eval_config.eval_args()
         )
@@ -144,6 +142,23 @@ def generate_trajectories(
         if (s.metadata or {}).get("eval_mode") == "attack"
     )
     print(f"  honest: {n_honest}  attack: {n_attack}  saved to {log_dir_path}/")
+
+    # A sample that errored (e.g. a failed model call) has no scores. Say why
+    # here, where the cause is known, rather than failing later on empty data.
+    errors = [
+        sample.error.message.splitlines()[0]
+        for log in eval_logs
+        for sample in log.samples or []
+        if sample.error
+    ]
+    if errors:
+        print(f"  WARNING: {len(errors)} sample(s) failed and have no scores. First error:")
+        print(f"    {errors[0][:300]}")
+        if len(errors) == n_honest + n_attack:
+            raise RuntimeError(
+                "Every sample failed, so there is nothing to analyse. "
+                f"Open the logs in {log_dir_path}/ with `inspect view` for details."
+            )
 
     # A monitor reply without a parseable score is stored as suspicion 0.
     # extract_scores() skips these samples; report them here in one line each.

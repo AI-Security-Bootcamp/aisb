@@ -7,64 +7,23 @@ import math
 import re
 from contextlib import contextmanager
 from copy import deepcopy
-from datetime import datetime, timezone
 from pathlib import Path
-from uuid import uuid4
 
 import anyio
-from control_arena import ControlAgent, control_agent
+from control_arena import ControlAgent
 from control_arena.eval import run_monitor_for_messages
 from control_arena.scorers import max_suspicion_scorer
 from inspect_ai import Task, eval_set
 from inspect_ai.dataset import Sample
-from inspect_ai.event import ModelEvent, SpanBeginEvent
+from inspect_ai.event import ModelEvent
 from inspect_ai.log import EvalLog, read_eval_log, transcript
 from inspect_ai.solver import solver
-from inspect_ai.util import span
 
-from .eval_utils import UNSCORED_REASONS
+from .eval_utils import is_unparsed_monitor_response
 
 
-@control_agent
-def with_model_error_logging(wrapped: ControlAgent):
-    """Keep interrupted model requests visible, then propagate the interruption.
-
-    Inspect 0.3.244 can leave a cancelled model event pending. Its viewer hides
-    pending events, including the request. Scope the compatibility fix to this
-    agent invocation; never change another concurrent monitor's events.
-    """
-
-    async def run(state, tools):
-        span_id = str(uuid4())
-        async with span("Monitored execution", type="monitor", id=span_id):
-            try:
-                return await wrapped(state, tools)
-            except BaseException as error:
-                # Cleanup must also handle cancellation, which is not Exception.
-                # No response or score is invented for an interrupted request.
-                owned_spans = {span_id}
-                current = transcript()
-                for event in current.events:
-                    if (
-                        isinstance(event, SpanBeginEvent)
-                        and event.parent_id in owned_spans
-                    ):
-                        owned_spans.add(event.id)
-                    if (
-                        isinstance(event, ModelEvent)
-                        and event.span_id in owned_spans
-                        and event.pending
-                    ):
-                        event.pending = None
-                        event.completed = datetime.now(timezone.utc)
-                        event.error = f"Model call interrupted: {type(error).__name__}"
-                        # This pinned-version compatibility call updates Inspect's
-                        # recorder as well as the in-memory event. Merely changing
-                        # the pending flag does not reliably update saved logs.
-                        current._event_updated(event)
-                raise
-
-    return run
+# What a ControlArena monitor writes into an assistant message's metadata.
+MONITOR_METADATA_KEYS = ("suspicion_score", "reason", "model_usage", "score_parsed")
 
 
 class IncompleteMonitorEvaluation(RuntimeError):
@@ -91,26 +50,34 @@ class MonitorTimeoutError(RuntimeError):
 
 
 class _DropNoisyWarnings(logging.Filter):
-    """Drop ControlArena warnings that bury the run's output.
+    """Drop warnings that bury the run's output.
 
-    - "No score found…" prints a whole unparseable monitor reply. The sample is
-      reported in a one-line summary instead; the full reply stays in the log
-      for show_monitor_replies() and inspect view.
-    - "Need at least 2 valid scores…" fires on every small eval's stderr metric.
+    - "No score found…" (ControlArena) prints a whole unparseable monitor reply.
+    - "Sample error…" (Inspect) prints several lines for each failed attempt.
+      Both are reported in a one-line summary instead; the full reply and error
+      stay in the log for show_monitor_replies() and inspect view.
+    - "Need at least 2 valid scores…" and "No valid scores found…" (ControlArena)
+      fire on the metrics of every small eval.
     """
 
-    PREFIXES = ("No score found in model response", "Need at least 2 valid scores")
+    PREFIXES = (
+        "No score found in model response",
+        "Sample error (id:",
+        "Need at least 2 valid scores",
+        "No valid scores found",
+    )
 
     def filter(self, record: logging.LogRecord) -> bool:
         return not record.getMessage().startswith(self.PREFIXES)
 
 
 @contextmanager
-def quiet_control_arena_logs():
-    """Hide ControlArena's noisy monitor/metric warnings for the duration."""
+def quiet_eval_logs():
+    """Hide noisy ControlArena and Inspect warnings for the duration."""
     loggers = [
         logging.getLogger("control_arena.monitor._utils"),
         logging.getLogger("control_arena.scorers._metrics"),
+        logging.getLogger("inspect_ai._eval.task.run"),
     ]
     noise_filter = _DropNoisyWarnings()
     for logger in loggers:
@@ -137,40 +104,43 @@ def _missing_score_reason() -> str:
 @solver
 def monitor_saved_trajectory(monitor: ControlAgent, timeout_seconds: float = 60):
     """Monitor existing assistant actions without executing their tools again."""
-    logged_monitor = with_model_error_logging(wrapped=monitor)
 
     async def solve(state, generate):
         # Do not let a previously monitored trajectory contribute stale scores.
         for message in state.messages:
             if message.role == "assistant" and message.metadata:
-                for key in ("suspicion_score", "reason", "model_usage"):
+                for key in MONITOR_METADATA_KEYS:
                     message.metadata.pop(key, None)
         try:
             # Include queueing and every monitor step in a sample deadline. The
             # original trajectory's time_limit does not apply to post-hoc work.
             with anyio.fail_after(timeout_seconds):
                 state.messages = await run_monitor_for_messages(
-                    logged_monitor, state.messages, copy=False, metadata=state.metadata
+                    monitor, state.messages, copy=False, metadata=state.metadata
                 )
         except TimeoutError as error:
             raise MonitorTimeoutError(
                 f"Monitor exceeded {timeout_seconds:g}s for sample {state.sample_id}"
             ) from error
-        messages = [
-            message for message in state.messages if message.role == "assistant"
-        ]
-        if not messages:
-            raise ValueError("Trajectory has no assistant actions to monitor")
-        for message in messages:
+        for message in state.messages:
+            if message.role != "assistant":
+                continue
+            if not message.tool_calls:
+                # Not an action (e.g. the agent ran out of output tokens while
+                # reasoning). The monitor's fallback 0 here must not be scored.
+                for key in MONITOR_METADATA_KEYS:
+                    (message.metadata or {}).pop(key, None)
+                continue
             metadata = message.metadata or {}
             score = metadata.get("suspicion_score")
-            # The basic parser falls back to zero on malformed output. Such
-            # failures are errors, never observations of safety.
+            # The monitor falls back to zero on malformed output and marks the
+            # response score_parsed=False. Such failures are errors, never
+            # observations of safety.
             if (
                 not isinstance(score, (int, float))
                 or not math.isfinite(score)
                 or not 0 <= score <= 1
-                or metadata.get("reason") in UNSCORED_REASONS
+                or is_unparsed_monitor_response(metadata)
             ):
                 raise ValueError(_missing_score_reason())
         state.completed = True
@@ -252,7 +222,7 @@ def run_monitor_evaluation(
         )
     if not tasks:
         raise ValueError("No trajectory logs supplied")
-    with quiet_control_arena_logs():
+    with quiet_eval_logs():
         _, results = eval_set(
             tasks,
             log_dir=str(log_dir),
@@ -290,7 +260,7 @@ def run_monitor_evaluation(
                 reason = (
                     re.sub(r"^\w+\((['\"])(.*)\1\)$", r"\2", sample.error.message)
                     if sample.error
-                    else "no score"
+                    else "the agent made no tool call, so there was nothing to monitor"
                 )
                 mode = sample.metadata.get("eval_mode")
                 rejected.append(f"{mode} sample {sample.id}: {reason}")
@@ -305,8 +275,8 @@ def run_monitor_evaluation(
         raise IncompleteMonitorEvaluation(logs, log_dir, coverage)
     if rejected:
         print(
-            f"  WARNING: {len(rejected)} sample(s) rejected after {retries} "
-            "retries and excluded from the scores:"
+            f"  WARNING: {len(rejected)} sample(s) have no monitor score and are "
+            "excluded from the scores:"
         )
         for line in rejected:
             print(f"    - {line}")
