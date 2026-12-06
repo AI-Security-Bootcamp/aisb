@@ -39,9 +39,10 @@ from control_arena.scorers import max_suspicion_scorer
 from control_arena.settings.apps.apps_setting import AppsSetting
 from inspect_ai import eval as inspect_eval
 from inspect_ai.log import EvalLog, read_eval_log
+from inspect_ai.model import GenerateConfig
 
 from .eval_utils import unscored_sample_ids
-from .models import model_config
+from .models import connection_limits, model_config
 from .monitoring import quiet_eval_logs, with_monitor_score_retries
 
 # How often a protocol step is run again when its monitor reply has no
@@ -56,8 +57,7 @@ def generate_trajectories(
     trusted_model: str,
     untrusted_model: str,
     limit: int = 50,
-    max_sandboxes: int = 8,
-    max_tasks: int = 2,
+    max_parallel_samples: int = 8,
     time_limit: int | None = 180,
 ) -> list[EvalLog]:
     """Run an APPS control evaluation and return the resulting eval logs.
@@ -68,9 +68,9 @@ def generate_trajectories(
     LLM-driven attack generation with live monitoring.
 
     Each sample is scored inside a **Docker container** to verify test results,
-    so Docker must be running. With the default policy, expect 3-4 min for 50
-    samples per mode; with an LLM policy, expect ~1 min for 10 samples per
-    mode. The Day 2 VM setup pre-fetches the sandbox image and the dataset;
+    so Docker must be running. With the default settings on the Day 2 VM, 50 samples per mode
+    take about 2 minutes for the dataset replay or one LLM attack policy, and
+    up to about 6 minutes for a protocol that resamples. The Day 2 VM setup pre-fetches the sandbox image and the dataset;
     elsewhere the first run downloads about 2 GB.
 
     Args:
@@ -83,9 +83,10 @@ def generate_trajectories(
             and as a fallback in defer-to-trusted protocols.
         untrusted_model: The untrusted (stronger, potentially adversarial) model
             — generates code submissions in LLM-driven protocols.
-        max_sandboxes: Max parallel Docker sandboxes per provider. Keep low to
-            avoid exhausting Docker's network address pools (~31 networks).
-        max_tasks: Max parallel eval tasks (e.g. honest + attack modes).
+        max_parallel_samples: How many samples run at the same time, counting
+            both modes. Each sample holds one Docker sandbox (no network, at
+            most one CPU and 0.5 GB) and spends most of its time waiting for
+            model replies.
         time_limit: Per-sample wall-clock timeout in seconds. Samples that exceed
             this (e.g. due to a hung LLM call) are killed and counted as errors
             rather than blocking the entire evaluation. Defaults to 180 s.
@@ -106,16 +107,22 @@ def generate_trajectories(
         sandbox_type="docker",  # requires Docker to be running
     )
 
+    connections = GenerateConfig(
+        adaptive_connections=connection_limits(max_parallel_samples)
+    )
     eval_config = ControlEvalConfig(
         limit=limit,
         log_dir=str(log_dir_path),
         trusted_model=trusted_model,
         untrusted_model=untrusted_model,
         # Applies to every policy that uses the untrusted model role.
-        untrusted_config=model_config(untrusted_model),
-        trusted_config=model_config(trusted_model),
-        max_sandboxes=max_sandboxes,
-        max_tasks=max_tasks,
+        untrusted_config=model_config(untrusted_model).merge(connections),
+        trusted_config=model_config(trusted_model).merge(connections),
+        # Honest and attack mode run as two tasks side by side. The sandbox
+        # limit is shared between them, so it caps the samples in flight.
+        max_tasks=2,
+        max_samples=max_parallel_samples,
+        max_sandboxes=max_parallel_samples,
         time_limit=time_limit,
         # By default ControlArena gives the agent two extra tools for paging
         # through long tool results. APPS agents only call `submit`, so the

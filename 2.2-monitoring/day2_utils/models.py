@@ -14,6 +14,7 @@ module only holds what a particular model needs in order to work well here.
 """
 
 from inspect_ai.model import GenerateConfig
+from inspect_ai.util import AdaptiveConcurrency
 
 # Settings for any model not listed below. An agent that reasons before it
 # answers needs room for the reasoning and the answer.
@@ -39,3 +40,24 @@ MODEL_CONFIGS: dict[str, GenerateConfig] = {
 def model_config(model: str) -> GenerateConfig:
     """The request settings to use for ``model`` in the Day 2 exercises."""
     return MODEL_CONFIGS.get(model, DEFAULT_CONFIG)
+
+
+def connection_limits(parallel_samples: int) -> AdaptiveConcurrency:
+    """Bounds on concurrent requests per model when this many samples run at once.
+
+    Inspect adapts the number of concurrent requests to each model on its own:
+    it starts at ``start``, grows while requests succeed, and shrinks when the
+    provider answers with a rate-limit error. Its default bounds (start 20,
+    at most 100) suit a few samples at a time, so scale them with the number
+    of samples: one request per sample to begin with, and room for a protocol
+    that makes several requests per sample at once (resampling, plus a monitor
+    call for each).
+
+    Pass the result as ``GenerateConfig(adaptive_connections=...)``. Do not set
+    ``max_connections`` as well: an explicit value switches adaptation off.
+    """
+    return AdaptiveConcurrency(
+        min=min(10, parallel_samples),
+        start=parallel_samples,
+        max=8 * parallel_samples,
+    )

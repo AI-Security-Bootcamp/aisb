@@ -11,7 +11,6 @@ from pathlib import Path
 import nest_asyncio2
 import numpy as np
 from control_arena import ControlAgent, control_agent
-from control_arena.analysis import samples_df
 from control_arena.monitor import (
     MonitorResponse,
     MonitorScoreRange,
@@ -26,9 +25,10 @@ from inspect_ai.agent import Agent, AgentState
 from inspect_ai.model import ChatMessageAssistant, GenerateConfig
 from inspect_ai.tool import Tool
 from pydantic import Field
-from day2_utils.eval_utils import extract_scores, load_eval_logs
+from day2_utils.eval_utils import extract_scores, load_eval_logs, samples_df
 from day2_utils.generate_trajectories import generate_trajectories
 from day2_utils.metrics import calculate_roc_metrics
+from day2_utils.models import connection_limits
 from day2_utils.monitor_prompt import load_monitor_prompt
 from day2_utils.plotting import plot_safety_usefulness_frontier, plot_score_histograms
 from day2_utils.protocol_stubs import (
