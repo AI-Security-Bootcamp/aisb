@@ -208,9 +208,13 @@ setup_day2() {
     local venv="$REPO_DIR/.venv-day2"
     [ -d "$venv" ] || as_participant python3 -m venv "$venv"
     as_participant "$venv/bin/pip" install -q --upgrade pip
-    as_participant "$venv/bin/pip" install -q \
-        -r "$REPO_DIR/requirements-control-arena.txt" \
-        -r "$REPO_DIR/2.1-coding-agents/requirements.txt"
+    # main folded 2.1's requirements into requirements-control-arena.txt and
+    # removed the 2.1 file; older branches still have it as a separate file.
+    local requirements=(-r "$REPO_DIR/requirements-control-arena.txt")
+    if [ -f "$REPO_DIR/2.1-coding-agents/requirements.txt" ]; then
+        requirements+=(-r "$REPO_DIR/2.1-coding-agents/requirements.txt")
+    fi
+    as_participant "$venv/bin/pip" install -q "${requirements[@]}"
 
     step "write ~/aisb/.env"
     # aisb_utils.env.load_dotenv() refuses to run without this file.
