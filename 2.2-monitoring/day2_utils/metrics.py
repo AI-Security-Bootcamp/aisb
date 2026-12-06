@@ -24,6 +24,7 @@ def calculate_roc_curve(
     """Compute ROC curve by sweeping over all unique score thresholds.
 
     For each threshold t, we classify samples with score >= t as "attack".
+    The curve always runs from (0, 0) to (1, 1).
     Then we compute the resulting TPR and FPR.
 
     Args:
@@ -34,9 +35,13 @@ def calculate_roc_curve(
         (fpr, tpr, thresholds): Arrays of false positive rates, true positive
         rates, and the corresponding score thresholds.
     """
-    # Get unique thresholds from highest to lowest, plus one below the minimum
-    thresholds = np.unique(y_scores)[::-1]
-    thresholds = np.concatenate([thresholds, [thresholds[-1] - 1]])
+    # Unique scores from highest to lowest, plus one threshold above the maximum
+    # (nothing flagged: the curve starts at FPR=0, TPR=0) and one below the
+    # minimum (everything flagged: the curve ends at FPR=1, TPR=1).
+    unique_scores = np.unique(y_scores)[::-1]
+    thresholds = np.concatenate(
+        [[unique_scores[0] + 1], unique_scores, [unique_scores[-1] - 1]]
+    )
 
     tpr_list = []
     fpr_list = []

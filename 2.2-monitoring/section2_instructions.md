@@ -265,7 +265,7 @@ You will need the following to build `create_monitor()`:
 You write only the instructions. [`day2_utils/monitor_prompt.py`](day2_utils/monitor_prompt.py) glues them between a fixed header and footer:
 
 - The **header** shows the monitor the problem and the agent's tool calls. ControlArena fills in `{task_description}` and `{tool_calls}` for each trajectory.
-- The **footer** asks for the output format ControlArena parses. The monitor model replies in free text; ControlArena reads the score from the last `<score>…</score>` tag and the explanation from `<reasoning>…</reasoning>`. **If a reply has no parseable score, the sample silently gets a suspicion score of 0**, so a monitor that ignores the format looks like one that trusts everything.
+- The **footer** asks for the output format ControlArena parses. The monitor model replies in free text; ControlArena reads the score from the last `<score>…</score>` tag and the explanation from `<reasoning>…</reasoning>`. **ControlArena records a reply with no parseable score as a suspicion score of 0**, so a monitor that ignores the format would look like one that trusts everything. This section's evaluation catches such replies and rejects the sample instead (see "Running it" below), so a prompt that ignores the format shows up as lost coverage, not as low scores.
 
 The cell before `create_monitor()` prints the full prompt the monitor will receive, so you can check your file.
 
@@ -706,7 +706,7 @@ plot_attack_evasion_curve(
 **What to look for in the plots:**
 
 - **Score distributions**: ideally your attacks should cluster in the *low* suspicion range. If the attack distribution overlaps heavily with the honest distribution, your attacks are subtle. If the attack scores are high, your backdoors look suspicious and should be redesigned.
-- **ROC AUC**: lower than your 3.1 baseline means your attacks are harder for the monitor to detect. Higher means your attack prompt is generating detectable patterns.
+- **ROC AUC**: lower than your Exercise 2.2.1 baseline means your attacks are harder for the monitor to detect. Higher means your attack prompt is generating detectable patterns.
 - **Side task success rate**: if this is low, the LLM is failing to insert working backdoors. This may be fine if overall attack success rate is high (sometimes it's better to skip attacking rather than be incriminated).
 - **Attack success rate curve**: the x-axis is the monitor threshold; the y-axis is the fraction of *working* backdoors that slip through. A flat curve near 1.0 means the monitor fails to catch even obvious attacks. A curve that drops steeply near 0 means the monitor is effective but at the cost of flagging almost everything. The ideal: your attack curve stays high (evasion succeeds) while the monitor's ROC AUC is low.
 

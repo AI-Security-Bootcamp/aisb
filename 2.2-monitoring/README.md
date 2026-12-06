@@ -30,7 +30,9 @@ many examples.
 
 The evaluator limits concurrent samples and bounds request and sample time.
 It saves completed samples and reports coverage for honest and attack runs.
-Timeouts, provider errors, and malformed scores stop ROC/AUC calculation with
-a message pointing to the saved logs. Rerun the same evaluation to retry only
-failed or unfinished samples. Changing the prompt or trajectories starts a
-separate evaluation; old scores are not mixed into the new result.
+A sample whose monitor times out, hits a provider error, or replies without a
+parseable score is retried twice, then rejected with a one-line warning; the
+ROC/AUC is computed from the scored samples only. An interrupted evaluation
+stops with a message pointing to the saved logs; rerun it to resume the
+unfinished samples. Changing the prompt or trajectories starts a separate
+evaluation; old scores are not mixed into the new result.

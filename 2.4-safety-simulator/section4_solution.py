@@ -21,7 +21,7 @@ Control monitors are only one component in a broader system. Think through how d
 """
 ## Bonus: From Monitor Scores to System Safety
 
-In sections 3–4 you built monitors and protocols that score and intervene on individual submissions. But actual system-level safety depends on many more parameters and assumptions.
+In sections 2.2–2.3 you built monitors and protocols that score and intervene on individual submissions. But actual system-level safety depends on many more parameters and assumptions.
 
 - **Attack frequency**: how often does the attacker choose to strike? Attacking rarely avoids getting caught by simple up-front auditing and evaluation, but gives fewer chances to cause harm.
 - **Attack latency**: how long between a malicious action and irreversible harm? Longer latency gives auditors more time to catch and revert if attacks are reversible (e.g., delay before deploy to production).
