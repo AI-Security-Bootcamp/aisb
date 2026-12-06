@@ -195,9 +195,9 @@ While it runs, read [`day2_utils/generate_trajectories.py`](day2_utils/generate_
 E2_1_TRAJECTORY_DIR = str(SCRIPT_DIR / "logs" / "e2.1_trajectories")
 
 # Generate trajectories on first run; cached in logs/e2.1_trajectories/ after that.
-# No LLM calls, but each sample runs inside a Docker container. Expect about
-# 4 minutes on a fresh VM: the first run also pulls the sandbox image and
-# downloads the APPS dataset.
+# No LLM calls, but each of the 100 samples runs inside its own Docker
+# container: expect 3-4 minutes. (The Day 2 VM already holds the sandbox image
+# and the APPS dataset; on another machine the first run downloads about 2 GB.)
 # apps_solution_policy() replays verified solutions and backdoors from the APPS
 # dataset directly, without calling an LLM; it's a fast deterministic replay.
 # The cache counts only if both logs (honest + attack) finished; an interrupted
