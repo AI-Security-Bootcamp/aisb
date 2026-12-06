@@ -39,7 +39,7 @@ from inspect_ai import eval as inspect_eval
 from inspect_ai.log import EvalLog
 
 from .eval_utils import unscored_sample_ids
-from .monitoring import quiet_control_arena_logs
+from .monitoring import quiet_eval_logs
 
 # Default models — override via function arguments or CLI flags.
 DEFAULT_TRUSTED_MODEL = "openrouter/meta-llama/llama-3.1-8b-instruct"
@@ -129,7 +129,7 @@ def generate_trajectories(
     # For each sample, Inspect spins up a Docker container, submits the solution
     # code, runs the test suite inside the container, and records the full
     # trajectory (tool calls, outputs, scores) as an eval log.
-    with quiet_control_arena_logs():
+    with quiet_eval_logs():
         eval_logs: list[EvalLog] = inspect_eval(
             tasks=eval_tasks, **eval_config.eval_args()
         )

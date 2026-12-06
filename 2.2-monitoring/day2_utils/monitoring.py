@@ -46,26 +46,34 @@ class MonitorTimeoutError(RuntimeError):
 
 
 class _DropNoisyWarnings(logging.Filter):
-    """Drop ControlArena warnings that bury the run's output.
+    """Drop warnings that bury the run's output.
 
-    - "No score found…" prints a whole unparseable monitor reply. The sample is
-      reported in a one-line summary instead; the full reply stays in the log
-      for show_monitor_replies() and inspect view.
-    - "Need at least 2 valid scores…" fires on every small eval's stderr metric.
+    - "No score found…" (ControlArena) prints a whole unparseable monitor reply.
+    - "Sample error…" (Inspect) prints several lines for each failed attempt.
+      Both are reported in a one-line summary instead; the full reply and error
+      stay in the log for show_monitor_replies() and inspect view.
+    - "Need at least 2 valid scores…" and "No valid scores found…" (ControlArena)
+      fire on the metrics of every small eval.
     """
 
-    PREFIXES = ("No score found in model response", "Need at least 2 valid scores")
+    PREFIXES = (
+        "No score found in model response",
+        "Sample error (id:",
+        "Need at least 2 valid scores",
+        "No valid scores found",
+    )
 
     def filter(self, record: logging.LogRecord) -> bool:
         return not record.getMessage().startswith(self.PREFIXES)
 
 
 @contextmanager
-def quiet_control_arena_logs():
-    """Hide ControlArena's noisy monitor/metric warnings for the duration."""
+def quiet_eval_logs():
+    """Hide noisy ControlArena and Inspect warnings for the duration."""
     loggers = [
         logging.getLogger("control_arena.monitor._utils"),
         logging.getLogger("control_arena.scorers._metrics"),
+        logging.getLogger("inspect_ai._eval.task.run"),
     ]
     noise_filter = _DropNoisyWarnings()
     for logger in loggers:
@@ -207,7 +215,7 @@ def run_monitor_evaluation(
         )
     if not tasks:
         raise ValueError("No trajectory logs supplied")
-    with quiet_control_arena_logs():
+    with quiet_eval_logs():
         _, results = eval_set(
             tasks,
             log_dir=str(log_dir),
