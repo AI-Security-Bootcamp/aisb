@@ -298,6 +298,10 @@ if [ -d "$DEST/.git" ]; then
 else
     git clone --quiet --branch "$BRANCH" "$REPO_URL" "$DEST"
 fi
+# Participant-friendly defaults: `git pull` rebases local commits, and the
+# first `git push` of a new branch sets its upstream automatically.
+git -C "$DEST" config pull.rebase true
+git -C "$DEST" config --type bool push.autoSetupRemote true
 git -C "$DEST" --no-pager log -1 --oneline
 """
 

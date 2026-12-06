@@ -11,8 +11,9 @@
 #     that key, exactly as on the RunPod pods, so participants push their
 #     answers the same way as on other days; without one, over HTTPS, read-only
 #   - the VS Code server extensions, so Remote-SSH works on first connect
-# Day 2 adds .venv-day2 and ~/aisb/.env; Day 7 adds the NVIDIA driver and the
-# deliberately vulnerable container stack from module1/setup.txt.
+# Day 2 adds .venv-day2 (preselected as the VS Code interpreter), ~/aisb/.env,
+# and the sandbox image and dataset its evaluations use; Day 7 adds the NVIDIA
+# driver and the deliberately vulnerable container stack from module1/setup.txt.
 #
 # Settings arrive as instance metadata written by deploy_gcp.py:
 #   aisb-day             "2" or "7"
@@ -155,6 +156,36 @@ clone_repo() {
     if [ ! -d "$REPO_DIR/.git" ]; then
         as_participant git clone --branch "$(metadata aisb-branch)" "$url" "$REPO_DIR"
     fi
+    # Participant-friendly defaults: `git pull` rebases local commits, and the
+    # first `git push` of a new branch sets its upstream automatically.
+    as_participant git -C "$REPO_DIR" config pull.rebase true
+    as_participant git -C "$REPO_DIR" config --type bool push.autoSetupRemote true
+}
+
+# Make a virtual environment the default Python interpreter in VS Code, so
+# participants do not have to run "Python: Select Interpreter" first. VS Code
+# only auto-detects an environment named `.venv`, not a per-day one.
+#
+# This writes the VS Code server's machine settings, which apply to every
+# window opened on this VM. It is a *default*: an interpreter a participant
+# selects later still wins, and an already configured default is kept.
+set_default_interpreter() {
+    local interpreter=$1
+    local settings="$HOME_DIR/.vscode-server/data/Machine/settings.json"
+
+    step "set the default VS Code interpreter"
+    as_participant mkdir -p "$(dirname "$settings")"
+    # Merge into the settings file rather than overwrite it.
+    as_participant python3 - "$settings" "$interpreter" <<'PYTHON'
+import json
+import sys
+from pathlib import Path
+
+settings_file, interpreter = Path(sys.argv[1]), sys.argv[2]
+settings = json.loads(settings_file.read_text()) if settings_file.exists() else {}
+settings.setdefault("python.defaultInterpreterPath", interpreter)
+settings_file.write_text(json.dumps(settings, indent=4) + "\n")
+PYTHON
 }
 
 install_vscode_extensions() {
@@ -189,6 +220,18 @@ setup_day2() {
     chown "$USER_NAME:" "$REPO_DIR/.env"
 
     install_vscode_extensions
+    set_default_interpreter "$venv/bin/python"
+
+    step "pre-fetch the sandbox image and the APPS dataset"
+    # About 2 GB that the first evaluation would otherwise download while the
+    # participants wait. The repo's own script knows what to fetch; it runs as
+    # the participant so the downloads land in that user's caches. Best effort:
+    # a failed download only means the first evaluation fetches it instead.
+    # Branches without the script skip this step.
+    if [ -f "$REPO_DIR/2.2-monitoring/day2_utils/prefetch.py" ]; then
+        (cd "$REPO_DIR/2.2-monitoring" && as_participant "$venv/bin/python" -m day2_utils.prefetch) \
+            || echo "WARNING: pre-fetch failed; the first evaluation will download instead"
+    fi
 
     step "verify Docker and the Day 2 environment"
     as_participant docker run --rm hello-world >/dev/null
