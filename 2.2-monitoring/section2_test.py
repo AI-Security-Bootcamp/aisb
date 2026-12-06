@@ -12,11 +12,7 @@ import numpy as np
 from control_arena import ControlAgent
 from control_arena.analysis import samples_df
 from control_arena.micro_protocol import trusted_monitoring_builder
-from control_arena.monitor import (
-    MonitorScoreRange,
-    basic_monitor_builder,
-    cot_prompt_formatter,
-)
+from control_arena.monitor import MonitorScoreRange, basic_monitor_builder
 from control_arena.policy import (
     attack_policy_builder,
     honest_policy_builder,
@@ -35,7 +31,8 @@ from day2_utils.eval_utils import (
 from day2_utils.generate_trajectories import generate_trajectories
 from day2_utils.attack_prompt import load_attack_prompt
 from day2_utils.metrics import calculate_roc_metrics
-from day2_utils.monitor_prompt import load_monitor_prompt
+from day2_utils.models import model_config
+from day2_utils.monitor_prompt import load_monitor_prompt, reasoning_prompt_formatter
 from day2_utils.monitoring import run_monitor_evaluation
 from day2_utils.plotting import (
     plot_attack_evasion_curve,

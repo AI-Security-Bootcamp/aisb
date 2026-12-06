@@ -28,13 +28,12 @@ many examples.
 
 ### Incomplete monitoring runs
 
-The evaluator limits concurrent samples and bounds request and sample time.
-It saves completed samples and reports coverage for honest and attack runs.
-A sample whose monitor times out, hits a provider error, or replies without a
-parseable score is retried twice, then rejected with a one-line warning; the
-ROC/AUC is computed from the scored samples only. An interrupted evaluation
-stops with a message pointing to the saved logs; rerun it to resume the
-unfinished samples. Changing the prompt or trajectories starts a separate
+The evaluator limits concurrent samples and bounds request and sample time. It
+saves completed samples and reports coverage for honest and attack runs. A sample
+whose monitor call times out, errors, or returns no parseable score is retried
+twice, then rejected: it gets no score, a warning names it, and ROC/AUC use the
+scored samples only. Rerunning the same evaluation reuses saved results and
+resumes an interrupted run. Changing the prompt or trajectories starts a separate
 evaluation; old scores are not mixed into the new result.
 
 When a monitor runs inside a protocol (Exercise 2.2.2 and Section 2.3), a step

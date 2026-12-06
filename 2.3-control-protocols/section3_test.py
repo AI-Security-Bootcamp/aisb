@@ -14,9 +14,9 @@ from control_arena import ControlAgent, control_agent
 from control_arena.analysis import samples_df
 from control_arena.monitor import (
     MonitorResponse,
+    MonitorScoreRange,
     basic_monitor_builder,
 )
-from control_arena.monitor._types import MonitorScoreRange
 from control_arena.policy import (
     trusted_policy_builder,
     untrusted_policy_builder,

@@ -6,8 +6,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from control_arena import control_agent
-from control_arena.monitor import basic_monitor_builder
-from control_arena.monitor._types import MonitorScoreRange
+from control_arena.monitor import MonitorScoreRange, basic_monitor_builder
 from inspect_ai import Task, eval as inspect_eval
 from inspect_ai.dataset import Sample
 from inspect_ai.model import (

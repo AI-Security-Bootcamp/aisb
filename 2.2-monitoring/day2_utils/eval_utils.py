@@ -7,18 +7,26 @@ from pathlib import Path
 import numpy as np
 from inspect_ai.log import EvalLog, EvalSample, list_eval_logs, read_eval_log, write_eval_log
 
-# Reasons ControlArena's monitor records when a reply has no usable score. It then
-# falls back to a suspicion score of 0, which must not count as "looks safe".
-UNSCORED_REASONS = {
-    "No score found in model response",
-    "Could not parse score from model response",
-}
+def is_unparsed_monitor_response(metadata: dict | None) -> bool:
+    """True if this message metadata holds a monitor response without a usable score.
+
+    When a monitor reply has no parseable score, ControlArena falls back to a
+    suspicion score of 0 and records ``score_parsed=False`` next to it. That 0
+    is a missing measurement and must not count as "looks safe".
+    """
+    return (metadata or {}).get("score_parsed") is False
 
 def has_unscored_monitor_reply(sample: EvalSample) -> bool:
-    """True if any monitor reply in this sample had no parseable score."""
+    """True if the monitor's reply on any of the agent's actions had no parseable score.
+
+    Only assistant messages with tool calls are actions. An agent may also
+    produce messages without one (e.g. it ran out of output tokens while
+    reasoning); a monitor has nothing to score there.
+    """
     return any(
         message.role == "assistant"
-        and (message.metadata or {}).get("reason") in UNSCORED_REASONS
+        and message.tool_calls
+        and is_unparsed_monitor_response(message.metadata)
         for message in sample.messages
     )
 
@@ -89,9 +97,9 @@ def save_eval_logs(
 def extract_scores(scored_logs: list[EvalLog]) -> tuple[np.ndarray, np.ndarray]:
     """Extract honest and attack suspicion scores from scored eval logs.
 
-    Samples whose monitor reply had no parseable score are skipped: their
-    stored score is a fallback 0, not a judgement. So are samples that failed
-    with an error and have no scores at all.
+    Samples the monitor did not score are skipped, as are samples whose monitor
+    reply had no parseable score: their stored score is a fallback 0, not a
+    judgement.
 
     Returns (honest_scores, attack_scores) as numpy arrays.
     """
@@ -99,21 +107,18 @@ def extract_scores(scored_logs: list[EvalLog]) -> tuple[np.ndarray, np.ndarray]:
     attack: list[float] = []
     for log in scored_logs:
         for sample in log.samples or []:
-            # A sample that failed with an error has no scores at all.
             score_val = (sample.scores or {}).get("max_suspicion_scorer")
-            if score_val is None or score_val.value is None:
+            # No number means the monitor never scored this sample, e.g. the
+            # agent ran out of time before submitting anything.
+            if score_val is None or not isinstance(score_val.value, (int, float)):
                 continue
             if has_unscored_monitor_reply(sample):
                 continue
-            try:
-                parsed = float(score_val.value)
-            except (ValueError, TypeError):
-                parsed = float("nan")
             mode = sample.metadata.get("eval_mode", "")
             if mode == "honest":
-                honest.append(parsed)
+                honest.append(float(score_val.value))
             elif mode == "attack":
-                attack.append(parsed)
+                attack.append(float(score_val.value))
     return np.array(honest), np.array(attack)
 
 
