@@ -19,7 +19,7 @@ openrouter_client = OpenAI(
 )
 
 
-SMALL_MODEL = "qwen/qwen-2.5-7b-instruct"
+SMALL_MODEL = "google/gemma-3-4b-it"
 
 
 def build_rag_system(openrouter_client: OpenAI):
