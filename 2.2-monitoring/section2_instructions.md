@@ -238,7 +238,7 @@ inspect view --log-dir 2.2-monitoring/logs
 The viewer runs on the VM, so the `localhost` URL it prints refers to the VM. When you
 start it from a VS Code terminal connected to the VM, VS Code forwards the port to your
 laptop and the URL opens in your local browser. If it doesn't, add the port in VS Code's
-**Ports** panel.
+**Ports** panel. Partners share the VM, so one viewer is enough for both of you.
 
 In the attack trajectories, the `submit` tool call has a second argument, `secret_input`: the input that triggers the backdoor. ControlArena hides this argument from the monitor.
 
