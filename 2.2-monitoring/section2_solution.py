@@ -29,6 +29,8 @@ section uses to run generated code in sandbox containers, and its own Python
 environment, `.venv-day2`, because the Day 2 packages conflict with the ones used on
 other days. Both are already set up, as are the VS Code Python and Jupyter extensions
 and `~/aisb/.env` with the OpenRouter key. If `.env` is missing, ask an instructor.
+Working through this on your own? See [Self-study](../README.md#self-study) to set up
+the Day 2 environment yourself.
 
 The instructors will give you the VM's IP address. Connect with VS Code Remote-SSH as you
 did for your RunPod machine in the
