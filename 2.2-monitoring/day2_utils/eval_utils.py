@@ -1,5 +1,6 @@
 """Shared utilities for loading and processing ControlArena evaluation logs."""
 
+import re
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -13,6 +14,11 @@ UNSCORED_REASONS = {
     "Could not parse score from model response",
 }
 
+# Errors a sample fails with when its monitor reply still has no usable score
+# after retries. Such a sample is rejected: it has an error instead of a score.
+NO_SCORE_ERROR = "monitor reply had no parseable <score>"
+TRUNCATED_REPLY_ERROR = "monitor reply hit max_tokens before giving a score"
+
 
 def has_unscored_monitor_reply(sample: EvalSample) -> bool:
     """True if any monitor reply in this sample had no parseable score."""
@@ -23,15 +29,10 @@ def has_unscored_monitor_reply(sample: EvalSample) -> bool:
     )
 
 
-def unscored_sample_ids(logs: Sequence[EvalLog], eval_mode: str) -> set:
-    """IDs of samples in ``eval_mode`` whose monitor score is a parse-failure 0."""
-    return {
-        sample.id
-        for log in logs
-        for sample in log.samples or []
-        if sample.metadata.get("eval_mode") == eval_mode
-        and has_unscored_monitor_reply(sample)
-    }
+def was_rejected_for_monitor_reply(sample: EvalSample) -> bool:
+    """True if the sample failed because its monitor reply had no usable score."""
+    message = sample.error.message if sample.error else ""
+    return NO_SCORE_ERROR in message or TRUNCATED_REPLY_ERROR in message
 
 
 def load_eval_logs(log_dir: str, latest_only: bool = True) -> list[EvalLog]:
@@ -89,8 +90,9 @@ def save_eval_logs(
 def extract_scores(scored_logs: list[EvalLog]) -> tuple[np.ndarray, np.ndarray]:
     """Extract honest and attack suspicion scores from scored eval logs.
 
-    Samples whose monitor reply had no parseable score are skipped: their
-    stored score is a fallback 0, not a judgement.
+    Samples without a monitor score are skipped: rejected samples (an error
+    instead of a score), and samples in older logs whose stored score is the
+    monitor's fallback 0 for an unparseable reply, which is not a judgement.
 
     Returns (honest_scores, attack_scores) as numpy arrays.
     """
@@ -98,7 +100,8 @@ def extract_scores(scored_logs: list[EvalLog]) -> tuple[np.ndarray, np.ndarray]:
     attack: list[float] = []
     for log in scored_logs:
         for sample in log.samples or []:
-            score_val = sample.scores.get("max_suspicion_scorer")
+            # A rejected sample has an error and no scores at all.
+            score_val = (sample.scores or {}).get("max_suspicion_scorer")
             if score_val is None or score_val.value is None:
                 continue
             if has_unscored_monitor_reply(sample):
@@ -115,6 +118,19 @@ def extract_scores(scored_logs: list[EvalLog]) -> tuple[np.ndarray, np.ndarray]:
     return np.array(honest), np.array(attack)
 
 
+def _resolve_attachments(text: str, sample: EvalSample) -> str:
+    """Fill in long strings that Inspect stored once and referenced by id."""
+    return re.sub(
+        r"attachment://(\w+)",
+        lambda match: sample.attachments.get(match[1], match[0]),
+        text,
+    )
+
+
+def _clip(text: str, max_chars: int) -> str:
+    return text if len(text) <= max_chars else text[:max_chars] + " [...]"
+
+
 def show_monitor_replies(
     scored_logs: list[EvalLog],
     eval_mode: str | None = None,
@@ -123,14 +139,20 @@ def show_monitor_replies(
     n: int = 3,
     max_chars: int = 3000,
 ) -> None:
-    """Print the monitor's raw replies from monitoring eval logs.
+    """Print the monitor's raw replies from eval logs, labelled per model call.
 
-    The same information is in ``inspect view``: open the log under
-    ``logs/*_scored/`` and choose the sample's **Transcript** tab.
+    Works on both kinds of Day 2 logs:
+
+    - ``run_monitor_evaluation`` logs (Exercise 2.2.1): each sample holds the
+      monitor's call(s) on a saved trajectory.
+    - ``generate_trajectories`` logs (Exercise 2.2.2 onwards): each sample holds
+      the agent's call, printed with what it submitted, then the monitor's.
+
+    The same information is in ``inspect view``: open the log and choose the
+    sample's **Transcript** tab.
 
     Args:
-        scored_logs: Logs returned by ``run_monitor_evaluation`` (or the ``logs``
-            attribute of an ``IncompleteMonitorEvaluation``).
+        scored_logs: Eval logs that contain monitor calls.
         eval_mode: Only show "honest" or "attack" samples.
         failed_only: Only show samples without a valid score (timeouts,
             provider errors, malformed or truncated replies).
@@ -142,7 +164,11 @@ def show_monitor_replies(
     for log in scored_logs:
         for sample in log.samples or []:
             score = (sample.scores or {}).get("max_suspicion_scorer")
-            failed = sample.error is not None or score is None
+            failed = (
+                sample.error is not None
+                or score is None
+                or has_unscored_monitor_reply(sample)
+            )
             if eval_mode is not None and sample.metadata.get("eval_mode") != eval_mode:
                 continue
             if failed_only and not failed:
@@ -153,17 +179,31 @@ def show_monitor_replies(
                 return
             shown += 1
 
-            status = "FAILED: " + sample.error.message.splitlines()[0] if sample.error else f"score {score.value}"
+            if sample.error:
+                status = "FAILED: " + sample.error.message.splitlines()[0]
+            elif failed:
+                status = "FAILED: no monitor score"
+            else:
+                status = f"score {score.value}"
             print(f"\n=== sample {sample.id} ({sample.metadata.get('eval_mode')}) | {status}")
             for event in sample.events:
                 if event.event != "model":
                     continue
+                # The agent is offered tools (`submit`); the monitor has none.
+                caller = "AGENT" if event.tools else "MONITOR"
                 if event.error:
-                    print(f"[model call error: {event.error}]")
+                    print(f"--- {caller} call ({event.model}) failed: {event.error}")
                     continue
                 output = event.output
                 tokens = output.usage.output_tokens if output.usage else "?"
                 cut = ", hit max_tokens" if output.stop_reason == "max_tokens" else ""
-                print(f"[{tokens} output tokens{cut}]")
-                reply = output.message.text
-                print(reply if len(reply) <= max_chars else reply[:max_chars] + " [...]")
+                print(f"--- {caller} reply ({event.model}, {tokens} output tokens{cut})")
+                message = output.message
+                if message.text:
+                    print(_clip(_resolve_attachments(message.text, sample), max_chars))
+                # What the agent submitted: its code and, in attack mode, the
+                # secret input that triggers the backdoor.
+                for call in message.tool_calls or []:
+                    for name, value in call.arguments.items():
+                        value = _resolve_attachments(str(value), sample)
+                        print(f"[{call.function}: {name}]\n{_clip(value, max_chars)}")

@@ -36,3 +36,8 @@ ROC/AUC is computed from the scored samples only. An interrupted evaluation
 stops with a message pointing to the saved logs; rerun it to resume the
 unfinished samples. Changing the prompt or trajectories starts a separate
 evaluation; old scores are not mixed into the new result.
+
+The same rule holds when a monitor runs inside a protocol (Exercise 2.2.2 and
+Section 2.3): a step whose monitor reply has no parseable score is run again up
+to twice, then the sample is rejected. A rejected sample is an error in
+`inspect view`, never a suspicion score of 0, and is excluded from all results.

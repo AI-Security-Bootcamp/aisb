@@ -13,6 +13,10 @@
 #     not left waiting on (or dismissing) the "Install in SSH" prompt, and the
 #     `# %%` cell runner works on first open.
 #
+# It also makes the lab's virtual environment the default Python interpreter
+# (see set_default_interpreter below), so participants do not have to run
+# "Python: Select Interpreter" before their first cell.
+#
 # Best effort by design: a failure here costs a click, not a lab, so every
 # error path warns and the script still exits 0.
 
@@ -37,7 +41,57 @@ EXTENSIONS=(
     ms-toolsai.jupyter-renderers
 )
 
+# The repo checkout this script lives in: <repo>/3.1-tokenization/setup/.
+REPO_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+
+# Settings the VS Code server applies to every window opened on this machine.
+MACHINE_SETTINGS="$HOME/.vscode-server/data/Machine/settings.json"
+
 warn() { echo "  WARNING: $*" >&2; }
+
+# Point VS Code at the lab's virtual environment, so the Python extension and
+# the `# %%` cell runner use it without a "Python: Select Interpreter" step.
+#
+# The environment is the one in the repo root, such as the per-day `.venv-day2`
+# on the GCP VMs. VS Code only auto-detects the name `.venv`, hence this
+# setting. It is a *default*: an interpreter a participant selects later still
+# wins. Machines with no virtual environment in the repo (the RunPod pods use
+# the system Python) or with several are left alone, and so is a default that
+# is already configured.
+set_default_interpreter() {
+    local interpreters=() candidate
+    for candidate in "$REPO_DIR"/.venv*/bin/python; do
+        [ -x "$candidate" ] && interpreters+=("$candidate")
+    done
+    if [ ${#interpreters[@]} -ne 1 ]; then
+        echo "  Found ${#interpreters[@]} virtual environments in $REPO_DIR;" \
+            "not setting a default interpreter."
+        return 0
+    fi
+
+    mkdir -p "$(dirname "$MACHINE_SETTINGS")"
+    # Merge into the settings file rather than overwrite it.
+    if python3 - "$MACHINE_SETTINGS" "${interpreters[0]}" <<'PYTHON'
+import json
+import sys
+from pathlib import Path
+
+settings_file, interpreter = Path(sys.argv[1]), sys.argv[2]
+settings = json.loads(settings_file.read_text()) if settings_file.exists() else {}
+settings.setdefault("python.defaultInterpreterPath", interpreter)
+settings_file.write_text(json.dumps(settings, indent=4) + "\n")
+PYTHON
+    then
+        echo "  Default interpreter: ${interpreters[0]}"
+    else
+        warn "could not write $MACHINE_SETTINGS."
+        warn "Participants can still pick the interpreter with \"Python: Select Interpreter\"."
+    fi
+}
+
+echo ""
+echo "=== Setting the default Python interpreter for VS Code ==="
+set_default_interpreter
 
 echo ""
 echo "=== Pre-installing VS Code server extensions ==="

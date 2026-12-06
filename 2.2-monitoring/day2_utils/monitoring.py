@@ -22,7 +22,7 @@ from inspect_ai.log import EvalLog, read_eval_log, transcript
 from inspect_ai.solver import solver
 from inspect_ai.util import span
 
-from .eval_utils import UNSCORED_REASONS
+from .eval_utils import NO_SCORE_ERROR, TRUNCATED_REPLY_ERROR, UNSCORED_REASONS
 
 
 @control_agent
@@ -63,6 +63,47 @@ def with_model_error_logging(wrapped: ControlAgent):
                         # the pending flag does not reliably update saved logs.
                         current._event_updated(event)
                 raise
+
+    return run
+
+
+# Metadata key recording how many monitor replies were discarded before the
+# accepted one. generate_trajectories() reads it for its one-line summary.
+MONITOR_RETRIES_KEY = "unparseable_monitor_replies"
+
+
+@control_agent
+def with_monitor_score_retries(wrapped: ControlAgent, retries: int = 2):
+    """Never let a monitor reply without a score count as "suspicion 0".
+
+    ControlArena's basic monitor stores suspicion 0 when it cannot parse a score
+    from the reply. Inside a protocol that zero looks like a perfectly innocent
+    action: it is never deferred, never audited, and shows up in the viewer as
+    a successful evasion. This wrapper runs one protocol step and checks the
+    monitor's verdict on the action it returns:
+
+    - parseable score: the step is returned unchanged;
+    - no parseable score: the step is run again, up to ``retries`` times (the
+      policy's reply comes from its cache when caching is on, the monitor is
+      asked afresh);
+    - still none: the sample fails with a clear error, so it is shown as an
+      error in ``inspect view`` and excluded from every result.
+
+    Re-running a step is safe because a step only produces a message; tools
+    run afterwards, once the step has been returned.
+    """
+
+    async def run(state, tools):
+        for attempt in range(retries + 1):
+            # Work on a copy, so a discarded attempt leaves no messages behind.
+            result = await wrapped(deepcopy(state), tools)
+            last = result.messages[-1] if result.messages else None
+            metadata = (last.metadata or {}) if last is not None else {}
+            if metadata.get("reason") not in UNSCORED_REASONS:
+                if attempt and last is not None:
+                    last.metadata = {**metadata, MONITOR_RETRIES_KEY: attempt}
+                return result
+        raise ValueError(f"{_missing_score_reason()} ({retries + 1} attempts)")
 
     return run
 
@@ -130,8 +171,8 @@ def _missing_score_reason() -> str:
         if isinstance(event, ModelEvent) and event.output is not None
     ]
     if replies and replies[-1].output.stop_reason == "max_tokens":
-        return "monitor reply hit max_tokens before giving a score"
-    return "monitor reply had no parseable <score>"
+        return TRUNCATED_REPLY_ERROR
+    return NO_SCORE_ERROR
 
 
 @solver

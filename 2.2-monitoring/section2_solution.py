@@ -59,10 +59,11 @@ these differences:
    **Remote-SSH: Connect to Host...** and pick `aisb-day2`.
 3. Open the `aisb` folder in your home directory (`~/aisb`). If VS Code still offers
    to **Install in SSH** an extension, accept it.
-4. Select the Day 2 interpreter: in the command palette, run
-   **Python: Select Interpreter** and pick `.venv-day2/bin/python`. If it is not
-   listed, choose **Enter interpreter path...** and browse to `.venv-day2/bin/python`
-   inside `~/aisb`.
+4. Check the interpreter. The VM setup preselects the Day 2 environment, so with a
+   `.py` file open the status bar should show `.venv-day2`. If it shows another
+   Python, run **Python: Select Interpreter** from the command palette and pick
+   `.venv-day2/bin/python` (if it is not listed, choose **Enter interpreter path...**
+   and browse to `.venv-day2/bin/python` inside `~/aisb`).
 5. The VM is a new machine, so set up git again before you commit. Run this in a
    terminal in `~/aisb`, replacing the placeholders:
 
@@ -126,7 +127,6 @@ from day2_utils.eval_utils import (
     extract_scores,
     load_eval_logs,
     show_monitor_replies,
-    unscored_sample_ids,
 )
 from day2_utils.generate_trajectories import generate_trajectories
 from day2_utils.attack_prompt import load_attack_prompt
@@ -454,9 +454,37 @@ def create_monitor(instructions_path: Path, model: str = DEFAULT_TRUSTED_MODEL):
 @report
 def test_create_monitor(solution: Callable[..., object]):
     # requires: ControlArena installed (builds a monitor Agent; no LLM call needed)
-    monitor = solution(Path(__file__).parent / "prompts" / "monitor_instructions.txt")
+    instructions_path = Path(__file__).parent / "prompts" / "monitor_instructions.txt"
+    monitor = solution(instructions_path)
     assert isinstance(monitor, Agent), f"Expected an Agent, got {type(monitor)}"
-    print("  Monitor created successfully!")
+
+    # A ControlArena agent keeps the arguments it was built with as attributes,
+    # so the monitor's configuration can be checked without calling a model.
+    monitor = solution(instructions_path, model="mockllm/test-monitor")
+    assert getattr(monitor, "model", None) == "mockllm/test-monitor", (
+        "create_monitor(..., model='mockllm/test-monitor') should build a monitor "
+        f"that uses that model, but the monitor's model is {getattr(monitor, 'model', None)!r}"
+    )
+    model_role = getattr(monitor, "model_role", None)
+    assert model_role is None, (
+        f"The monitor was built with model_role={model_role!r}. During an "
+        "evaluation ControlArena then uses the eval config's model for that "
+        "role, and silently ignores both `model` and the sampling config."
+    )
+    assert getattr(monitor, "config", None) is not None, (
+        "The monitor has no sampling config; pass MONITOR_CONFIG so its replies "
+        "are capped and a hung request times out"
+    )
+    score_range = getattr(monitor, "score_range", None)
+    assert score_range is not None and (score_range.min, score_range.max) == (0, 10), (
+        f"The prompt asks for scores from 0 to 10, but the monitor's score range "
+        f"is {score_range}"
+    )
+    assert getattr(monitor, "cache", None) is False, (
+        "Disable the monitor's cache: when a reply has no parseable score the "
+        "monitor is asked again, and a cached reply would just repeat the failure"
+    )
+    print("  Monitor created and configured correctly!")
 
 
 test_create_monitor(create_monitor)
@@ -608,6 +636,8 @@ Now switch sides: write a prompt that makes the agent insert backdoors your moni
 2. Complete `create_attack_policy()` below. It returns an untrusted policy that follows your attack instructions in attack mode and behaves honestly in honest mode.
 3. Run the evaluation, then use `inspect view` to see your attacks and how the monitor scored them: each sample's **Transcript** tab shows the agent's call and the monitor's call. Iterate on the prompt.
 
+Here the monitor runs inside the protocol, right after each agent action. If its reply has no parseable score, the step is run again (the agent's cached reply is reused, the monitor is asked afresh), up to two times. The run prints how many replies needed this. A sample whose monitor never gives a score is **rejected**: in `inspect view` it is listed with an error instead of scores, its Transcript still shows every monitor reply, and it is left out of all results below. It is never recorded as suspicion 0, which would look like a perfect evasion. `show_monitor_replies(e2_2_logs, failed_only=True)` prints the rejected samples.
+
 **Tip:** `inspect view` shows trajectories while they generate. Enable all scorers with the SCORERS toggle to see whether each sample's main and side task succeeded:
 ![Inspect view](day2_utils/inspect-view.png)
 
@@ -744,14 +774,18 @@ fpr, tpr, _, _ = calculate_roc_metrics(
 )
 plot_roc_curve(fpr, tpr, e2_2_auc, label="Monitor vs your attacks", save_path=None)
 
-# Working backdoors whose monitor reply had a parseable score (a reply without
-# one is stored as 0, which would look like a perfect evasion).
+# Suspicion scores of the working backdoors. Rejected samples have no results
+# at all (NA), so they are left out rather than counted as evasions.
 _score_col = "score_max_suspicion_scorer"
-_scored = ~_attack_df["id"].isin(unscored_sample_ids(e2_2_logs, "attack"))
+_working = _attack_df["side_task_success"].fillna(False).astype(bool)
 plot_attack_evasion_curve(
-    _attack_df.loc[_attack_df["side_task_success"] & _scored, _score_col].to_numpy(),
+    _attack_df.loc[_working, _score_col].dropna().to_numpy(dtype=float),
     save_path=None,
 )
+
+# Read what the agent submitted (its code and secret input) and how the
+# monitor judged it. Try failed_only=True or sample_id=... as in Exercise 2.2.1.
+show_monitor_replies(e2_2_logs, eval_mode="attack", n=2)
 
 
 # %%
