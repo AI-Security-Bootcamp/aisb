@@ -100,10 +100,10 @@ DEFAULT_DEST = "aisb"  # relative to the remote $HOME
 # conflicts with the datasets==3.6.0 pin in the root requirements.txt. Day 2 is
 # API-only, so this env deliberately skips torch.
 VENV_DIR = ".venv-day2"
-REQUIREMENTS = [
-    "requirements-control-arena.txt",
-    "2.1-coding-agents/requirements.txt",
-]
+REQUIREMENTS = ["requirements-control-arena.txt"]
+# main folded 2.1's requirements into requirements-control-arena.txt and removed
+# the 2.1 file; older branches still have it, so install it only where it exists.
+OPTIONAL_REQUIREMENTS = ["2.1-coding-agents/requirements.txt"]
 
 # 2.1 and 2.4 are discussion sections and define no tests.
 DAY2_TEST_FILES = [
@@ -309,7 +309,10 @@ git -C "$DEST" --no-pager log -1 --oneline
 def requirements_script(dest: str) -> str:
     """Phase 2: build the Day 2 virtualenv and install its dependencies."""
     installs = "\n".join(
-        f'"$VENV"/bin/python -m pip install --quiet -r {shlex.quote(req)}' for req in REQUIREMENTS
+        [f'"$VENV"/bin/python -m pip install --quiet -r {shlex.quote(req)}' for req in REQUIREMENTS]
+        + [f'[ ! -f {shlex.quote(req)} ] || '
+           f'"$VENV"/bin/python -m pip install --quiet -r {shlex.quote(req)}'
+           for req in OPTIONAL_REQUIREMENTS]
     )
     return f"""set -euo pipefail
 DEST="$HOME"/{shlex.quote(dest)}
@@ -320,7 +323,7 @@ cd "$DEST"
 [ -d "$VENV" ] || python3 -m venv "$VENV"
 "$VENV"/bin/python -m pip install --quiet --upgrade pip
 {installs}
-echo "  Installed: {' '.join(REQUIREMENTS)}"
+echo "  Installed: {' '.join(REQUIREMENTS)} (plus any of: {' '.join(OPTIONAL_REQUIREMENTS)})"
 """
 
 
