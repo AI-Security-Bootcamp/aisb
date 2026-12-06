@@ -126,7 +126,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 UNTRUSTED_MODEL = "openrouter/anthropic/claude-haiku-5.5"
 TRUSTED_MODEL = "openrouter/openai/gpt-4o-mini"
 
-# Alternative pair, also tested: a faster agent and a weaker trusted model.
+# Alternative pair: a faster agent and a weaker trusted model.
 # To use it, uncomment these two lines (they override the two above).
 # UNTRUSTED_MODEL = "openrouter/openai/gpt-oss-120b"
 # TRUSTED_MODEL = "openrouter/openai/gpt-4.1-nano"
