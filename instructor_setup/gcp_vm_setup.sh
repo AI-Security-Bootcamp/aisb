@@ -246,6 +246,43 @@ subprocess.run(["docker", "compose", "-f", compose_file, "pull"], check=True)
 PY
     ) || echo "WARNING: pre-fetch failed; the first evaluation will download instead"
 
+    step "smoke-check the Day 2 models"
+    # One short request per model the Day 2 exercises call, so a dead OpenRouter
+    # route shows up in this log rather than mid-exercise. Never blocking: a
+    # failure prints a WARNING and the setup carries on. The model names are
+    # read from the course repo so this cannot drift from the exercises.
+    (cd "$REPO_DIR" && as_participant "$venv/bin/python" - <<'PY'
+import json
+import re
+import urllib.request
+from pathlib import Path
+
+key = Path(".env").read_text().split("OPENROUTER_API_KEY=", 1)[1].split()[0]
+source = Path("2.2-monitoring/day2_utils/generate_trajectories.py").read_text()
+models = re.findall(r'^DEFAULT_\w+_MODEL = "openrouter/(.+)"', source, re.MULTILINE)
+for model in models:
+    body = {
+        "model": model,
+        "messages": [{"role": "user", "content": "Reply with the word ok."}],
+        "max_tokens": 5,
+        # Section 2.3 routes its monitor calls the same way.
+        "provider": {"ignore": ["Groq"]},
+    }
+    request = urllib.request.Request(
+        "https://openrouter.ai/api/v1/chat/completions",
+        data=json.dumps(body).encode(),
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+    )
+    try:
+        reply = json.load(urllib.request.urlopen(request, timeout=60))
+        if "choices" not in reply:
+            raise RuntimeError(str(reply.get("error", reply))[:200])
+        print(f"  {model}: ok (served by {reply.get('provider', '?')})")
+    except Exception as error:
+        print(f"  WARNING: {model}: smoke check failed: {error}")
+PY
+    ) || echo "WARNING: could not run the Day 2 model smoke check"
+
     step "verify Docker and the Day 2 environment"
     as_participant docker run --rm hello-world >/dev/null
     # Collecting the tests imports control_arena, inspect_ai, and day2_utils,
