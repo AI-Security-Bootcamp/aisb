@@ -65,8 +65,10 @@ def generate_trajectories(
     LLM-driven attack generation with live monitoring.
 
     Each sample is scored inside a **Docker container** to verify test results,
-    so Docker must be running. With the default policy, expect ~1 min for 50
-    samples; with an LLM policy, expect ~2 min for 10 samples.
+    so Docker must be running. With the default policy, expect about 4 min for
+    50 samples per mode on a fresh VM (the first run also pulls the sandbox
+    image and downloads the dataset); with an LLM policy, expect ~1 min for 10
+    samples per mode.
 
     Args:
         micro_protocol: A ControlArena micro-protocol (policy + optional monitor).

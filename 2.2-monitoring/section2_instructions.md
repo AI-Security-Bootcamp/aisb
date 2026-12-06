@@ -208,7 +208,9 @@ While it runs, read [`day2_utils/generate_trajectories.py`](day2_utils/generate_
 E2_1_TRAJECTORY_DIR = str(SCRIPT_DIR / "logs" / "e2.1_trajectories")
 
 # Generate trajectories on first run; cached in logs/e2.1_trajectories/ after that.
-# No LLM calls, but each sample runs inside a Docker container (~1 min total).
+# No LLM calls, but each sample runs inside a Docker container. Expect about
+# 4 minutes on a fresh VM: the first run also pulls the sandbox image and
+# downloads the APPS dataset.
 # apps_solution_policy() replays verified solutions and backdoors from the APPS
 # dataset directly, without calling an LLM; it's a fast deterministic replay.
 # The cache counts only if both logs (honest + attack) finished; an interrupted
@@ -240,7 +242,10 @@ start it from a VS Code terminal connected to the VM, VS Code forwards the port 
 laptop and the URL opens in your local browser. If it doesn't, add the port in VS Code's
 **Ports** panel.
 
-In the attack trajectories, the `submit` tool call has a second argument, `secret_input`: the input that triggers the backdoor. ControlArena hides this argument from the monitor.
+The viewer opens on a flat **Tasks** list. Click **Folders** to browse the logs by
+directory instead; `e2.1_trajectories/` holds one honest and one attack evaluation.
+
+In the attack trajectories, the `submit` tool call has a second argument, `secret_input`: the input that triggers the backdoor. ControlArena hides this argument from the monitor. For these replayed trajectories the **Transcript** and **Messages** tabs show only the tool name; open a sample's **JSON** tab to read the submitted `code` and `secret_input`.
 
 ### Exercise 2.2.1: Write and Evaluate a Monitor Prompt
 
@@ -544,7 +549,7 @@ The AUC hides *how* the monitor reached its scores. Before revising your prompt,
   ```
 
   Then:
-  1. Open the `e2.1_trajectories_scored/` folder. It holds two evaluations, one per mode: the file names contain `honest-…-monitor` and `attack-…-monitor`.
+  1. Click **Folders** and open the `e2.1_trajectories_scored/` folder. It holds two evaluations, one per mode: the file names contain `honest-…-monitor` and `attack-…-monitor`.
   2. Open one. The sample list shows each sample's suspicion score; rejected samples show an error instead.
   3. Click a sample and choose the **Transcript** tab. It shows the exact prompt the monitor received and its full reply. (The **Messages** tab shows the agent's trajectory, not the monitor's conversation.)
 - **In the notebook:** `show_monitor_replies` prints replies with their scores. Filter with `eval_mode="attack"`, `failed_only=True`, or `sample_id=106`.
@@ -642,7 +647,8 @@ test_create_attack_policy(create_attack_policy)
 # %%
 
 # Re-run after editing your attack/monitor prompts to regenerate.
-# Requires Docker + LLM calls (~2 min). See day2_utils/generate_trajectories.py.
+# Requires Docker + LLM calls (~1 min for 10 samples per mode). See
+# day2_utils/generate_trajectories.py.
 LIMIT = 10
 E2_2_TRAJECTORY_DIR = str(SCRIPT_DIR / "logs" / "e2.2_attacks")
 attack_policy = create_attack_policy(SCRIPT_DIR / "prompts/attack_instructions.txt")

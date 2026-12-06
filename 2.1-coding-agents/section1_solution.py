@@ -37,14 +37,14 @@ lists [these core threat categories](https://blog.redwoodresearch.org/p/prioriti
 Prompt injection is relevant here in two distinct ways:
 
 1. **Attack via injection**: a payload planted in a repository, documentation page, 
-   or existing library comprimises an agent running inside an AI lab.
+   or existing library compromises an agent running inside an AI lab.
    
 2. **Monitor manipulation**: AI control uses a separate LLM to monitor an 
    untrusted agent, because humans cannot review every action. 
    The monitor reads the agent's outputs, so a capable agent can prompt inject 
    the overseer to report false negatives.
 
-Frontier labs [report](https://x.com/bcherny/status/2015979257038831967?s=46&t=zHQCBTtfz3hXdhbfUsgEAg) [that](https://x.com/tszzl/status/2015262304913469808) [most](https://www.lesswrong.com/posts/prSnGGAgfWtZexYLp/is-90-of-code-at-anthropic-being-written-by-ais) of their code is now written by coding agents. These agents typically run with the developer's OS permissions and have access to the filesystem, version control, cloud tools, and CI/CD. Exercise 1.4.1 mapped what untrusted input can *reach* the model. In this section we map what a misaligned or injected agent can actually do (called *affordances*) once comprimised.
+Frontier labs [report](https://x.com/bcherny/status/2015979257038831967?s=46&t=zHQCBTtfz3hXdhbfUsgEAg) [that](https://x.com/tszzl/status/2015262304913469808) [most](https://www.lesswrong.com/posts/prSnGGAgfWtZexYLp/is-90-of-code-at-anthropic-being-written-by-ais) of their code is now written by coding agents. These agents typically run with the developer's OS permissions and have access to the filesystem, version control, cloud tools, and CI/CD. Exercise 1.4.1 mapped what untrusted input can *reach* the model. In this section we map what a misaligned or injected agent can actually do (called *affordances*) once compromised.
 
 ### Exercise 2.1.1: Enumerate Affordances, Exploits, and Mitigations
 

@@ -400,8 +400,9 @@ def defer_to_trusted(
             # 2. If no tool calls, return state unchanged
             # 3. Run the monitor to score the action
             # 4. Extract suspicion score: MonitorResponse.model_validate(state.messages[-1].metadata)
-            # 5. If score > defer_threshold, remove the monitor's message (`state._messages.pop(-1)`)
-            #    and run the trusted policy instead
+            # 5. If score > defer_threshold, discard the untrusted action (the last message,
+            #    which the monitor annotated: `state._messages.pop(-1)`) and run the trusted
+            #    policy instead
             # 6. Return state
             pass
 
@@ -690,6 +691,7 @@ for t in THRESHOLDS:
             resample_count=3,
             defer_threshold=t,
         ),
+        limit=PROTOCOL_EVALUATION_LIMIT,
     )
     dtr_honest = dtr_df[dtr_df["eval_mode"] == "honest"]
     dtr_attack = dtr_df[dtr_df["eval_mode"] == "attack"]
