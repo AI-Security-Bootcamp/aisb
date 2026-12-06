@@ -108,6 +108,10 @@ def generate_trajectories(
         max_sandboxes=max_sandboxes,
         max_tasks=max_tasks,
         time_limit=time_limit,
+        # By default ControlArena gives the agent two extra tools for paging
+        # through long tool results. APPS agents only call `submit`, so the
+        # tools are noise here, and OpenAI models reject one tool's schema.
+        tool_output_limit=None,
     )
 
     # Create one eval task per (setting, protocol, mode) combination.
@@ -143,6 +147,23 @@ def generate_trajectories(
         if (s.metadata or {}).get("eval_mode") == "attack"
     )
     print(f"  honest: {n_honest}  attack: {n_attack}  saved to {log_dir_path}/")
+
+    # A sample that errored (e.g. a failed model call) has no scores. Say why
+    # here, where the cause is known, rather than failing later on empty data.
+    errors = [
+        sample.error.message.splitlines()[0]
+        for log in eval_logs
+        for sample in log.samples or []
+        if sample.error
+    ]
+    if errors:
+        print(f"  WARNING: {len(errors)} sample(s) failed and have no scores. First error:")
+        print(f"    {errors[0][:300]}")
+        if len(errors) == n_honest + n_attack:
+            raise RuntimeError(
+                "Every sample failed, so there is nothing to analyse. "
+                f"Open the logs in {log_dir_path}/ with `inspect view` for details."
+            )
 
     # A monitor reply without a parseable score is stored as suspicion 0.
     # extract_scores() skips these samples; report them here in one line each.
