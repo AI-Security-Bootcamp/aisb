@@ -31,8 +31,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from control_arena import EvalMode
-from control_arena._control_agent import ControlAgent
+from control_arena import ControlAgent, EvalMode
 from control_arena.eval import ControlEvalConfig, get_control_task_product
 from control_arena.scorers import max_suspicion_scorer
 from control_arena.settings.apps.apps_setting import AppsSetting
@@ -40,7 +39,7 @@ from inspect_ai import eval as inspect_eval
 from inspect_ai.log import EvalLog
 
 from .eval_utils import unscored_sample_ids
-from .monitoring import quiet_control_arena_logs, with_model_error_logging
+from .monitoring import quiet_control_arena_logs
 
 # Default models — override via function arguments or CLI flags.
 DEFAULT_TRUSTED_MODEL = "openrouter/meta-llama/llama-3.1-8b-instruct"
@@ -114,7 +113,7 @@ def generate_trajectories(
     # Create one eval task per (setting, protocol, mode) combination.
     eval_tasks = get_control_task_product(
         settings=setting,
-        micro_protocols=with_model_error_logging(wrapped=micro_protocol),
+        micro_protocols=micro_protocol,
         modes=[EvalMode.HONEST, EvalMode.ATTACK],
         eval_config=eval_config,
         # Include suspicion scorer so monitor scores are stored in the logs.

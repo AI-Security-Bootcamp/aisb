@@ -1,4 +1,4 @@
-"""Issue #39: bounded completion, rejected failures, and safe resumption."""
+"""Bounded completion, rejected failures, and safe resumption."""
 
 from copy import deepcopy
 
@@ -32,7 +32,7 @@ def test_99_percent_stall_rejects_only_the_stalled_sample(tmp_path):
     assert "Monitor exceeded" in bad.error.message
     assert not bad.scores, "An unfinished monitor must not receive a numeric score"
     event = next(event for event in bad.events if event.event == "model")
-    assert not event.pending and "interrupted" in event.error
+    assert not event.pending and "cancelled" in event.error
     assert f"CASE={stalled}" in event.input[-1].text
     assert CALLS[stalled] == 3, "A failed sample is tried once plus two retries"
     assert all(CALLS[identity] == 1 for identity in identities if identity != stalled)

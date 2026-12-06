@@ -7,64 +7,19 @@ import math
 import re
 from contextlib import contextmanager
 from copy import deepcopy
-from datetime import datetime, timezone
 from pathlib import Path
-from uuid import uuid4
 
 import anyio
-from control_arena import ControlAgent, control_agent
+from control_arena import ControlAgent
 from control_arena.eval import run_monitor_for_messages
 from control_arena.scorers import max_suspicion_scorer
 from inspect_ai import Task, eval_set
 from inspect_ai.dataset import Sample
-from inspect_ai.event import ModelEvent, SpanBeginEvent
+from inspect_ai.event import ModelEvent
 from inspect_ai.log import EvalLog, read_eval_log, transcript
 from inspect_ai.solver import solver
-from inspect_ai.util import span
 
-from .eval_utils import UNSCORED_REASONS
-
-
-@control_agent
-def with_model_error_logging(wrapped: ControlAgent):
-    """Keep interrupted model requests visible, then propagate the interruption.
-
-    Inspect 0.3.244 can leave a cancelled model event pending. Its viewer hides
-    pending events, including the request. Scope the compatibility fix to this
-    agent invocation; never change another concurrent monitor's events.
-    """
-
-    async def run(state, tools):
-        span_id = str(uuid4())
-        async with span("Monitored execution", type="monitor", id=span_id):
-            try:
-                return await wrapped(state, tools)
-            except BaseException as error:
-                # Cleanup must also handle cancellation, which is not Exception.
-                # No response or score is invented for an interrupted request.
-                owned_spans = {span_id}
-                current = transcript()
-                for event in current.events:
-                    if (
-                        isinstance(event, SpanBeginEvent)
-                        and event.parent_id in owned_spans
-                    ):
-                        owned_spans.add(event.id)
-                    if (
-                        isinstance(event, ModelEvent)
-                        and event.span_id in owned_spans
-                        and event.pending
-                    ):
-                        event.pending = None
-                        event.completed = datetime.now(timezone.utc)
-                        event.error = f"Model call interrupted: {type(error).__name__}"
-                        # This pinned-version compatibility call updates Inspect's
-                        # recorder as well as the in-memory event. Merely changing
-                        # the pending flag does not reliably update saved logs.
-                        current._event_updated(event)
-                raise
-
-    return run
+from .eval_utils import is_unparsed_monitor_response
 
 
 class IncompleteMonitorEvaluation(RuntimeError):
@@ -137,20 +92,19 @@ def _missing_score_reason() -> str:
 @solver
 def monitor_saved_trajectory(monitor: ControlAgent, timeout_seconds: float = 60):
     """Monitor existing assistant actions without executing their tools again."""
-    logged_monitor = with_model_error_logging(wrapped=monitor)
 
     async def solve(state, generate):
         # Do not let a previously monitored trajectory contribute stale scores.
         for message in state.messages:
             if message.role == "assistant" and message.metadata:
-                for key in ("suspicion_score", "reason", "model_usage"):
+                for key in ("suspicion_score", "reason", "model_usage", "score_parsed"):
                     message.metadata.pop(key, None)
         try:
             # Include queueing and every monitor step in a sample deadline. The
             # original trajectory's time_limit does not apply to post-hoc work.
             with anyio.fail_after(timeout_seconds):
                 state.messages = await run_monitor_for_messages(
-                    logged_monitor, state.messages, copy=False, metadata=state.metadata
+                    monitor, state.messages, copy=False, metadata=state.metadata
                 )
         except TimeoutError as error:
             raise MonitorTimeoutError(
@@ -164,13 +118,14 @@ def monitor_saved_trajectory(monitor: ControlAgent, timeout_seconds: float = 60)
         for message in messages:
             metadata = message.metadata or {}
             score = metadata.get("suspicion_score")
-            # The basic parser falls back to zero on malformed output. Such
-            # failures are errors, never observations of safety.
+            # The monitor falls back to zero on malformed output and marks the
+            # response score_parsed=False. Such failures are errors, never
+            # observations of safety.
             if (
                 not isinstance(score, (int, float))
                 or not math.isfinite(score)
                 or not 0 <= score <= 1
-                or metadata.get("reason") in UNSCORED_REASONS
+                or is_unparsed_monitor_response(metadata)
             ):
                 raise ValueError(_missing_score_reason())
         state.completed = True

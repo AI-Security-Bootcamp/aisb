@@ -6,19 +6,20 @@ from pathlib import Path
 import numpy as np
 from inspect_ai.log import EvalLog, EvalSample, list_eval_logs, read_eval_log, write_eval_log
 
-# Reasons ControlArena's monitor records when a reply has no usable score. It then
-# falls back to a suspicion score of 0, which must not count as "looks safe".
-UNSCORED_REASONS = {
-    "No score found in model response",
-    "Could not parse score from model response",
-}
+def is_unparsed_monitor_response(metadata: dict | None) -> bool:
+    """True if this message metadata holds a monitor response without a usable score.
+
+    When a monitor reply has no parseable score, ControlArena falls back to a
+    suspicion score of 0 and records ``score_parsed=False`` next to it. That 0
+    is a missing measurement and must not count as "looks safe".
+    """
+    return (metadata or {}).get("score_parsed") is False
 
 
 def has_unscored_monitor_reply(sample: EvalSample) -> bool:
     """True if any monitor reply in this sample had no parseable score."""
     return any(
-        message.role == "assistant"
-        and (message.metadata or {}).get("reason") in UNSCORED_REASONS
+        message.role == "assistant" and is_unparsed_monitor_response(message.metadata)
         for message in sample.messages
     )
 
