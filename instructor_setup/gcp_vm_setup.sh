@@ -254,7 +254,9 @@ PY
     # One short request per model the Day 2 exercises call, so a dead OpenRouter
     # route shows up in this log rather than mid-exercise. Never blocking: a
     # failure prints a WARNING and the setup carries on. The model names are
-    # read from the course repo so this cannot drift from the exercises.
+    # read from the course repo so this cannot drift from the exercises: from
+    # the setup cell of the 2.2 instructions, or (older checkouts) from the
+    # DEFAULT_*_MODEL constants in generate_trajectories.py.
     (cd "$REPO_DIR" && as_participant "$venv/bin/python" - <<'PY'
 import json
 import re
@@ -262,14 +264,26 @@ import urllib.request
 from pathlib import Path
 
 key = Path(".env").read_text().split("OPENROUTER_API_KEY=", 1)[1].split()[0]
-source = Path("2.2-monitoring/day2_utils/generate_trajectories.py").read_text()
-models = re.findall(r'^DEFAULT_\w+_MODEL = "openrouter/(.+)"', source, re.MULTILINE)
+sources = [
+    "2.2-monitoring/section2_instructions.md",
+    "2.2-monitoring/day2_utils/generate_trajectories.py",
+]
+pattern = r'^(?:DEFAULT_)?(?:UN)?TRUSTED_MODEL = "openrouter/(.+)"'
+models = []
+for source in sources:
+    text = Path(source).read_text() if Path(source).exists() else ""
+    for model in re.findall(pattern, text, re.MULTILINE):
+        if model not in models:
+            models.append(model)
+if not models:
+    print("  WARNING: found no Day 2 model names to check in", ", ".join(sources))
 for model in models:
     body = {
         "model": model,
         "messages": [{"role": "user", "content": "Reply with the word ok."}],
         "max_tokens": 5,
-        # Section 2.3 routes its monitor calls the same way.
+        # Groq mishandles tool calls for some open-weight models, so the
+        # exercises that use such models skip it; skip it here too.
         "provider": {"ignore": ["Groq"]},
     }
     request = urllib.request.Request(
