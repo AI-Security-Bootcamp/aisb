@@ -4,7 +4,7 @@
 # requirements.txt environment (same name and packages as the Day 2 VM):
 #   python -m venv .venv-day2
 #   source .venv-day2/bin/activate
-#   pip install -r requirements-control-arena.txt -r 2.1-coding-agents/requirements.txt
+#   pip install -r requirements-control-arena.txt
 control-arena==17.1.1
 inspect-ai==0.3.244
 # openai is a transitive dependency of inspect-ai, which does not cap it. Leaving

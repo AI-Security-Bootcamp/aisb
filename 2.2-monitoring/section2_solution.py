@@ -80,7 +80,7 @@ these differences:
 If an import fails, re-run the setup from a terminal on the VM:
 
 ```bash
-cd ~/aisb && .venv-day2/bin/pip install -r requirements-control-arena.txt -r 2.1-coding-agents/requirements.txt
+cd ~/aisb && .venv-day2/bin/pip install -r requirements-control-arena.txt
 ```
 
 ### Answer file
