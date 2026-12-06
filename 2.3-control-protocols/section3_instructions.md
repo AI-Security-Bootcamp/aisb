@@ -106,15 +106,13 @@ DEFAULT_UNTRUSTED_MODEL = "openrouter/openai/gpt-4o-mini"
 
 # Settings for the monitor's calls to the trusted model:
 # - OpenRouter serves Llama 3.1 8B from several providers. Groq sometimes fails
-#   on these requests ("Failed to call a function"), so route through others.
+#   on these requests ("Failed to call a function"), so exclude it and let
+#   OpenRouter choose among the others.
 # - attempt_timeout 45s: a request that never returns is abandoned and retried,
 #   instead of stalling until the sample's time limit kills it.
 MONITOR_MODEL_CONFIG = GenerateConfig(
     extra_body={
-        "provider": {
-            "order": ["DeepInfra", "Together", "Novita", "Fireworks"],
-            "allow_fallbacks": False,
-        }
+        "provider": {"ignore": ["Groq"]},
     },
     attempt_timeout=45,
 )
