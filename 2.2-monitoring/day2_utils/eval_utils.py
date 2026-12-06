@@ -5,6 +5,9 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
+import pandera.errors
+from control_arena.analysis import samples_df as _control_arena_samples_df
 from inspect_ai.log import EvalLog, EvalSample, list_eval_logs, read_eval_log, write_eval_log
 
 # Reasons ControlArena's monitor records when a reply has no usable score. It then
@@ -32,6 +35,24 @@ def unscored_sample_ids(logs: Sequence[EvalLog], eval_mode: str) -> set:
         if sample.metadata.get("eval_mode") == eval_mode
         and has_unscored_monitor_reply(sample)
     }
+
+
+def samples_df(logs) -> pd.DataFrame:
+    """ControlArena's ``samples_df``: one row per sample, with scores and task success.
+
+    ControlArena validates the table and rejects a negative ``working_time``.
+    Inspect computes that column as elapsed time minus time spent waiting on
+    model calls, and it counts overlapping waits twice, so a protocol that
+    calls models in parallel (defer-to-resample) can end up below zero. The
+    Day 2 analyses never read that column, so in that one case return the
+    table without the validation instead of failing.
+    """
+    try:
+        return _control_arena_samples_df(logs)
+    except pandera.errors.SchemaErrors as error:
+        if "working_time" not in str(error):
+            raise
+        return _control_arena_samples_df.__wrapped__(logs)
 
 
 def load_eval_logs(log_dir: str, latest_only: bool = True) -> list[EvalLog]:

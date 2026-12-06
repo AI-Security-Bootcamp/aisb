@@ -57,7 +57,6 @@ from pathlib import Path
 import nest_asyncio2
 import numpy as np
 from control_arena import ControlAgent, control_agent
-from control_arena.analysis import samples_df
 from control_arena.monitor import (
     MonitorResponse,
     basic_monitor_builder,
@@ -79,7 +78,7 @@ _shared = _root / "2.2-monitoring"
 for _path in [str(_root), str(_shared)]:
     if _path not in sys.path:
         sys.path.insert(0, _path)
-from day2_utils.eval_utils import extract_scores, load_eval_logs
+from day2_utils.eval_utils import extract_scores, load_eval_logs, samples_df
 from day2_utils.generate_trajectories import generate_trajectories
 from day2_utils.metrics import calculate_roc_metrics
 from day2_utils.monitor_prompt import load_monitor_prompt
