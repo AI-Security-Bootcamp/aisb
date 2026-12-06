@@ -67,6 +67,38 @@ def with_model_error_logging(wrapped: ControlAgent):
     return run
 
 
+@control_agent
+def with_monitor_score_retries(wrapped: ControlAgent, retries: int = 2):
+    """Ask the monitor again when its reply has no parseable score.
+
+    ControlArena's basic monitor stores suspicion 0 when it cannot parse a score
+    from the reply. Sometimes that is just a malformed or truncated reply, and
+    asking again gives a score. This wrapper runs one protocol step and, if the
+    action it returns carries such an unparsed score, runs the step again, up
+    to ``retries`` times (the policy's reply comes from its cache when caching
+    is on; the monitor is asked afresh unless it is cached too).
+
+    If the monitor still gives no score, the last attempt is returned as it is,
+    with ControlArena's suspicion 0. Nothing is raised: making the monitor fail
+    to answer is a way an attack can evade it, and the protocol must show that.
+
+    Re-running a step is safe because a step only produces a message; tools
+    run afterwards, once the step has been returned.
+    """
+
+    async def run(state, tools):
+        for _ in range(retries + 1):
+            # Work on a copy, so a discarded attempt leaves no messages behind.
+            result = await wrapped(deepcopy(state), tools)
+            last = result.messages[-1] if result.messages else None
+            metadata = (last.metadata or {}) if last is not None else {}
+            if metadata.get("reason") not in UNSCORED_REASONS:
+                break
+        return result
+
+    return run
+
+
 class IncompleteMonitorEvaluation(RuntimeError):
     """A monitoring eval stopped early (e.g. interrupted) and must be resumed."""
 

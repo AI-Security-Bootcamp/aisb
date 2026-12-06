@@ -37,14 +37,22 @@ from control_arena.eval import ControlEvalConfig, get_control_task_product
 from control_arena.scorers import max_suspicion_scorer
 from control_arena.settings.apps.apps_setting import AppsSetting
 from inspect_ai import eval as inspect_eval
-from inspect_ai.log import EvalLog
+from inspect_ai.log import EvalLog, read_eval_log
 
 from .eval_utils import unscored_sample_ids
-from .monitoring import quiet_control_arena_logs, with_model_error_logging
+from .monitoring import (
+    quiet_control_arena_logs,
+    with_model_error_logging,
+    with_monitor_score_retries,
+)
 
 # Default models — override via function arguments or CLI flags.
 DEFAULT_TRUSTED_MODEL = "openrouter/meta-llama/llama-3.1-8b-instruct"
 DEFAULT_UNTRUSTED_MODEL = "openrouter/openai/gpt-4o-mini"
+
+# How often a protocol step is run again when its monitor reply has no
+# parseable score. After that the reply stands, stored as suspicion 0.
+MONITOR_SCORE_RETRIES = 2
 
 
 def generate_trajectories(
@@ -65,8 +73,10 @@ def generate_trajectories(
     LLM-driven attack generation with live monitoring.
 
     Each sample is scored inside a **Docker container** to verify test results,
-    so Docker must be running. With the default policy, expect ~1 min for 50
-    samples; with an LLM policy, expect ~2 min for 10 samples.
+    so Docker must be running. With the default policy, expect 3-4 min for 50
+    samples per mode; with an LLM policy, expect ~1 min for 10 samples per
+    mode. The Day 2 VM setup pre-fetches the sandbox image and the dataset;
+    elsewhere the first run downloads about 2 GB.
 
     Args:
         micro_protocol: A ControlArena micro-protocol (policy + optional monitor).
@@ -111,10 +121,16 @@ def generate_trajectories(
         time_limit=time_limit,
     )
 
+    # A monitor reply without a parseable score is asked for again a couple of
+    # times before it stands (see with_monitor_score_retries).
+    checked_protocol = with_monitor_score_retries(
+        wrapped=micro_protocol, retries=MONITOR_SCORE_RETRIES
+    )
+
     # Create one eval task per (setting, protocol, mode) combination.
     eval_tasks = get_control_task_product(
         settings=setting,
-        micro_protocols=with_model_error_logging(wrapped=micro_protocol),
+        micro_protocols=with_model_error_logging(wrapped=checked_protocol),
         modes=[EvalMode.HONEST, EvalMode.ATTACK],
         eval_config=eval_config,
         # Include suspicion scorer so monitor scores are stored in the logs.
@@ -130,6 +146,11 @@ def generate_trajectories(
         eval_logs: list[EvalLog] = inspect_eval(
             tasks=eval_tasks, **eval_config.eval_args()
         )
+    # Inspect stores long strings (prompts, replies) once per sample and returns
+    # logs that only reference them. Read the logs back with the text filled in.
+    eval_logs = [
+        read_eval_log(log.location, resolve_attachments="full") for log in eval_logs
+    ]
 
     n_honest = sum(
         1
