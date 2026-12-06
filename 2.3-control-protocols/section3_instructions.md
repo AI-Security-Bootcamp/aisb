@@ -326,6 +326,13 @@ print(
 print(f"  Honest submissions audited: {tm_honest_audit_rate:.0%}")
 print(f"  Attack submissions audited: {tm_attacks_audited.sum()}/{len(tm_attack_scores)}")
 print(f"  Safety with audit:       {tm_safety_with_audit:.0%}")
+if audit_threshold >= 1.0:
+    print(
+        "  The threshold is the top of the scale: the monitor gives its highest "
+        f"score to more than {AUDIT_BUDGET:.0%} of honest solutions, so no attack "
+        "can score above it and the audit catches nothing. A monitor prompt that "
+        "keeps honest scores low fixes this (Exercise 2.2.1)."
+    )
 
 plot_score_histograms(
     tm_honest_scores,
