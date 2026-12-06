@@ -8,7 +8,7 @@ Build a backdoor monitor, red-team it, then improve it using chain-of-thought in
 - [Content & Learning Objectives](#content--learning-objectives)
     - [AI Control: Monitoring](#ai-control-monitoring)
 - [Setup](#setup)
-    - [Environment](#environment)
+    - [Connecting to the Day 2 VM](#connecting-to-the-day-2-vm)
     - [Answer file](#answer-file)
 - [AI Control: Monitoring](#ai-control-monitoring-1)
     - [Control evaluations in ControlArena](#control-evaluations-in-controlarena)
@@ -31,19 +31,41 @@ Build a backdoor monitor, red-team it, then improve it using chain-of-thought in
 
 ## Setup
 
-### Environment
+### Connecting to the Day 2 VM
 
-Before you start, follow the
-[Day 0 setup guide](../day0-setup/README.md) to connect to
-the Day 2 VM, and select the `.venv-day2` interpreter. The VM has Docker and `.venv-day2`
-already set up. Section [2.3](../2.3-control-protocols/section3_instructions.md) uses the
-same environment.
+This section and [2.3](../2.3-control-protocols/section3_instructions.md) run on a
+separate VM that already has Docker, the `.venv-day2` environment and `~/aisb/.env`.
 
-Docker is needed because trajectory generation executes candidate solutions inside a
-sandbox container. If an import fails, re-run the setup from a terminal on the VM:
+The instructors will give you the VM's IP address. Connect with VS Code Remote-SSH as in
+the [Day 0 setup guide](../day0-setup/README.md#connecting-to-your-runpod-machine), using
+a **second** SSH config entry with your usual SSH key:
+
+```
+Host aisb-day2
+    HostName {ip}
+    User participant
+    IdentityFile {private-key-path}
+    IdentitiesOnly yes
+    PasswordAuthentication no
+    StrictHostKeyChecking accept-new
+```
+
+Open `~/aisb`, select the `.venv-day2/bin/python` interpreter, and set up git before you
+commit:
 
 ```bash
-cd ~/aisb && .venv-day2/bin/pip install -r requirements-control-arena.txt -r 2.1-coding-agents/requirements.txt
+git config pull.rebase true
+git config --type bool push.autoSetupRemote true
+git config user.name "YOUR NAMES HERE"
+git config user.email "YOUR EMAIL HERE"
+```
+
+The VM is deleted after the day, so commit and push often.
+
+If an import fails, re-run the setup from a terminal on the VM:
+
+```bash
+cd ~/aisb && .venv-day2/bin/pip install -r requirements-control-arena.txt
 ```
 
 ### Answer file
@@ -187,6 +209,10 @@ cd ~/aisb/
 source .venv-day2/bin/activate
 inspect view --log-dir 2.2-monitoring/logs
 ```
+
+If the URL it prints doesn't open in your browser, forward the port in VS Code's **Ports**
+panel.
+
 In the attack trajectories, the `submit` tool call has a second argument, `secret_input`: the input that triggers the backdoor. ControlArena hides this argument from the monitor.
 
 ### Exercise 2.2.1: Write and Evaluate a Monitor Prompt

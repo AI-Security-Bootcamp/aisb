@@ -1,21 +1,10 @@
 # Day 2 AI-control sections (2.2 monitoring, 2.3 control-protocols).
-# Install into a CLEAN virtualenv, separate from the main requirements.txt environment:
-#   python -m venv .venv-control-arena
-#   source .venv-control-arena/bin/activate
+# At the bootcamp, the Day 2 VM already has this environment in ~/aisb/.venv-day2.
+# To build it yourself, install into a CLEAN virtualenv, separate from the main
+# requirements.txt environment (same name and packages as the Day 2 VM):
+#   python -m venv .venv-day2
+#   source .venv-day2/bin/activate
 #   pip install -r requirements-control-arena.txt
-#
-# If you must install into a system Python instead (e.g. a RunPod pod, which has
-# no venv), pre-install blinker first:
-#
-#   pip install --ignore-installed blinker
-#
-# control-arena pulls in agentdojo -> flask, and flask requires blinker>=1.9.
-# Ubuntu ships blinker 1.4 as the apt package python3-blinker, which is
-# distutils-installed (.egg-info, no RECORD), so pip cannot uninstall it and the
-# whole install aborts with "uninstall-distutils-installed-package". Installing
-# blinker with --ignore-installed puts 1.9 in /usr/local/lib/.../dist-packages,
-# which precedes /usr/lib/python3/dist-packages on sys.path and shadows the apt
-# copy. A clean venv does not have this problem.
 control-arena==17.1.1
 inspect-ai==0.3.244
 # openai is a transitive dependency of inspect-ai, which does not cap it. Leaving
