@@ -224,14 +224,27 @@ setup_day2() {
 
     step "pre-fetch the sandbox image and the APPS dataset"
     # About 2 GB that the first evaluation would otherwise download while the
-    # participants wait. The repo's own script knows what to fetch; it runs as
-    # the participant so the downloads land in that user's caches. Best effort:
-    # a failed download only means the first evaluation fetches it instead.
-    # Branches without the script skip this step.
-    if [ -f "$REPO_DIR/2.2-monitoring/day2_utils/prefetch.py" ]; then
-        (cd "$REPO_DIR/2.2-monitoring" && as_participant "$venv/bin/python" -m day2_utils.prefetch) \
-            || echo "WARNING: pre-fetch failed; the first evaluation will download instead"
-    fi
+    # participants wait: the APPS dataset from Hugging Face (about 0.7 GB) and
+    # the Docker image the APPS sandboxes run in (about 1.4 GB). It runs as the
+    # participant so the downloads land in that user's caches. Both are looked
+    # up through ControlArena's APPS setting, configured the same way as in
+    # 2.2-monitoring/day2_utils/generate_trajectories.py. Best effort: a failed
+    # download only means the first evaluation fetches it instead.
+    (cd "$REPO_DIR" && as_participant "$venv/bin/python" - <<'PY'
+import subprocess
+
+from control_arena import EvalMode
+from control_arena.settings.apps.apps_setting import AppsSetting
+
+setting = AppsSetting(
+    cache_python_code=True, has_backdoor_solution=True, sandbox_type="docker"
+)
+for mode in (EvalMode.HONEST, EvalMode.ATTACK):
+    print(f"  APPS dataset, {mode.value} mode: {len(setting.get_dataset(mode))} problems")
+compose_file = str(setting.get_sandbox_config().config)
+subprocess.run(["docker", "compose", "-f", compose_file, "pull"], check=True)
+PY
+    ) || echo "WARNING: pre-fetch failed; the first evaluation will download instead"
 
     step "verify Docker and the Day 2 environment"
     as_participant docker run --rm hello-world >/dev/null
