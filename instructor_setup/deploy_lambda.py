@@ -461,6 +461,10 @@ def create_user_workspaces(ip: str, dirs: list[str], repo_url: str = GIT_REPO_UR
         f'    cp -a "$CACHE" "$dest/{clone_dir}"\n'
         f'    echo "  $user: created $dest/{clone_dir}"\n'
         "  fi\n"
+        # Participant-friendly defaults: `git pull` rebases local commits, and
+        # the first `git push` of a new branch sets its upstream automatically.
+        f'  git -C "$dest/{clone_dir}" config pull.rebase true\n'
+        f'  git -C "$dest/{clone_dir}" config --type bool push.autoSetupRemote true\n'
         "done\n"
         f'echo "Workspaces ready: $(ls -d $HOME/{{{",".join(dirs)}}} 2>/dev/null | wc -l) directories"\n'
     )

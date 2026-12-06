@@ -156,6 +156,10 @@ clone_repo() {
     if [ ! -d "$REPO_DIR/.git" ]; then
         as_participant git clone --branch "$(metadata aisb-branch)" "$url" "$REPO_DIR"
     fi
+    # Participant-friendly defaults: `git pull` rebases local commits, and the
+    # first `git push` of a new branch sets its upstream automatically.
+    as_participant git -C "$REPO_DIR" config pull.rebase true
+    as_participant git -C "$REPO_DIR" config --type bool push.autoSetupRemote true
 }
 
 install_vscode_extensions() {

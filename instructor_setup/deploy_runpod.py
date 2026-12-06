@@ -678,6 +678,10 @@ def clone_repo(
         f"  rm -rf {dest}\n"
         f"  git clone --depth 1 {repo_url} {dest}\n"
         "fi\n"
+        # Participant-friendly defaults: `git pull` rebases local commits, and
+        # the first `git push` of a new branch sets its upstream automatically.
+        f"git -C {dest} config pull.rebase true\n"
+        f"git -C {dest} config --type bool push.autoSetupRemote true\n"
     )
     # A slow or stalled network path to GitHub can exceed the timeout. Catch it
     # here so one unlucky pod fails gracefully (and prints the resume hint via
