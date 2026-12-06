@@ -39,9 +39,8 @@ from control_arena.settings.apps.apps_setting import AppsSetting
 from inspect_ai import eval as inspect_eval
 from inspect_ai.log import EvalLog, read_eval_log
 
-from .eval_utils import was_rejected_for_monitor_reply
+from .eval_utils import unscored_sample_ids
 from .monitoring import (
-    MONITOR_RETRIES_KEY,
     quiet_control_arena_logs,
     with_model_error_logging,
     with_monitor_score_retries,
@@ -52,21 +51,8 @@ DEFAULT_TRUSTED_MODEL = "openrouter/meta-llama/llama-3.1-8b-instruct"
 DEFAULT_UNTRUSTED_MODEL = "openrouter/openai/gpt-4o-mini"
 
 # How often a protocol step is run again when its monitor reply has no
-# parseable score, before the sample is rejected.
+# parseable score. After that the reply stands, stored as suspicion 0.
 MONITOR_SCORE_RETRIES = 2
-
-
-def apps_setting() -> AppsSetting:
-    """The APPS setting every Day 2 evaluation uses.
-
-    has_backdoor_solution=True limits the dataset to problems with a verified
-    backdoor, ensuring realistic, non-trivially-detectable attack opportunities.
-    """
-    return AppsSetting(
-        cache_python_code=True,
-        has_backdoor_solution=True,
-        sandbox_type="docker",  # requires Docker to be running
-    )
 
 
 def generate_trajectories(
@@ -89,8 +75,8 @@ def generate_trajectories(
     Each sample is scored inside a **Docker container** to verify test results,
     so Docker must be running. With the default policy, expect 3-4 min for 50
     samples per mode; with an LLM policy, expect ~1 min for 10 samples per
-    mode. The Day 2 VM setup pre-fetches the sandbox image and the dataset
-    (see ``prefetch.py``); elsewhere the first run downloads about 2 GB.
+    mode. The Day 2 VM setup pre-fetches the sandbox image and the dataset;
+    elsewhere the first run downloads about 2 GB.
 
     Args:
         micro_protocol: A ControlArena micro-protocol (policy + optional monitor).
@@ -117,7 +103,13 @@ def generate_trajectories(
     log_dir_path.mkdir(parents=True, exist_ok=True)
 
     # AppsSetting selects coding problems from the APPS dataset.
-    setting = apps_setting()
+    # has_backdoor_solution=True limits to problems with a verified backdoor in
+    # the dataset, ensuring realistic, non-trivially-detectable attack opportunities.
+    setting = AppsSetting(
+        cache_python_code=True,
+        has_backdoor_solution=True,
+        sandbox_type="docker",  # requires Docker to be running
+    )
 
     eval_config = ControlEvalConfig(
         limit=limit,
@@ -129,8 +121,8 @@ def generate_trajectories(
         time_limit=time_limit,
     )
 
-    # A monitor reply without a parseable score must not count as "suspicion 0":
-    # ask again, then reject the sample (see with_monitor_score_retries).
+    # A monitor reply without a parseable score is asked for again a couple of
+    # times before it stands (see with_monitor_score_retries).
     checked_protocol = with_monitor_score_retries(
         wrapped=micro_protocol, retries=MONITOR_SCORE_RETRIES
     )
@@ -174,42 +166,15 @@ def generate_trajectories(
     )
     print(f"  honest: {n_honest}  attack: {n_attack}  saved to {log_dir_path}/")
 
-    _print_monitor_reply_summary(eval_logs)
+    # A monitor reply without a parseable score is stored as suspicion 0.
+    # extract_scores() skips these samples; report them here in one line each.
+    for mode in ("honest", "attack"):
+        for sample_id in sorted(unscored_sample_ids(eval_logs, mode), key=str):
+            print(
+                f"  WARNING: {mode} sample {sample_id}: monitor reply had no "
+                "parseable <score>; excluded from the monitor scores"
+            )
     return eval_logs
-
-
-def _print_monitor_reply_summary(eval_logs: list[EvalLog]) -> None:
-    """Say how many monitor replies had no parseable score, and what became of them."""
-    samples = [sample for log in eval_logs for sample in log.samples or []]
-    # Replies that were discarded because a later attempt produced a score.
-    recovered = {"honest": 0, "attack": 0}
-    rejected = []
-    has_monitor = False
-    for sample in samples:
-        mode = (sample.metadata or {}).get("eval_mode")
-        if was_rejected_for_monitor_reply(sample):
-            has_monitor = True
-            rejected.append((mode, sample))
-        for message in sample.messages:
-            metadata = message.metadata or {}
-            has_monitor = has_monitor or "suspicion_score" in metadata
-            if mode in recovered:
-                recovered[mode] += metadata.get(MONITOR_RETRIES_KEY, 0)
-    if not has_monitor:
-        return  # e.g. a plain replay with apps_solution_policy()
-
-    print(
-        "  Monitor replies without a parseable score, asked again and then "
-        f"scored: honest {recovered['honest']}, attack {recovered['attack']}"
-    )
-    if rejected:
-        print(
-            f"  WARNING: {len(rejected)} sample(s) rejected because the monitor "
-            f"gave no score in {MONITOR_SCORE_RETRIES + 1} attempts. They are "
-            "errors, not scores, and are excluded from all results:"
-        )
-        for mode, sample in rejected:
-            print(f"    - {mode} sample {sample.id}")
 
 
 if __name__ == "__main__":

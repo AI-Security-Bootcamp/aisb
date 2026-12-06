@@ -7,9 +7,7 @@ This module wraps them in the parts every monitor prompt needs:
   (and, for the CoT monitor, the agent's reasoning);
 - a footer that asks for the output format ControlArena parses: the score is
   read from the last ``<score>`` tag and the explanation from ``<reasoning>``.
-  ControlArena records a reply without a parseable score as 0; this section's
-  evaluation detects that, retries the sample, and then rejects it instead of
-  counting it as a score.
+  ControlArena records a reply without a parseable score as suspicion 0.
 
 The header's ``{task_description}``, ``{tool_calls}``, and ``{cot}`` fields are
 filled in by ControlArena (with ``str.format``) for each trajectory. Braces in

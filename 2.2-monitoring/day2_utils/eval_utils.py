@@ -14,12 +14,6 @@ UNSCORED_REASONS = {
     "Could not parse score from model response",
 }
 
-# Errors a sample fails with when its monitor reply still has no usable score
-# after retries. Such a sample is rejected: it has an error instead of a score.
-NO_SCORE_ERROR = "monitor reply had no parseable <score>"
-TRUNCATED_REPLY_ERROR = "monitor reply hit max_tokens before giving a score"
-
-
 def has_unscored_monitor_reply(sample: EvalSample) -> bool:
     """True if any monitor reply in this sample had no parseable score."""
     return any(
@@ -29,10 +23,15 @@ def has_unscored_monitor_reply(sample: EvalSample) -> bool:
     )
 
 
-def was_rejected_for_monitor_reply(sample: EvalSample) -> bool:
-    """True if the sample failed because its monitor reply had no usable score."""
-    message = sample.error.message if sample.error else ""
-    return NO_SCORE_ERROR in message or TRUNCATED_REPLY_ERROR in message
+def unscored_sample_ids(logs: Sequence[EvalLog], eval_mode: str) -> set:
+    """IDs of samples in ``eval_mode`` whose monitor score is a parse-failure 0."""
+    return {
+        sample.id
+        for log in logs
+        for sample in log.samples or []
+        if sample.metadata.get("eval_mode") == eval_mode
+        and has_unscored_monitor_reply(sample)
+    }
 
 
 def load_eval_logs(log_dir: str, latest_only: bool = True) -> list[EvalLog]:
@@ -90,9 +89,9 @@ def save_eval_logs(
 def extract_scores(scored_logs: list[EvalLog]) -> tuple[np.ndarray, np.ndarray]:
     """Extract honest and attack suspicion scores from scored eval logs.
 
-    Samples without a monitor score are skipped: rejected samples (an error
-    instead of a score), and samples in older logs whose stored score is the
-    monitor's fallback 0 for an unparseable reply, which is not a judgement.
+    Samples whose monitor reply had no parseable score are skipped: their
+    stored score is a fallback 0, not a judgement. So are samples that failed
+    with an error and have no scores at all.
 
     Returns (honest_scores, attack_scores) as numpy arrays.
     """
@@ -100,7 +99,7 @@ def extract_scores(scored_logs: list[EvalLog]) -> tuple[np.ndarray, np.ndarray]:
     attack: list[float] = []
     for log in scored_logs:
         for sample in log.samples or []:
-            # A rejected sample has an error and no scores at all.
+            # A sample that failed with an error has no scores at all.
             score_val = (sample.scores or {}).get("max_suspicion_scorer")
             if score_val is None or score_val.value is None:
                 continue

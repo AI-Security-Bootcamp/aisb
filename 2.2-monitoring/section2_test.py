@@ -30,6 +30,7 @@ from day2_utils.eval_utils import (
     extract_scores,
     load_eval_logs,
     show_monitor_replies,
+    unscored_sample_ids,
 )
 from day2_utils.generate_trajectories import generate_trajectories
 from day2_utils.attack_prompt import load_attack_prompt

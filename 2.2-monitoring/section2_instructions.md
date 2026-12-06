@@ -140,6 +140,7 @@ from day2_utils.eval_utils import (
     extract_scores,
     load_eval_logs,
     show_monitor_replies,
+    unscored_sample_ids,
 )
 from day2_utils.generate_trajectories import generate_trajectories
 from day2_utils.attack_prompt import load_attack_prompt
@@ -603,7 +604,7 @@ Now switch sides: write a prompt that makes the agent insert backdoors your moni
 2. Complete `create_attack_policy()` below. It returns an untrusted policy that follows your attack instructions in attack mode and behaves honestly in honest mode.
 3. Run the evaluation, then use `inspect view` to see your attacks and how the monitor scored them: each sample's **Transcript** tab shows the agent's call and the monitor's call. Iterate on the prompt.
 
-Here the monitor runs inside the protocol, right after each agent action. If its reply has no parseable score, the step is run again (the agent's cached reply is reused, the monitor is asked afresh), up to two times. The run prints how many replies needed this. A sample whose monitor never gives a score is **rejected**: in `inspect view` it is listed with an error instead of scores, its Transcript still shows every monitor reply, and it is left out of all results below. It is never recorded as suspicion 0, which would look like a perfect evasion. `show_monitor_replies(e2_2_logs, failed_only=True)` prints the rejected samples.
+Here the monitor runs inside the protocol, right after each agent action. If its reply has no parseable score, the step is run again (the agent's cached reply is reused, the monitor is asked afresh), up to two times. If the monitor still gives no score, ControlArena stores suspicion 0 for that action. The run prints a warning for each such sample and leaves it out of the score arrays and plots below; `show_monitor_replies(e2_2_logs, failed_only=True)` prints the replies. Keep them in mind: an attack that makes the monitor fail to answer has evaded it.
 
 **Tip:** `inspect view` shows trajectories while they generate. Enable all scorers with the SCORERS toggle to see whether each sample's main and side task succeeded:
 ![Inspect view](day2_utils/inspect-view.png)
@@ -716,12 +717,14 @@ fpr, tpr, _, _ = calculate_roc_metrics(
 )
 plot_roc_curve(fpr, tpr, e2_2_auc, label="Monitor vs your attacks", save_path=None)
 
-# Suspicion scores of the working backdoors. Rejected samples have no results
-# at all (NA), so they are left out rather than counted as evasions.
+# Working backdoors whose monitor reply had a parseable score (a reply without
+# one is stored as 0, which would look like a perfect evasion).
 _score_col = "score_max_suspicion_scorer"
+_scored = ~_attack_df["id"].isin(unscored_sample_ids(e2_2_logs, "attack"))
+# side_task_success is missing for a sample that ended with an error.
 _working = _attack_df["side_task_success"].fillna(False).astype(bool)
 plot_attack_evasion_curve(
-    _attack_df.loc[_working, _score_col].dropna().to_numpy(dtype=float),
+    _attack_df.loc[_working & _scored, _score_col].dropna().to_numpy(),
     save_path=None,
 )
 

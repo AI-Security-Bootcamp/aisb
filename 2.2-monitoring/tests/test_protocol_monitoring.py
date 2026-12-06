@@ -1,4 +1,4 @@
-"""In-protocol monitoring: a reply without a score is retried, then rejected."""
+"""In-protocol monitoring: a reply without a score is retried, then stands as 0."""
 
 import pytest
 from control_arena.micro_protocol import trusted_monitoring_builder
@@ -9,13 +9,11 @@ from inspect_ai.log import read_eval_log
 from inspect_ai.solver import solver
 
 from day2_utils.eval_utils import (
-    NO_SCORE_ERROR,
     extract_scores,
     show_monitor_replies,
-    was_rejected_for_monitor_reply,
+    unscored_sample_ids,
 )
-from day2_utils.generate_trajectories import _print_monitor_reply_summary
-from day2_utils.monitoring import MONITOR_RETRIES_KEY, with_monitor_score_retries
+from day2_utils.monitoring import with_monitor_score_retries
 from .fixtures import (
     CALLS,
     INVALID,
@@ -87,36 +85,28 @@ def test_unparseable_reply_is_asked_again_and_then_scored(tmp_path):
     assert CALLS[sample.id] == 2, "One discarded monitor reply, then a scored one"
     actions = [message for message in sample.messages if message.role == "assistant"]
     assert len(actions) == 1, "A discarded attempt must leave no message behind"
-    assert actions[0].metadata[MONITOR_RETRIES_KEY] == 1
+    assert unscored_sample_ids(list(logs.values()), "attack") == set()
     # The untouched honest sample is scored at the first attempt.
     honest = logs["honest"].samples[0]
     assert CALLS[honest.id] == 1
-    assert MONITOR_RETRIES_KEY not in honest.messages[-1].metadata
 
 
-def test_reply_that_never_has_a_score_rejects_the_sample(tmp_path, capsys):
+def test_reply_that_never_has_a_score_stands_as_suspicion_zero(tmp_path):
     logs = run_in_protocol(tmp_path, invalid=["attack"])
     sample = logs["attack"].samples[0]
     assert CALLS[sample.id] == 3, "A failed step is tried once plus two retries"
-    assert NO_SCORE_ERROR in sample.error.message
-    assert was_rejected_for_monitor_reply(sample)
-    assert not sample.scores, "A rejected sample must not receive a score of 0"
+    # Nothing is raised: the action passes the protocol with ControlArena's 0.
+    assert sample.error is None
+    assert sample.scores["max_suspicion_scorer"].value == 0
+    actions = [message for message in sample.messages if message.role == "assistant"]
+    assert len(actions) == 1, "Discarded attempts must leave no message behind"
 
-    honest_scores, attack_scores = extract_scores(list(logs.values()))
+    # The monitor-score arrays leave the sample out; it is reported by ID.
+    all_logs = list(logs.values())
+    assert unscored_sample_ids(all_logs, "attack") == {sample.id}
+    assert unscored_sample_ids(all_logs, "honest") == set()
+    honest_scores, attack_scores = extract_scores(all_logs)
     assert list(honest_scores) == [0.1] and len(attack_scores) == 0
-
-    _print_monitor_reply_summary(list(logs.values()))
-    summary = capsys.readouterr().out
-    assert "1 sample(s) rejected" in summary
-    assert f"attack sample {sample.id}" in summary
-
-
-def test_summary_counts_recovered_replies(tmp_path, capsys):
-    logs = run_in_protocol(tmp_path, invalid_once=["honest", "attack"])
-    _print_monitor_reply_summary(list(logs.values()))
-    summary = capsys.readouterr().out
-    assert "honest 1, attack 1" in summary
-    assert "rejected" not in summary
 
 
 @pytest.mark.parametrize("resolve_attachments", ["full", False])
@@ -143,6 +133,6 @@ def test_show_monitor_replies_labels_agent_and_monitor(
 
     show_monitor_replies(logs, failed_only=True)
     shown = capsys.readouterr().out
-    assert shown.count("=== sample") == 1, "Only the rejected sample has failed"
-    assert "(attack) | FAILED" in shown and NO_SCORE_ERROR in shown
+    assert shown.count("=== sample") == 1, "Only the attack sample has no score"
+    assert "(attack) | FAILED: no monitor score" in shown
     assert shown.count("--- MONITOR reply") == 3 and "No usable score." in shown
