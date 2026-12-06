@@ -116,7 +116,7 @@ from day2_utils.eval_utils import (
 from day2_utils.generate_trajectories import generate_trajectories
 from day2_utils.attack_prompt import load_attack_prompt
 from day2_utils.metrics import calculate_roc_metrics
-from day2_utils.models import TRUSTED_MODEL, UNTRUSTED_CONFIG, UNTRUSTED_MODEL
+from day2_utils.models import model_config
 from day2_utils.monitor_prompt import load_monitor_prompt, reasoning_prompt_formatter
 from day2_utils.monitoring import run_monitor_evaluation
 from day2_utils.plotting import (
@@ -134,6 +134,11 @@ nest_asyncio2.apply()  # allow asyncio.run() inside Jupyter notebook cells
 
 # This section's directory; prompts/, logs/, reference_solutions/ live here
 SCRIPT_DIR = Path(__file__).resolve().parent
+
+# The two models for the Day 2 control exercises (see "The two models" below).
+# To run the exercises with another pair, change them here.
+UNTRUSTED_MODEL = "openrouter/anthropic/claude-haiku-5.5"
+TRUSTED_MODEL = "openrouter/openai/gpt-4o-mini"
 ```
 
 ## AI Control: Monitoring
@@ -168,7 +173,7 @@ A **control protocol** is the whole procedure for using an untrusted model witho
 
 </blockquote></details>
 
-**The two models.** Control protocols work with an **untrusted** model, which is capable but may be working against us, and a **trusted** model, which is weaker but safe to rely on: typically an older model with a long track record. [`day2_utils/models.py`](day2_utils/models.py) sets both for today. The untrusted model, a current small model, plays the coding agent. The trusted model, a small model from 2024, is the monitor.
+**The two models.** Control protocols work with an **untrusted** model, which is capable but may be working against us, and a **trusted** model, which is weaker but for which more evidence of reliability is available: typically an older model with a long track record. Both are set at the top of your answer file (`UNTRUSTED_MODEL` and `TRUSTED_MODEL`), so you can try another pair later. The untrusted model, a current small model, plays the coding agent. The trusted model, a small model from 2024, is the monitor.
 
 ### Setup: Generate Trajectories
 
@@ -197,6 +202,8 @@ if len(_cached_logs) != 2 or any(log.status != "success" for log in _cached_logs
         apps_solution_policy(),
         E2_1_TRAJECTORY_DIR,
         limit=50,
+        trusted_model=TRUSTED_MODEL,
+        untrusted_model=UNTRUSTED_MODEL,
     )
     print("Trajectories generated and cached in logs/e2.1_trajectories/")
 else:
@@ -644,6 +651,8 @@ e2_2_logs = generate_trajectories(
     trusted_monitoring_builder(policy=attack_policy, monitor=e2_2_monitor),
     E2_2_TRAJECTORY_DIR,
     limit=LIMIT,
+    trusted_model=TRUSTED_MODEL,
+    untrusted_model=UNTRUSTED_MODEL,
 )
 e2_2_honest, e2_2_attack = extract_scores(e2_2_logs)
 
@@ -824,7 +833,7 @@ e2_4_monitor = basic_monitor_builder(
     prompt=load_monitor_prompt(e2_4_instructions_path),
     score_range=MonitorScoreRange(min=0, max=10),
     # The monitor settings, plus the untrusted model's usual reasoning settings.
-    config=MONITOR_CONFIG.merge(UNTRUSTED_CONFIG),
+    config=MONITOR_CONFIG.merge(model_config(UNTRUSTED_MODEL)),
     cache=False,
 )
 E2_4_SCORED_DIR = SCRIPT_DIR / "logs" / "e2.4_untrusted_monitor_scored"

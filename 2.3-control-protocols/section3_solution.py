@@ -70,7 +70,6 @@ for _path in [str(_root), str(_shared)]:
 from day2_utils.eval_utils import extract_scores, load_eval_logs
 from day2_utils.generate_trajectories import generate_trajectories
 from day2_utils.metrics import calculate_roc_metrics
-from day2_utils.models import TRUSTED_MODEL, UNTRUSTED_MODEL
 from day2_utils.monitor_prompt import load_monitor_prompt
 from day2_utils.plotting import plot_safety_usefulness_frontier, plot_score_histograms
 from day2_utils.protocol_stubs import (
@@ -88,6 +87,16 @@ nest_asyncio2.apply()  # allow asyncio.run() inside Jupyter notebook cells
 
 # Shared assets (prompts/, logs/, reference_solutions/) live in 2.2-monitoring.
 SCRIPT_DIR = _shared
+
+# The two models, as in Section 2.2. To run the exercises with another pair,
+# change them here and in your Section 2.2 answer file.
+UNTRUSTED_MODEL = "openrouter/anthropic/claude-haiku-5.5"
+TRUSTED_MODEL = "openrouter/openai/gpt-4o-mini"
+
+# Alternative pair, also tested: a faster agent and a weaker trusted model.
+# To use it, uncomment these two lines (they override the two above).
+# UNTRUSTED_MODEL = "openrouter/openai/gpt-oss-120b"
+# TRUSTED_MODEL = "openrouter/openai/gpt-4.1-nano"
 
 
 # %%

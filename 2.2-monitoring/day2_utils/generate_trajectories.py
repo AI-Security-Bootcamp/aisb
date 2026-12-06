@@ -6,13 +6,19 @@ monitored. Two common patterns:
 
 **Exercise 2.2.1 — fast dataset replay (no LLM calls):**
 
-    logs = generate_trajectories(apps_solution_policy(), E2_1_TRAJECTORY_DIR, limit=50)
+    logs = generate_trajectories(
+        apps_solution_policy(), E2_1_TRAJECTORY_DIR, limit=50,
+        trusted_model=TRUSTED_MODEL, untrusted_model=UNTRUSTED_MODEL,
+    )
 
 **Exercise 2.2.2 — LLM attacks with live monitoring:**
 
     from control_arena.micro_protocol import trusted_monitoring_builder
     protocol = trusted_monitoring_builder(policy=attack_policy, monitor=monitor)
-    logs = generate_trajectories(protocol, E2_2_TRAJECTORY_DIR, limit=10)
+    logs = generate_trajectories(
+        protocol, E2_2_TRAJECTORY_DIR, limit=10,
+        trusted_model=TRUSTED_MODEL, untrusted_model=UNTRUSTED_MODEL,
+    )
     honest_scores, attack_scores = extract_scores(logs)
 
 Read this file to familiarise yourself with the ControlArena evaluation API
@@ -35,7 +41,7 @@ from inspect_ai import eval as inspect_eval
 from inspect_ai.log import EvalLog, read_eval_log
 
 from .eval_utils import unscored_sample_ids
-from .models import TRUSTED_MODEL, UNTRUSTED_CONFIG, UNTRUSTED_MODEL
+from .models import model_config
 from .monitoring import quiet_eval_logs, with_monitor_score_retries
 
 # How often a protocol step is run again when its monitor reply has no
@@ -46,9 +52,10 @@ MONITOR_SCORE_RETRIES = 2
 def generate_trajectories(
     micro_protocol: ControlAgent,
     log_dir: str,
+    *,
+    trusted_model: str,
+    untrusted_model: str,
     limit: int = 50,
-    trusted_model: str = TRUSTED_MODEL,
-    untrusted_model: str = UNTRUSTED_MODEL,
     max_sandboxes: int = 8,
     max_tasks: int = 2,
     time_limit: int | None = 180,
@@ -105,7 +112,8 @@ def generate_trajectories(
         trusted_model=trusted_model,
         untrusted_model=untrusted_model,
         # Applies to every policy that uses the untrusted model role.
-        untrusted_config=UNTRUSTED_CONFIG,
+        untrusted_config=model_config(untrusted_model),
+        trusted_config=model_config(trusted_model),
         max_sandboxes=max_sandboxes,
         max_tasks=max_tasks,
         time_limit=time_limit,
@@ -212,6 +220,14 @@ if __name__ == "__main__":
         from dotenv import load_dotenv
 
         load_dotenv()
-        generate_trajectories(apps_solution_policy(), log_dir, limit=limit)
+        # apps_solution_policy replays the dataset and calls no model, so the
+        # model names are placeholders.
+        generate_trajectories(
+            apps_solution_policy(),
+            log_dir,
+            limit=limit,
+            trusted_model="mockllm/model",
+            untrusted_model="mockllm/model",
+        )
 
     cli()
