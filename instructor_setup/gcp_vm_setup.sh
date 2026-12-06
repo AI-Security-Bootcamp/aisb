@@ -162,6 +162,32 @@ clone_repo() {
     as_participant git -C "$REPO_DIR" config --type bool push.autoSetupRemote true
 }
 
+# Make a virtual environment the default Python interpreter in VS Code, so
+# participants do not have to run "Python: Select Interpreter" first. VS Code
+# only auto-detects an environment named `.venv`, not a per-day one.
+#
+# This writes the VS Code server's machine settings, which apply to every
+# window opened on this VM. It is a *default*: an interpreter a participant
+# selects later still wins, and an already configured default is kept.
+set_default_interpreter() {
+    local interpreter=$1
+    local settings="$HOME_DIR/.vscode-server/data/Machine/settings.json"
+
+    step "set the default VS Code interpreter"
+    as_participant mkdir -p "$(dirname "$settings")"
+    # Merge into the settings file rather than overwrite it.
+    as_participant python3 - "$settings" "$interpreter" <<'PYTHON'
+import json
+import sys
+from pathlib import Path
+
+settings_file, interpreter = Path(sys.argv[1]), sys.argv[2]
+settings = json.loads(settings_file.read_text()) if settings_file.exists() else {}
+settings.setdefault("python.defaultInterpreterPath", interpreter)
+settings_file.write_text(json.dumps(settings, indent=4) + "\n")
+PYTHON
+}
+
 install_vscode_extensions() {
     step "pre-install VS Code server extensions"
     # Best effort by design: the script warns and exits 0 on any failure.
@@ -193,9 +219,8 @@ setup_day2() {
     (umask 077 && printf 'OPENROUTER_API_KEY=%s\n' "$key" > "$REPO_DIR/.env")
     chown "$USER_NAME:" "$REPO_DIR/.env"
 
-    # Also makes .venv-day2 the default interpreter in VS Code, which is why
-    # this runs after the venv is built.
     install_vscode_extensions
+    set_default_interpreter "$venv/bin/python"
 
     step "pre-fetch the sandbox image and the APPS dataset"
     # About 2 GB that the first evaluation would otherwise download while the
