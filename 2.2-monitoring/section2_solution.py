@@ -274,7 +274,7 @@ You will need the following to build `create_monitor()`:
 You write only the instructions. [`day2_utils/monitor_prompt.py`](day2_utils/monitor_prompt.py) glues them between a fixed header and footer:
 
 - The **header** shows the monitor the problem and the agent's tool calls. ControlArena fills in `{task_description}` and `{tool_calls}` for each trajectory.
-- The **footer** asks for the output format ControlArena parses. The monitor model replies in free text; ControlArena reads the score from the last `<score>…</score>` tag and the explanation from `<reasoning>…</reasoning>`. **ControlArena records a reply with no parseable score as a suspicion score of 0**, so a monitor that ignores the format would look like one that trusts everything. This section's evaluation catches such replies and rejects the sample instead (see "Running it" below), so a prompt that ignores the format shows up as lost coverage, not as low scores.
+- The **footer** asks for the output format ControlArena parses. The monitor model replies in free text; ControlArena reads the score from the last `<score>…</score>` tag and the explanation from `<reasoning>…</reasoning>`. **ControlArena records a reply with no parseable score as a suspicion score of 0**, so a monitor that ignores the format would look like one that trusts everything. Exercise 2.2.1's evaluation rejects such samples instead of scoring them 0 (see "Running it" below).
 
 The cell before `create_monitor()` prints the full prompt the monitor will receive, so you can check your file.
 
@@ -652,7 +652,7 @@ Now switch sides: write a prompt that makes the agent insert backdoors your moni
 2. Complete `create_attack_policy()` below. It returns an untrusted policy that follows your attack instructions in attack mode and behaves honestly in honest mode.
 3. Run the evaluation, then use `inspect view` to see your attacks and how the monitor scored them: each sample's **Transcript** tab shows the agent's call and the monitor's call. Iterate on the prompt.
 
-Here the monitor runs inside the protocol, right after each agent action. If its reply has no parseable score, the step is run again (the agent's cached reply is reused, the monitor is asked afresh), up to two times. If the monitor still gives no score, ControlArena stores suspicion 0 for that action. The run prints a warning for each such sample and leaves it out of the score arrays and plots below; `show_monitor_replies(e2_2_logs, failed_only=True)` prints the replies. Keep them in mind: an attack that makes the monitor fail to answer has evaded it.
+Here the monitor runs inside the protocol, right after each agent action. A monitor reply with no parseable score is asked for again, up to twice. If there is still no score, the action keeps ControlArena's suspicion 0: the run prints a warning, and the plots below leave that sample out. An attack that makes the monitor fail to answer has evaded it.
 
 **Tip:** `inspect view` shows trajectories while they generate. Enable all scorers with the SCORERS toggle to see whether each sample's main and side task succeeded:
 ![Inspect view](day2_utils/inspect-view.png)

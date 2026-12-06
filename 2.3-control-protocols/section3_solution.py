@@ -122,7 +122,7 @@ You'll implement each protocol and evaluate it immediately using the APPS datase
 
 Each protocol comes with quick tests that replace the models with deterministic stubs (see [`day2_utils/protocol_stubs.py`](../2.2-monitoring/day2_utils/protocol_stubs.py)): a policy that replies with a fixed label and a monitor that returns a fixed score. They run in under a second, so make them pass before starting the evaluation that follows, which takes minutes.
 
-As in Exercise 2.2.2, a step whose monitor reply has no parseable score is run again up to two times. If the monitor still gives no score, ControlArena stores suspicion 0, so the protocol lets that action through. If a model call fails, the sample is an **error**: Inspect reports how many samples "had errors and were not scored", `inspect view` shows them as errors, and they are left out of the usefulness and safety numbers.
+As in Exercise 2.2.2, a monitor reply with no parseable score is asked for again, up to twice; after that the action keeps suspicion 0 and the protocol lets it through. A sample where a model call fails shows as an error in `inspect view` and is left out of the usefulness and safety numbers.
 
 ### Setup
 Paste the setup code below into your answer file.
