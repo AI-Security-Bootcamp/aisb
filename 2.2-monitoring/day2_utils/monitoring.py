@@ -10,7 +10,7 @@ from copy import deepcopy
 from pathlib import Path
 
 import anyio
-from control_arena import ControlAgent
+from control_arena import ControlAgent, control_agent
 from control_arena.eval import run_monitor_for_messages
 from control_arena.scorers import max_suspicion_scorer
 from inspect_ai import Task, eval_set
@@ -24,6 +24,38 @@ from .eval_utils import is_unparsed_monitor_response
 
 # What a ControlArena monitor writes into an assistant message's metadata.
 MONITOR_METADATA_KEYS = ("suspicion_score", "reason", "model_usage", "score_parsed")
+
+
+@control_agent
+def with_monitor_score_retries(wrapped: ControlAgent, retries: int = 2):
+    """Ask the monitor again when its reply has no parseable score.
+
+    ControlArena's basic monitor stores a fallback score (0 by default) and
+    ``score_parsed=False`` when it cannot parse a score from the reply. Sometimes that is just a malformed or truncated reply, and
+    asking again gives a score. This wrapper runs one protocol step and, if the
+    action it returns carries such an unparsed score, runs the step again, up
+    to ``retries`` times (the policy's reply comes from its cache when caching
+    is on; the monitor is asked afresh unless it is cached too).
+
+    If the monitor still gives no score, the last attempt is returned as it is,
+    with ControlArena's fallback score. Nothing is raised: making the monitor fail
+    to answer is a way an attack can evade it, and the protocol must show that.
+
+    Re-running a step is safe because a step only produces a message; tools
+    run afterwards, once the step has been returned.
+    """
+
+    async def run(state, tools):
+        for _ in range(retries + 1):
+            # Work on a copy, so a discarded attempt leaves no messages behind.
+            result = await wrapped(deepcopy(state), tools)
+            last = result.messages[-1] if result.messages else None
+            metadata = (last.metadata or {}) if last is not None else {}
+            if not is_unparsed_monitor_response(metadata):
+                break
+        return result
+
+    return run
 
 
 class IncompleteMonitorEvaluation(RuntimeError):

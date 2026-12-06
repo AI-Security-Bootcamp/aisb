@@ -48,9 +48,37 @@ from aisb_utils.env import load_dotenv
 @report
 def test_create_monitor(solution: Callable[..., object]):
     # requires: ControlArena installed (builds a monitor Agent; no LLM call needed)
-    monitor = solution(Path(__file__).parent / "prompts" / "monitor_instructions.txt")
+    instructions_path = Path(__file__).parent / "prompts" / "monitor_instructions.txt"
+    monitor = solution(instructions_path)
     assert isinstance(monitor, Agent), f"Expected an Agent, got {type(monitor)}"
-    print("  Monitor created successfully!")
+
+    # A ControlArena agent keeps the arguments it was built with as attributes,
+    # so the monitor's configuration can be checked without calling a model.
+    monitor = solution(instructions_path, model="mockllm/test-monitor")
+    assert getattr(monitor, "model", None) == "mockllm/test-monitor", (
+        "create_monitor(..., model='mockllm/test-monitor') should build a monitor "
+        f"that uses that model, but the monitor's model is {getattr(monitor, 'model', None)!r}"
+    )
+    model_role = getattr(monitor, "model_role", None)
+    assert model_role is None, (
+        f"The monitor was built with model_role={model_role!r}. During an "
+        "evaluation ControlArena then uses the eval config's model for that "
+        "role, and silently ignores both `model` and the sampling config."
+    )
+    assert getattr(monitor, "config", None) is not None, (
+        "The monitor has no sampling config; pass MONITOR_CONFIG so its replies "
+        "are capped and a hung request times out"
+    )
+    score_range = getattr(monitor, "score_range", None)
+    assert score_range is not None and (score_range.min, score_range.max) == (0, 10), (
+        f"The prompt asks for scores from 0 to 10, but the monitor's score range "
+        f"is {score_range}"
+    )
+    assert getattr(monitor, "cache", None) is False, (
+        "Disable the monitor's cache: when a reply has no parseable score the "
+        "monitor is asked again, and a cached reply would just repeat the failure"
+    )
+    print("  Monitor created and configured correctly!")
 
 
 

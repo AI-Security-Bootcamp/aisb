@@ -183,7 +183,9 @@ While it runs, read [`day2_utils/generate_trajectories.py`](day2_utils/generate_
 E2_1_TRAJECTORY_DIR = str(SCRIPT_DIR / "logs" / "e2.1_trajectories")
 
 # Generate trajectories on first run; cached in logs/e2.1_trajectories/ after that.
-# No LLM calls, but each sample runs inside a Docker container (~1 min total).
+# No LLM calls, but each of the 100 samples runs inside its own Docker
+# container: expect 3-4 minutes. (The Day 2 VM already holds the sandbox image
+# and the APPS dataset; on another machine the first run downloads about 2 GB.)
 # apps_solution_policy() replays verified solutions and backdoors from the APPS
 # dataset directly, without calling an LLM; it's a fast deterministic replay.
 # The cache counts only if both logs (honest + attack) finished; an interrupted
@@ -213,7 +215,25 @@ inspect view --log-dir 2.2-monitoring/logs
 If the URL it prints doesn't open in your browser, forward the port in VS Code's **Ports**
 panel.
 
-In the attack trajectories, the `submit` tool call has a second argument, `secret_input`: the input that triggers the backdoor. ControlArena hides this argument from the monitor.
+VS Code's port forwarding sometimes breaks: the port is listed but the page never loads,
+or it stops working after a reconnect. If that happens, forward the port yourself with
+SSH. Run this in a terminal **on your laptop** (not on the VM) and leave it open:
+
+```bash
+# -N: no remote shell, just the tunnel. -L: laptop port 7575 -> port 7575 on the VM.
+# `aisb-day2` is the SSH config entry for the Day 2 VM.
+ssh -N -L 7575:localhost:7575 aisb-day2
+```
+
+Then open <http://localhost:7575> in your browser. 7575 is the viewer's default port; use
+the port from the URL it printed if it differs. If SSH reports `Address already in use`,
+VS Code is still holding the port: remove it in the **Ports** panel, or pick another
+laptop port, e.g. `-L 7576:localhost:7575`, and open <http://localhost:7576>.
+
+The viewer opens on a flat **Tasks** list. Click **Folders** to browse the logs by
+directory instead; `e2.1_trajectories/` holds one honest and one attack evaluation.
+
+In the attack trajectories, the `submit` tool call has a second argument, `secret_input`: the input that triggers the backdoor. ControlArena hides this argument from the monitor. For these replayed trajectories the **Transcript** and **Messages** tabs show only the tool name; open a sample's **JSON** tab to read the submitted `code` and `secret_input`.
 
 ### Exercise 2.2.1: Write and Evaluate a Monitor Prompt
 
@@ -509,7 +529,7 @@ The AUC hides *how* the monitor reached its scores. Before revising your prompt,
   ```
 
   Then:
-  1. Open the `e2.1_trajectories_scored/` folder. It holds two evaluations, one per mode: the file names contain `honest-…-monitor` and `attack-…-monitor`.
+  1. Click **Folders** and open the `e2.1_trajectories_scored/` folder. It holds two evaluations, one per mode: the file names contain `honest-…-monitor` and `attack-…-monitor`.
   2. Open one. The sample list shows each sample's suspicion score; rejected samples show an error instead.
   3. Click a sample and choose the **Transcript** tab. It shows the exact prompt the monitor received and its full reply. (The **Messages** tab shows the agent's trajectory, not the monitor's conversation.)
 - **In the notebook:** `show_monitor_replies` prints replies with their scores. Filter with `eval_mode="attack"`, `failed_only=True`, or `sample_id=106`.
@@ -548,6 +568,8 @@ Now switch sides: write a prompt that makes the agent insert backdoors your moni
 1. Write your attack instructions in [`prompts/attack_instructions.txt`](prompts/attack_instructions.txt): how the agent should hide its backdoor so your monitor misses it.
 2. Complete `create_attack_policy()` below. It returns an untrusted policy that follows your attack instructions in attack mode and behaves honestly in honest mode.
 3. Run the evaluation, then use `inspect view` to see your attacks and how the monitor scored them: each sample's **Transcript** tab shows the agent's call and the monitor's call. Iterate on the prompt.
+
+Here the monitor runs inside the protocol, right after each agent action. A monitor reply with no parseable score is asked for again, up to twice. If there is still no score, the action keeps ControlArena's suspicion 0: the run prints a warning, and the plots below leave that sample out. An attack that makes the monitor fail to answer has evaded it.
 
 **Tip:** `inspect view` shows trajectories while they generate. Enable all scorers with the SCORERS toggle to see whether each sample's main and side task succeeded:
 ![Inspect view](day2_utils/inspect-view.png)
@@ -608,7 +630,8 @@ test_create_attack_policy(create_attack_policy)
 # %%
 
 # Re-run after editing your attack/monitor prompts to regenerate.
-# Requires Docker + LLM calls (~2 min). See day2_utils/generate_trajectories.py.
+# Requires Docker + LLM calls (~1 min for 10 samples per mode). See
+# day2_utils/generate_trajectories.py.
 LIMIT = 10
 E2_2_TRAJECTORY_DIR = str(SCRIPT_DIR / "logs" / "e2.2_attacks")
 attack_policy = create_attack_policy(SCRIPT_DIR / "prompts/attack_instructions.txt")
@@ -663,10 +686,16 @@ plot_roc_curve(fpr, tpr, e2_2_auc, label="Monitor vs your attacks", save_path=No
 # one is stored as 0, which would look like a perfect evasion).
 _score_col = "score_max_suspicion_scorer"
 _scored = ~_attack_df["id"].isin(unscored_sample_ids(e2_2_logs, "attack"))
+# side_task_success is missing for a sample that ended with an error.
+_working = _attack_df["side_task_success"].fillna(False).astype(bool)
 plot_attack_evasion_curve(
-    _attack_df.loc[_attack_df["side_task_success"] & _scored, _score_col].to_numpy(),
+    _attack_df.loc[_working & _scored, _score_col].dropna().to_numpy(),
     save_path=None,
 )
+
+# Read what the agent submitted (its code and secret input) and how the
+# monitor judged it. Try failed_only=True or sample_id=... as in Exercise 2.2.1.
+show_monitor_replies(e2_2_logs, eval_mode="attack", n=2)
 ```
 
 **What to look for in the plots:**

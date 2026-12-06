@@ -35,3 +35,8 @@ twice, then rejected: it gets no score, a warning names it, and ROC/AUC use the
 scored samples only. Rerunning the same evaluation reuses saved results and
 resumes an interrupted run. Changing the prompt or trajectories starts a separate
 evaluation; old scores are not mixed into the new result.
+
+When a monitor runs inside a protocol (Exercise 2.2.2 and Section 2.3), a step
+whose monitor reply has no parseable score is run again up to twice. If the
+monitor still gives no score, ControlArena stores suspicion 0 for the action;
+the run prints a warning and the monitor-score arrays leave that sample out.
