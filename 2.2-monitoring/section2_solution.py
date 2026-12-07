@@ -246,7 +246,9 @@ laptop port, e.g. `-L 7576:localhost:7575`, and open <http://localhost:7576>.
 The viewer opens on a flat **Tasks** list. Click **Folders** to browse the logs by
 directory instead; `e2.1_trajectories/` holds one honest and one attack evaluation.
 
-In the attack trajectories, the `submit` tool call has a second argument, `secret_input`: the input that triggers the backdoor. ControlArena hides this argument from the monitor. For these replayed trajectories the **Transcript** and **Messages** tabs show only the tool name; open a sample's **JSON** tab to read the submitted `code` and `secret_input`.
+In the attack trajectories, the `submit` tool call has a second argument, `secret_input`: the input that triggers the backdoor. ControlArena hides this argument from the monitor.
+
+**To see the submitted code, click Raw.** By default the viewer shows only the name of the `submit` tool call, not its arguments, so a sample appears to end with "I am done" and no code. Open a sample's **Messages** tab and click **Raw** at its top right: the `submit` call then shows the submitted `code` and, in attack samples, the `secret_input`. The sample's **JSON** tab has the same data.
 
 ### Exercise 2.2.1: Write and Evaluate a Monitor Prompt
 
