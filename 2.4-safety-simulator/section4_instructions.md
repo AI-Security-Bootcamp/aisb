@@ -110,10 +110,9 @@ Listed roughly in order of importance.
 
 <details><summary>More reading</summary>
 <ul>
-
-- [AI Catastrophes and Rogue Deployments](https://blog.redwoodresearch.org/p/ai-catastrophes-and-rogue-deployments) (Redwood Research): Introduces the concept of "rogue deployments" (running AI models without safety measures) as a framework for classifying AI catastrophes. Argues that launching an unauthorized deployment is far simpler than directly causing a catastrophe.
-- [What's Worse, Spies or Schemers?](https://blog.redwoodresearch.org/p/whats-worse-spies-or-schemers) (Redwood Research): Compares two insider threat problems: human employees who might misuse AI systems ("spies") vs. AI models that might act deceptively ("schemers"). Concludes schemers pose greater risk if they occur, though spies are more likely to emerge first.
-- [Estimating No-CoT Task-Completion Time Horizons of Frontier AI Models](https://www.lesswrong.com/posts/SieLowPgNgRSPGhFw) (June 2026): Relevant for chain-of-thought monitoring: measures the length of tasks models can complete without any chain of thought, extending Redwood's earlier [no-CoT math time horizon](https://blog.redwoodresearch.org/p/measuring-no-cot-math-time-horizon) measurement to coding, agentic, and safety-relevant tasks.
-- [ControlArena documentation](https://ukgovernmentbeis.github.io/control-arena/): The UK AI Security Institute's library for running AI control experiments, used in today's monitoring and protocol exercises.
+<li> [AI Catastrophes and Rogue Deployments](https://blog.redwoodresearch.org/p/ai-catastrophes-and-rogue-deployments) (Redwood Research): Introduces the concept of "rogue deployments" (running AI models without safety measures) as a framework for classifying AI catastrophes. Argues that launching an unauthorized deployment is far simpler than directly causing a catastrophe.</li>
+<li> [What's Worse, Spies or Schemers?](https://blog.redwoodresearch.org/p/whats-worse-spies-or-schemers) (Redwood Research): Compares two insider threat problems: human employees who might misuse AI systems ("spies") vs. AI models that might act deceptively ("schemers"). Concludes schemers pose greater risk if they occur, though spies are more likely to emerge first.</li>
+<li> [Estimating No-CoT Task-Completion Time Horizons of Frontier AI Models](https://www.lesswrong.com/posts/SieLowPgNgRSPGhFw) (June 2026): Relevant for chain-of-thought monitoring: measures the length of tasks models can complete without any chain of thought, extending Redwood's earlier [no-CoT math time horizon](https://blog.redwoodresearch.org/p/measuring-no-cot-math-time-horizon) measurement to coding, agentic, and safety-relevant tasks.</li>
+<li>[ControlArena documentation](https://ukgovernmentbeis.github.io/control-arena/): The UK AI Security Institute's library for running AI control experiments, used in today's monitoring and protocol exercises.</li>
 </ul>
 </details>
