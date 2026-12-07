@@ -490,3 +490,26 @@ In 2024, researchers at Cornell Tech demonstrated [the first self-replicating AI
 
 </details>
 """
+
+# %%
+"""
+## Summary
+
+- **Indirect prompt injection** is the fundamental vulnerability of LLM applications: there is no equivalent of parameterized queries
+- The attack surface spans every channel carrying untrusted input: user messages, RAG-retrieved documents, and MCP tool responses. All of them exploit the same inability to separate data from instructions.
+
+### Further Reading
+
+**Application vulnerabilities**
+
+- [OWASP Top 10 for LLM Applications](https://owasp.org/www-project-top-10-for-large-language-model-applications/): A community-driven security resource identifying the most critical vulnerabilities in LLM applications, covering risks from prompt injection to insecure output handling.
+- [PromptArmor, "Data Exfiltration from Slack AI via Indirect Prompt Injection"](https://promptarmor.substack.com/p/data-exfiltration-from-slack-ai-via): Demonstrates how attackers can steal confidential data from private Slack channels by posting malicious instructions in public channels that manipulate Slack's AI to exfiltrate sensitive information.
+- [Radware, "ZombieAgent"](https://www.radware.com/blog/threat-intelligence/zombieagent/): A zero-click indirect prompt injection vulnerability targeting OpenAI's Deep Research agent, enabling attackers to implant malicious rules into an AI agent's long-term memory via hidden directives in emails or documents, with all exfiltration occurring silently within OpenAI's cloud infrastructure.
+- [LayerX, "ChatGPT Tainted Memories"](https://layerxsecurity.com/blog/layerx-identifies-vulnerability-in-new-chatgpt-atlas-browser/): Discovers a vulnerability in OpenAI's ChatGPT Atlas browser allowing CSRF attacks to inject malicious instructions into a user's ChatGPT memory, exploiting the browser's default logged-in state and lack of anti-phishing protections.
+- [Trail of Bits, "Weaponizing Image Scaling Against Production AI Systems"](https://blog.trailofbits.com/2025/08/21/weaponizing-image-scaling-against-production-ai-systems): Describes a vulnerability where crafted images appear harmless at full resolution but contain hidden prompt injections when scaled down by AI systems, demonstrated across Google Gemini, Vertex AI, and others.
+
+**MCP protocol**
+
+- [What is Model Context Protocol (MCP)?](https://modelcontextprotocol.io/docs/getting-started/intro): An introduction to MCP, the emerging standard for giving LLMs structured access to tools and data.
+- [MCPTox: A Benchmark for Tool Poisoning Attack on Real-World MCP Servers](https://arxiv.org/abs/2508.14925): The first systematic benchmark for evaluating LLM agent resistance to tool poisoning attacks on MCP servers, finding attack success rates exceeding 70% across 20 prominent LLM agents when malicious instructions are embedded in tool metadata.
+"""
