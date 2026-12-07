@@ -36,6 +36,7 @@ Keep the `# %%` line to make it a Python code cell.
 
 **Start by pasting the code below in your day2_answers.py file.**
 """
+# %%
 import asyncio
 import sys
 from collections.abc import Callable
@@ -132,6 +133,7 @@ Paste the setup code below into your answer file.
 
 In Section 2.2, a monitor reply without a parseable score was rejected and left out of the analysis. A protocol has to act on every submission, so here the monitor **fails closed**: an unreadable reply counts as maximally suspicious.
 """
+# %%
 
 
 def create_monitor(instructions_path: Path, model: str = TRUSTED_MODEL):
@@ -251,6 +253,7 @@ both unsuccessful attacks and working backdoors caught by an audit.
 
 Implement the `trusted_monitoring` function below. It runs the untrusted policy, then runs the monitor to score the action, but never blocks anything.
 """
+# %%
 
 
 @control_agent
@@ -447,6 +450,7 @@ Defer-to-Trusted ([AI Control](https://arxiv.org/abs/2312.06942) §3.3) acts on 
 
 The threshold is the key lever: too low and you defer too often (high safety, low usefulness); too high and suspicious actions slip through.
 """
+# %%
 
 
 @control_agent
@@ -587,6 +591,7 @@ This allows us to defer more often than with DTT at any given level of usefulnes
 
 Read Section 3.2 of [Ctrl-Z](https://arxiv.org/abs/2504.10374) and implement Defer-to-Resample below.
 """
+# %%
 
 
 @control_agent
@@ -789,6 +794,7 @@ You can use different thresholds depending on the histogram of scores your monit
 
 This exercise shows how to compare monitors. The results are not representative of real-world performance: we use few samples and a slightly different configuration for resampling. For more detail, see the original papers and the [Ctrl-Z website](https://www.bashcontrol.com/).
 """
+# %%
 
 # The sweep runs eight evaluations with SWEEP_LIMIT samples per mode each (set
 # at the top of the file), so its points are noisier than the runs above.

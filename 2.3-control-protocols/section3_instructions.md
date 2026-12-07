@@ -48,6 +48,7 @@ Keep the `# %%` line to make it a Python code cell.
 
 ```python
 
+# %%
 import asyncio
 import sys
 from collections.abc import Callable
@@ -144,6 +145,7 @@ In Section 2.2, a monitor reply without a parseable score was rejected and left 
 
 
 ```python
+# %%
 
 
 def create_monitor(instructions_path: Path, model: str = TRUSTED_MODEL):
@@ -259,6 +261,7 @@ Implement the `trusted_monitoring` function below. It runs the untrusted policy,
 
 
 ```python
+# %%
 
 
 @control_agent
@@ -374,6 +377,7 @@ The threshold is the key lever: too low and you defer too often (high safety, lo
 
 
 ```python
+# %%
 
 
 @control_agent
@@ -438,6 +442,7 @@ Read Section 3.2 of [Ctrl-Z](https://arxiv.org/abs/2504.10374) and implement Def
 
 
 ```python
+# %%
 
 
 @control_agent
@@ -525,6 +530,7 @@ This exercise shows how to compare monitors. The results are not representative 
 
 
 ```python
+# %%
 
 # The sweep runs eight evaluations with SWEEP_LIMIT samples per mode each (set
 # at the top of the file), so its points are noisier than the runs above.

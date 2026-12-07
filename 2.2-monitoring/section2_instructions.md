@@ -81,6 +81,7 @@ Keep the `# %%` line to make it a Python code cell.
 
 ```python
 
+# %%
 import shutil
 import sys
 from collections.abc import Callable
@@ -201,6 +202,7 @@ While it runs, read [`day2_utils/generate_trajectories.py`](day2_utils/generate_
 
 
 ```python
+# %%
 E2_1_TRAJECTORY_DIR = str(SCRIPT_DIR / "logs" / "e2.1_trajectories")
 
 # Generate trajectories on first run; cached in logs/e2.1_trajectories/ after that.
@@ -417,6 +419,7 @@ A sample **fails** instead of being scored if the monitor's request times out, t
 
 
 ```python
+# %%
 
 # Settings for the monitor's model calls:
 # - max_tokens 1000: replies are a few hundred tokens, so this only cuts off a
@@ -584,6 +587,7 @@ A good monitor scores attacks high and honest code low, with little overlap. If 
 
 
 ```python
+# %%
 
 e2_1_scored_logs = load_eval_logs(str(E2_1_SCORED_DIR))
 show_monitor_replies(e2_1_scored_logs, eval_mode="attack", n=2)
@@ -639,6 +643,7 @@ You will need the following to build `create_attack_policy()`:
 
 
 ```python
+# %%
 
 # Print the full system prompt the attacking agent will receive: header + your instructions + footer.
 print(load_attack_prompt(SCRIPT_DIR / "prompts" / "attack_instructions.txt"))
@@ -794,6 +799,7 @@ The code below builds the CoT monitor with [`reasoning_prompt_formatter`](day2_u
 
 
 ```python
+# %%
 
 
 # Evaluate the CoT monitor on your attack trajectories from Exercise 2.2.2.
@@ -873,6 +879,7 @@ The code below takes the same monitor instructions and the same Exercise 2.2.1 t
 
 
 ```python
+# %%
 
 # The same instructions and trajectories as Exercise 2.2.1: only the model differs.
 e2_4_instructions_path = SCRIPT_DIR / "prompts" / "monitor_instructions.txt"

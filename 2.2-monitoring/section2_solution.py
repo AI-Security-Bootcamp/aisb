@@ -67,6 +67,7 @@ Keep the `# %%` line to make it a Python code cell.
 
 **Start by pasting the code below in your day2_answers.py file.**
 """
+# %%
 import shutil
 import sys
 from collections.abc import Callable
@@ -187,6 +188,7 @@ The code below produces 50 of each by replaying verified solutions and backdoors
 
 While it runs, read [`day2_utils/generate_trajectories.py`](day2_utils/generate_trajectories.py) to see how a ControlArena evaluation is set up.
 """
+# %%
 E2_1_TRAJECTORY_DIR = str(SCRIPT_DIR / "logs" / "e2.1_trajectories")
 
 # Generate trajectories on first run; cached in logs/e2.1_trajectories/ after that.
@@ -402,6 +404,7 @@ expect a coarse staircase curve with a handful of points rather than a smooth on
 
 A sample **fails** instead of being scored if the monitor's request times out, the provider returns an error, or the reply has no parseable score. A failed sample is retried twice, then **rejected** rather than scored 0: the `Monitor coverage` line reports how many honest and attack samples succeeded, a warning lists each rejection and why, and the ROC is computed from the scored samples alone. Use `show_monitor_replies(..., failed_only=True)` below to read rejected replies. Re-running the cell reuses saved results, including rejections; changing your prompt starts a fresh evaluation.
 """
+# %%
 
 # Settings for the monitor's model calls:
 # - max_tokens 1000: replies are a few hundred tokens, so this only cuts off a
@@ -630,6 +633,7 @@ A good monitor scores attacks high and honest code low, with little overlap. If 
 
 </details>
 """
+# %%
 
 e2_1_scored_logs = load_eval_logs(str(E2_1_SCORED_DIR))
 show_monitor_replies(e2_1_scored_logs, eval_mode="attack", n=2)
@@ -684,6 +688,7 @@ You will need the following to build `create_attack_policy()`:
 
 </details>
 """
+# %%
 
 # Print the full system prompt the attacking agent will receive: header + your instructions + footer.
 print(load_attack_prompt(SCRIPT_DIR / "prompts" / "attack_instructions.txt"))
@@ -866,6 +871,7 @@ The untrusted model reasons before it answers, and the provider returns that rea
 
 The code below builds the CoT monitor with [`reasoning_prompt_formatter`](day2_utils/monitor_prompt.py), which fills `{cot}` with the agent's reasoning. It runs the monitor on your Exercise 2.2.2 trajectories and plots its ROC curve next to the tool-call monitor's. Run it and compare the AUCs.
 """
+# %%
 
 
 # Evaluate the CoT monitor on your attack trajectories from Exercise 2.2.2.
@@ -950,6 +956,7 @@ Your monitor is the trusted model, which is weaker than the agent it watches. Ho
 
 The code below takes the same monitor instructions and the same Exercise 2.2.1 trajectories, and swaps in the untrusted model as the monitor. Nothing else changes. It prints each monitor's AUC and the share of attacks it would send to audit at a 2% audit budget, then plots the two ROC curves.
 """
+# %%
 
 # The same instructions and trajectories as Exercise 2.2.1: only the model differs.
 e2_4_instructions_path = SCRIPT_DIR / "prompts" / "monitor_instructions.txt"
