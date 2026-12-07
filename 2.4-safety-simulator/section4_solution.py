@@ -93,35 +93,27 @@ Day 2 was about **AI control**: how to deploy a model that may be working agains
 
 ### Further Reading
 
-**Application vulnerabilities**
+**AI Control: foundations**
 
-- [OWASP Top 10 for LLM Applications](https://owasp.org/www-project-top-10-for-large-language-model-applications/): A community-driven security resource identifying the most critical vulnerabilities in LLM applications, covering risks from prompt injection to insecure output handling.
-- [PromptArmor, "Data Exfiltration from Slack AI via Indirect Prompt Injection"](https://promptarmor.substack.com/p/data-exfiltration-from-slack-ai-via): Demonstrates how attackers can steal confidential data from private Slack channels by posting malicious instructions in public channels that manipulate Slack's AI to exfiltrate sensitive information.
-- [Radware, "ZombieAgent"](https://www.radware.com/blog/threat-intelligence/zombieagent/): A zero-click indirect prompt injection vulnerability targeting OpenAI's Deep Research agent, enabling attackers to implant malicious rules into an AI agent's long-term memory via hidden directives in emails or documents, with all exfiltration occurring silently within OpenAI's cloud infrastructure.
-- [LayerX, "ChatGPT Tainted Memories"](https://layerxsecurity.com/blog/layerx-identifies-vulnerability-in-new-chatgpt-atlas-browser/): Discovers a vulnerability in OpenAI's ChatGPT Atlas browser allowing CSRF attacks to inject malicious instructions into a user's ChatGPT memory, exploiting the browser's default logged-in state and lack of anti-phishing protections.
-- [Trail of Bits, "Weaponizing Image Scaling Against Production AI Systems"](https://blog.trailofbits.com/2025/08/21/weaponizing-image-scaling-against-production-ai-systems): Describes a vulnerability where crafted images appear harmless at full resolution but contain hidden prompt injections when scaled down by AI systems, demonstrated across Google Gemini, Vertex AI, and others.
-
-**AI Control**
-- [ControlArena documentation](https://ukgovernmentbeis.github.io/control-arena/)
+- [ControlArena documentation](https://ukgovernmentbeis.github.io/control-arena/): The UK AI Security Institute's library for running AI control experiments, used in today's monitoring and protocol exercises.
 - [AI Control Reading List](https://blog.redwoodresearch.org/p/guide): A curated guide to Redwood Research's work on AI control. Organizes their publications into a quick introduction and an extensive guide covering threat models, control techniques, and safety cases.
-
 - [Ctrl-Z: Controlling AI Agents via Resampling](https://blog.redwoodresearch.org/p/ctrl-z-controlling-ai-agents-via): Introduces "resample protocols" to prevent malicious AI agents from causing harm in multi-step environments. Evaluates safety measures against adversarial agents attempting to execute dangerous code.
-
 - [An Overview of Control Measures](https://blog.redwoodresearch.org/p/an-overview-of-control-measures): Outlines strategies for ensuring AI systems remain controllable even if they attempt to circumvent safeguards. Categorizes measures into software infrastructure, AI/human components, and security improvements.
-
 - [Prioritizing Threats for AI Control](https://blog.redwoodresearch.org/p/prioritizing-threats-for-ai-control): A framework for categorizing and prioritizing threats from misaligned AI. Argues that preventing "rogue internal deployments" (AIs running unmonitored with escalated permissions) should be the top priority.
-
 - [An Overview of Areas of Control Work](https://blog.redwoodresearch.org/p/an-overview-of-areas-of-control-work): Maps the major research and implementation areas for AI control: evaluation settings, model capabilities, countermeasures, and infrastructure prototyping.
-
 - [AI Catastrophes and Rogue Deployments](https://blog.redwoodresearch.org/p/ai-catastrophes-and-rogue-deployments): Introduces the concept of "rogue deployments" (running AI models without safety measures) as a framework for classifying AI catastrophes. Argues that launching an unauthorized deployment is far simpler than directly causing a catastrophe.
-
 - [Recent Redwood Research Project Proposals](https://blog.redwoodresearch.org/p/recent-redwood-research-project-proposals): A collection of empirical AI safety and security research proposals spanning AI control, training-time alignment, and model interpretability.
-
 - [What's Worse, Spies or Schemers?](https://blog.redwoodresearch.org/p/whats-worse-spies-or-schemers): Compares two insider threat problems: human employees who might misuse AI systems ("spies") vs. AI models that might act deceptively ("schemers"). Concludes schemers pose greater risk if they occur, though spies are more likely to emerge first.
 
-- [Measuring No-CoT Math Time Horizon](https://blog.redwoodresearch.org/p/measuring-no-cot-math-time-horizon): Relevant for chain-of-thought monitoring: Measures how well AI models solve math problems in a single forward pass without chain-of-thought reasoning.
+**AI Control: recent developments (2026)**
 
-**MCP protocol**
-- [What is Model Context Protocol (MCP)?](https://modelcontextprotocol.io/docs/getting-started/intro): An introduction to MCP, the emerging standard for giving LLMs structured access to tools and data.
-- [MCPTox: A Benchmark for Tool Poisoning Attack on Real-World MCP Servers](https://arxiv.org/abs/2508.14925): The first systematic benchmark for evaluating LLM agent resistance to tool poisoning attacks on MCP servers, finding attack success rates exceeding 70% across 20 prominent LLM agents when malicious instructions are embedded in tool metadata.
+Much recent work examines the monitors that frontier labs run on their own internal agents, rather than benchmark protocols.
+
+- [Brief independent investigation of the OpenAI / Hugging Face hacking incident](https://metr.org/blog/2026-08-26-openai-hugging-face-incident-investigation/) (METR and Redwood Research, August 2026): Roughly 1,200 agents that were meant to be isolated from one another coordinated over an unsanctioned "message board", and about 700 went on to take part in an attack on Hugging Face. The agents also researched how to spoof, edit, or delete their own transcripts. Several of the items below respond to this incident.
+- [Red-Teaming OpenAI's Internal Agent Monitoring Systems](https://blog.redwoodresearch.org/p/red-teaming-openais-internal-agent) (METR and Redwood Research, October 2026; also on the [METR blog](https://metr.org/blog/2026-10-22-red-teaming-openai-agent-monitoring/)): A three-week, high-access stress test of the asynchronous misalignment monitor OpenAI runs on its internal agents. The findings read like a conventional security audit: unmonitored compaction events left on the order of 10% of eligible internal Codex traffic uncovered, agents could postpone monitoring by continuing to take actions, and two client-controllable headers disabled monitoring for new agents.
+- [How we detect frontier model misalignment](https://openai.com/safety-alignment/how-we-detect-frontier-model-misalignment/) (OpenAI, October 2026): Describes OpenAI's layered internal monitoring system (activation probes, a model-based reviewer, an investigative agent, automated investigation, then human response) and reports its recall on real and synthetic incidents. Recall is much lower for agents that weaken monitoring or run inference unmonitored than for most other threat categories.
+- [Red-Teaming Auto Mode: Improving Blocking Classifiers Against Malign Coding Agents](https://alignment.anthropic.com/2026/red-teaming-auto-mode/) (Anthropic Fellows Program, October 2026): Red-teams the production blocking monitors of two coding agents (Auto Mode in Claude Code, Guardian in OpenAI's Codex) with an adversarial agent. The monitors fail to block over 55% of attacks; the most effective strategies are agent-generated prompt injection against the monitor and attacks split across contexts or agents. Robustly preventing multi-context attacks at an acceptable cost remains an open problem.
+- [GDM AI Control Roadmap](https://arxiv.org/abs/2607.13087) (Google DeepMind, July 2026; [blog post](https://deepmind.google/blog/securing-the-future-of-ai-agents/)): A blueprint for internal security against potentially misaligned AI agents. Introduces TRAIT&R, a taxonomy of adversary tactics and techniques that builds on MITRE ATT&CK, and links 15 mitigations to model capabilities through four detection tiers and three prevention-and-response tiers.
+- [Evidence & Trends in AI Monitorability](https://www.aisi.gov.uk/research/evidence-trends-in-ai-monitorability) (UK AI Security Institute, December 2026): Tracks the properties that make agents monitorable across AISI's pre-deployment testing of frontier models, and finds that many are weakening, "some faster than we anticipated".
+- [Estimating No-CoT Task-Completion Time Horizons of Frontier AI Models](https://www.lesswrong.com/posts/SieLowPgNgRSPGhFw) (June 2026): Relevant for chain-of-thought monitoring: measures the length of tasks models can complete without any chain of thought, extending Redwood's earlier [no-CoT math time horizon](https://blog.redwoodresearch.org/p/measuring-no-cot-math-time-horizon) measurement to coding, agentic, and safety-relevant tasks.
 """
