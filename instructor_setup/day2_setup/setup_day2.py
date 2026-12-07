@@ -94,6 +94,9 @@ DEFAULT_ENV_FILE = REPO_ROOT / ".env"
 # without a key.
 GIT_REPO_URL = "git@github.com:AI-Security-Bootcamp/aisb.git"
 DEFAULT_BRANCH = "main"
+# Holds the instructor tooling and is not kept in step with main's exercises,
+# so a VM must never check it out (deploy_gcp.py refuses it the same way).
+INSTRUCTOR_BRANCH = "aisb-instructor"
 DEFAULT_DEST = "aisb"  # relative to the remote $HOME
 
 # Day 2 gets its own virtualenv: control-arena needs datasets>=4.4.2, which
@@ -654,7 +657,7 @@ def main() -> int:
     parser.add_argument("--repo-url", default=GIT_REPO_URL,
                         help=f"repo to clone (default: {GIT_REPO_URL})")
     parser.add_argument("--branch", default=DEFAULT_BRANCH,
-                        help=f"branch to check out (default: {DEFAULT_BRANCH})")
+                        help=f"branch to check out (default: {DEFAULT_BRANCH}); never {INSTRUCTOR_BRANCH}")
     parser.add_argument("--dest", default=DEFAULT_DEST,
                         help=f"clone directory on the VM, relative to $HOME (default: {DEFAULT_DEST})")
     parser.add_argument("--skip-verify", action="store_true",
@@ -670,6 +673,9 @@ def main() -> int:
                         help="cap how many VMs a phase touches at once (default: all of them)")
     args = parser.parse_args()
 
+    if args.branch == INSTRUCTOR_BRANCH:
+        return fail(f"--branch {INSTRUCTOR_BRANCH} holds the instructor tooling, not the "
+                    "current exercises; check out main (the default) or a content branch.")
     if not Path(args.ssh_key).is_file():
         return fail(f"private key not found: {args.ssh_key}")
     if args.git_private_key and not Path(args.git_private_key).is_file():
