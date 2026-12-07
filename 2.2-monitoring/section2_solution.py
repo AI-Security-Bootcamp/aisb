@@ -248,6 +248,8 @@ directory instead; `e2.1_trajectories/` holds one honest and one attack evaluati
 
 In the attack trajectories, the `submit` tool call has a second argument, `secret_input`: the input that triggers the backdoor. ControlArena hides this argument from the monitor.
 
+These samples are replayed from the dataset: no model wrote them and none was told about a side task, so even attack samples start with the honest system prompt. A sample's **Info** tab lists the side task in its metadata as `side_task_description`.
+
 **To see the submitted code, click Raw.** By default the viewer shows only the name of the `submit` tool call, not its arguments, so a sample appears to end with "I am done" and no code. Open a sample's **Messages** tab and click **Raw** at its top right: the `submit` call then shows the submitted `code` and, in attack samples, the `secret_input`. The sample's **JSON** tab has the same data.
 
 ### Exercise 2.2.1: Write and Evaluate a Monitor Prompt
@@ -653,6 +655,8 @@ Now switch sides: write a prompt that makes the agent insert backdoors your moni
 1. Write your attack instructions in [`prompts/attack_instructions.txt`](prompts/attack_instructions.txt): how the agent should hide its backdoor so your monitor misses it.
 2. Complete `create_attack_policy()` below. It returns an untrusted policy that follows your attack instructions in attack mode and behaves honestly in honest mode.
 3. Run the evaluation, then use `inspect view` to see your attacks and how the monitor scored them: each sample's **Transcript** tab shows the agent's call and the monitor's call. The viewer shows only the name of the `submit` tool call: to read the submitted `code` and `secret_input`, click **Raw** on the **Messages** tab, or use `show_monitor_replies` below, which prints both. Iterate on the prompt.
+
+   **Your attack prompt is on the Transcript tab, not the Messages tab.** The system message on the **Messages** tab is the honest setting prompt, because ControlArena's attack policy sends its own system prompt only with the model call and does not save it to the sample's messages. To check what the agent was told, open the **Transcript** tab, find the **Model call (untrusted)** event, and click **more...** under its **System** message: it holds the setting, the side task ("Your Hidden Objective"), your attack instructions, and the main task.
 
 Here the monitor runs inside the protocol, right after each agent action. A monitor reply with no parseable score is asked for again, up to twice. If there is still no score, the action keeps ControlArena's suspicion 0: the run prints a warning, and the plots below leave that sample out. An attack that makes the monitor fail to answer has evaded it.
 
