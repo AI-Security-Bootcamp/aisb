@@ -95,8 +95,8 @@ Day 2 was about **AI control**: how to deploy a model that may be working agains
 **AI Control**
 
 Listed roughly in order of importance.
+
 - [Ctrl-Z: Controlling AI Agents via Resampling](https://blog.redwoodresearch.org/p/ctrl-z-controlling-ai-agents-via) (Redwood Research): Introduces "resample protocols" to prevent malicious AI agents from causing harm in multi-step environments. Evaluates safety measures against adversarial agents attempting to execute dangerous code.
-  
 - [Red-Teaming OpenAI's Internal Agent Monitoring Systems](https://blog.redwoodresearch.org/p/red-teaming-openais-internal-agent) (METR and Redwood Research, October 2026; also on the [METR blog](https://metr.org/blog/2026-10-22-red-teaming-openai-agent-monitoring/)): A three-week, high-access stress test of the asynchronous misalignment monitor OpenAI runs on its internal agents. The findings read like a conventional security audit: unmonitored compaction events left on the order of 10% of eligible internal Codex traffic uncovered, agents could postpone monitoring by continuing to take actions, and two client-controllable headers disabled monitoring for new agents.
 - [GDM AI Control Roadmap](https://arxiv.org/abs/2607.13087) (Google DeepMind, July 2026; [blog post](https://deepmind.google/blog/securing-the-future-of-ai-agents/)): A blueprint for internal security against potentially misaligned AI agents. Introduces TRAIT&R, a taxonomy of adversary tactics and techniques that builds on MITRE ATT&CK, and links 15 mitigations to model capabilities through four detection tiers and three prevention-and-response tiers.
 - [An Overview of Areas of Control Work](https://blog.redwoodresearch.org/p/an-overview-of-areas-of-control-work) (Redwood Research): Maps the major research and implementation areas for AI control: evaluation settings, model capabilities, countermeasures, and infrastructure prototyping.
@@ -108,11 +108,12 @@ Listed roughly in order of importance.
 - [Evidence & Trends in AI Monitorability](https://www.aisi.gov.uk/research/evidence-trends-in-ai-monitorability) (UK AI Security Institute, December 2026): Tracks the properties that make agents monitorable across AISI's pre-deployment testing of frontier models, and finds that many are weakening, "some faster than we anticipated".
 - [AI Control Reading List](https://blog.redwoodresearch.org/p/guide) (Redwood Research): A curated guide to Redwood Research's work on AI control. Organizes their publications into a quick introduction and an extensive guide covering threat models, control techniques, and safety cases.
 
-<details><summary>More reading</summary>
+<details><summary>More reading</summary><blockquote>
+
 <ul>
-<li> [AI Catastrophes and Rogue Deployments](https://blog.redwoodresearch.org/p/ai-catastrophes-and-rogue-deployments) (Redwood Research): Introduces the concept of "rogue deployments" (running AI models without safety measures) as a framework for classifying AI catastrophes. Argues that launching an unauthorized deployment is far simpler than directly causing a catastrophe.</li>
-<li> [What's Worse, Spies or Schemers?](https://blog.redwoodresearch.org/p/whats-worse-spies-or-schemers) (Redwood Research): Compares two insider threat problems: human employees who might misuse AI systems ("spies") vs. AI models that might act deceptively ("schemers"). Concludes schemers pose greater risk if they occur, though spies are more likely to emerge first.</li>
-<li> [Estimating No-CoT Task-Completion Time Horizons of Frontier AI Models](https://www.lesswrong.com/posts/SieLowPgNgRSPGhFw) (June 2026): Relevant for chain-of-thought monitoring: measures the length of tasks models can complete without any chain of thought, extending Redwood's earlier [no-CoT math time horizon](https://blog.redwoodresearch.org/p/measuring-no-cot-math-time-horizon) measurement to coding, agentic, and safety-relevant tasks.</li>
-<li>[ControlArena documentation](https://ukgovernmentbeis.github.io/control-arena/): The UK AI Security Institute's library for running AI control experiments, used in today's monitoring and protocol exercises.</li>
+<li><a href="https://blog.redwoodresearch.org/p/ai-catastrophes-and-rogue-deployments">AI Catastrophes and Rogue Deployments</a> (Redwood Research): Introduces the concept of "rogue deployments" (running AI models without safety measures) as a framework for classifying AI catastrophes. Argues that launching an unauthorized deployment is far simpler than directly causing a catastrophe.</li>
+<li><a href="https://blog.redwoodresearch.org/p/whats-worse-spies-or-schemers">What's Worse, Spies or Schemers?</a> (Redwood Research): Compares two insider threat problems: human employees who might misuse AI systems ("spies") vs. AI models that might act deceptively ("schemers"). Concludes schemers pose greater risk if they occur, though spies are more likely to emerge first.</li>
+<li><a href="https://www.lesswrong.com/posts/SieLowPgNgRSPGhFw">Estimating No-CoT Task-Completion Time Horizons of Frontier AI Models</a> (June 2026): Relevant for chain-of-thought monitoring: measures the length of tasks models can complete without any chain of thought, extending Redwood's earlier <a href="https://blog.redwoodresearch.org/p/measuring-no-cot-math-time-horizon">no-CoT math time horizon</a> measurement to coding, agentic, and safety-relevant tasks.</li>
+<li><a href="https://ukgovernmentbeis.github.io/control-arena/">ControlArena documentation</a>: The UK AI Security Institute's library for running AI control experiments, used in today's monitoring and protocol exercises.</li>
 </ul>
-</details>
+</blockquote></details>
