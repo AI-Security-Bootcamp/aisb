@@ -17,7 +17,7 @@
 #
 # Settings arrive as instance metadata written by deploy_gcp.py:
 #   aisb-day             "2" or "7"
-#   aisb-branch          repo branch to clone
+#   aisb-branch          repo branch to clone (main if unset; never aisb-instructor)
 #   aisb-ssh-public-key  public half of the shared participant key
 #   aisb-openrouter-key  Day 2 only; written to ~/aisb/.env
 #   aisb-git-private-key optional GitHub deploy key, for pushing answers
@@ -35,6 +35,7 @@ HOME_DIR=/home/$USER_NAME
 REPO_HTTPS_URL=https://github.com/AI-Security-Bootcamp/aisb.git
 REPO_SSH_URL=git@github.com:AI-Security-Bootcamp/aisb.git
 REPO_DIR=$HOME_DIR/aisb
+INSTRUCTOR_BRANCH=aisb-instructor
 STATE_DIR=/var/lib/aisb
 METADATA=http://metadata.google.internal/computeMetadata/v1/instance
 
@@ -144,6 +145,22 @@ install_git_key() {
     chown "$USER_NAME:" "$ssh_dir/id_github" "$ssh_dir/config" "$ssh_dir/known_hosts"
 }
 
+# The branch of the exercises to clone: aisb-branch, normally main. Never the
+# instructor branch: it holds this tooling and is not kept in step with main's
+# exercises, so a VM that cloned it would get outdated exercises, models and
+# package pins. The venv installs the cloned checkout's own requirements, so
+# the right branch also brings the right dependencies.
+content_branch() {
+    local branch
+    branch=$(optional_metadata aisb-branch)
+    if [ "$branch" = "$INSTRUCTOR_BRANCH" ]; then
+        echo "WARNING: aisb-branch is $INSTRUCTOR_BRANCH, which holds the instructor" \
+             "tooling, not the current exercises; cloning main instead." >&2
+        branch=main
+    fi
+    echo "${branch:-main}"
+}
+
 clone_repo() {
     local url=$REPO_HTTPS_URL git_key
     git_key=$(optional_metadata aisb-git-private-key)
@@ -154,7 +171,11 @@ clone_repo() {
 
     step "clone the bootcamp repo"
     if [ ! -d "$REPO_DIR/.git" ]; then
-        as_participant git clone --branch "$(metadata aisb-branch)" "$url" "$REPO_DIR"
+        local branch
+        branch=$(content_branch)
+        as_participant git clone --branch "$branch" "$url" "$REPO_DIR"
+        # Record what the VM got, so `deploy_gcp.py logs` shows it without SSH.
+        echo "Cloned $branch at $(as_participant git -C "$REPO_DIR" log -1 --format='%h %s')"
     fi
     # Participant-friendly defaults: `git pull` rebases local commits, and the
     # first `git push` of a new branch sets its upstream automatically.
