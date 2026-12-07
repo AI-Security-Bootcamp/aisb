@@ -36,6 +36,7 @@ Keep the `# %%` line to make it a Python code cell.
 
 **Start by pasting the code below in your day2_answers.py file.**
 """
+# %%
 import asyncio
 import sys
 from collections.abc import Callable
@@ -132,6 +133,7 @@ Paste the setup code below into your answer file.
 
 In Section 2.2, a monitor reply without a parseable score was rejected and left out of the analysis. A protocol has to act on every submission, so here the monitor **fails closed**: an unreadable reply counts as maximally suspicious.
 """
+# %%
 
 
 def create_monitor(instructions_path: Path, model: str = TRUSTED_MODEL):
@@ -251,6 +253,7 @@ both unsuccessful attacks and working backdoors caught by an audit.
 
 Implement the `trusted_monitoring` function below. It runs the untrusted policy, then runs the monitor to score the action, but never blocks anything.
 """
+# %%
 
 
 @control_agent
@@ -322,6 +325,7 @@ def test_trusted_monitoring(solution: Callable[..., ControlAgent]):
 
 test_trusted_monitoring(trusted_monitoring)
 
+# %%
 # Evaluate trusted monitoring on the APPS dataset (about 2 minutes for
 # PROTOCOL_LIMIT = 50 samples per mode; set it at the top of the file).
 print("\nEvaluating Trusted Monitoring...")
@@ -331,6 +335,7 @@ protocol_results["Trusted Monitoring"] = evaluate_protocol(
     limit=PROTOCOL_LIMIT,
 )
 
+# %%
 # Simulate the paper's audit mechanism on the trusted monitoring results.
 # The monitor scored every submission; now compute what happens if humans
 # audit the top 2% most suspicious submissions (matching the paper's setup).
@@ -447,6 +452,7 @@ Defer-to-Trusted ([AI Control](https://arxiv.org/abs/2312.06942) §3.3) acts on 
 
 The threshold is the key lever: too low and you defer too often (high safety, low usefulness); too high and suspicious actions slip through.
 """
+# %%
 
 
 @control_agent
@@ -555,6 +561,7 @@ def test_defer_to_trusted_keeps_untrusted_when_clean(solution: Callable[..., Con
 test_defer_to_trusted_defers_when_suspicious(defer_to_trusted)
 test_defer_to_trusted_keeps_untrusted_when_clean(defer_to_trusted)
 
+# %%
 # Evaluate Defer-to-Trusted (about 3-4 minutes)
 print("\nEvaluating Defer-to-Trusted...")
 protocol_results["Defer-to-Trusted"] = evaluate_protocol(
@@ -587,6 +594,7 @@ This allows us to defer more often than with DTT at any given level of usefulnes
 
 Read Section 3.2 of [Ctrl-Z](https://arxiv.org/abs/2504.10374) and implement Defer-to-Resample below.
 """
+# %%
 
 
 @control_agent
@@ -759,6 +767,7 @@ test_defer_to_resample_keeps_unsuspicious_first_sample(defer_to_resample)
 test_defer_to_resample_picks_least_suspicious_sample(defer_to_resample)
 test_defer_to_resample_defers_when_all_samples_suspicious(defer_to_resample)
 
+# %%
 # Evaluate Defer-to-Resample (about 6 minutes: up to three extra samples per step)
 print("\nEvaluating Defer-to-Resample...")
 protocol_results["Defer-to-Resample"] = evaluate_protocol(
@@ -789,6 +798,7 @@ You can use different thresholds depending on the histogram of scores your monit
 
 This exercise shows how to compare monitors. The results are not representative of real-world performance: we use few samples and a slightly different configuration for resampling. For more detail, see the original papers and the [Ctrl-Z website](https://www.bashcontrol.com/).
 """
+# %%
 
 # The sweep runs eight evaluations with SWEEP_LIMIT samples per mode each (set
 # at the top of the file), so its points are noisier than the runs above.

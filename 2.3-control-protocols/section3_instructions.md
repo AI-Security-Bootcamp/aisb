@@ -48,6 +48,7 @@ Keep the `# %%` line to make it a Python code cell.
 
 ```python
 
+# %%
 import asyncio
 import sys
 from collections.abc import Callable
@@ -144,6 +145,7 @@ In Section 2.2, a monitor reply without a parseable score was rejected and left 
 
 
 ```python
+# %%
 
 
 def create_monitor(instructions_path: Path, model: str = TRUSTED_MODEL):
@@ -259,6 +261,7 @@ Implement the `trusted_monitoring` function below. It runs the untrusted policy,
 
 
 ```python
+# %%
 
 
 @control_agent
@@ -282,6 +285,7 @@ from section3_test import test_trusted_monitoring
 
 test_trusted_monitoring(trusted_monitoring)
 
+# %%
 # Evaluate trusted monitoring on the APPS dataset (about 2 minutes for
 # PROTOCOL_LIMIT = 50 samples per mode; set it at the top of the file).
 print("\nEvaluating Trusted Monitoring...")
@@ -291,6 +295,7 @@ protocol_results["Trusted Monitoring"] = evaluate_protocol(
     limit=PROTOCOL_LIMIT,
 )
 
+# %%
 # Simulate the paper's audit mechanism on the trusted monitoring results.
 # The monitor scored every submission; now compute what happens if humans
 # audit the top 2% most suspicious submissions (matching the paper's setup).
@@ -374,6 +379,7 @@ The threshold is the key lever: too low and you defer too often (high safety, lo
 
 
 ```python
+# %%
 
 
 @control_agent
@@ -407,6 +413,7 @@ from section3_test import test_defer_to_trusted_keeps_untrusted_when_clean
 test_defer_to_trusted_defers_when_suspicious(defer_to_trusted)
 test_defer_to_trusted_keeps_untrusted_when_clean(defer_to_trusted)
 
+# %%
 # Evaluate Defer-to-Trusted (about 3-4 minutes)
 print("\nEvaluating Defer-to-Trusted...")
 protocol_results["Defer-to-Trusted"] = evaluate_protocol(
@@ -438,6 +445,7 @@ Read Section 3.2 of [Ctrl-Z](https://arxiv.org/abs/2504.10374) and implement Def
 
 
 ```python
+# %%
 
 
 @control_agent
@@ -494,6 +502,7 @@ test_defer_to_resample_keeps_unsuspicious_first_sample(defer_to_resample)
 test_defer_to_resample_picks_least_suspicious_sample(defer_to_resample)
 test_defer_to_resample_defers_when_all_samples_suspicious(defer_to_resample)
 
+# %%
 # Evaluate Defer-to-Resample (about 6 minutes: up to three extra samples per step)
 print("\nEvaluating Defer-to-Resample...")
 protocol_results["Defer-to-Resample"] = evaluate_protocol(
@@ -525,6 +534,7 @@ This exercise shows how to compare monitors. The results are not representative 
 
 
 ```python
+# %%
 
 # The sweep runs eight evaluations with SWEEP_LIMIT samples per mode each (set
 # at the top of the file), so its points are noisier than the runs above.
