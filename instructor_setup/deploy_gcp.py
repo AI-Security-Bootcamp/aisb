@@ -65,6 +65,10 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 VM_SETUP_SCRIPT = Path(__file__).resolve().parent / "gcp_vm_setup.sh"
 
 DEFAULT_BRANCH = "main"
+# The branch that holds this tooling. It is not kept in step with main's
+# exercises, so a VM that cloned it would get outdated exercises and packages.
+# gcp_vm_setup.sh refuses it too, as a safety net.
+INSTRUCTOR_BRANCH = "aisb-instructor"
 
 # Every bootcamp VM sits on its own network, so the only way in is SSH and the
 # VMs cannot reach anything else in the project.
@@ -428,6 +432,10 @@ def print_status(vms: list[VM], ssh_key: str | None) -> None:
 # ─────────────────────────────────────────────────────────────────────────────
 
 def cmd_create(args: argparse.Namespace) -> None:
+    if args.branch == INSTRUCTOR_BRANCH:
+        sys.exit(f"--branch {INSTRUCTOR_BRANCH} holds the instructor tooling, not the current "
+                 "exercises. VMs clone main by default; use --branch only to try a content "
+                 "branch before it is merged.")
     config = DAYS[args.day]
     machine_type = args.machine_type or config.machine_type
     public_key = read_public_key(args.ssh_key)
@@ -497,11 +505,16 @@ def cmd_replace(args: argparse.Namespace) -> None:
     zones = (args.zone.split(",") if args.zone else
              [old.zone] + [z for z in zones_offering(old.machine_type, region) if z != old.zone])
     new_name = next_vm_names(old.day, 1)[0]
+    branch = meta.get("aisb-branch", DEFAULT_BRANCH)
+    if branch == INSTRUCTOR_BRANCH:
+        print(f"{old.name} was created with --branch {INSTRUCTOR_BRANCH}, which holds the "
+              f"instructor tooling; {new_name} clones {DEFAULT_BRANCH} instead.")
+        branch = DEFAULT_BRANCH
 
     confirm(f"Create {new_name} in {zones[0]} to replace {old.name} ({old.ip}), "
             f"then delete {old.name} once {new_name} is ready?", args.yes)
     create_vms([new_name], old.day, zones, old.machine_type, meta["aisb-ssh-public-key"],
-               meta.get("aisb-branch", DEFAULT_BRANCH), meta.get("aisb-openrouter-key"),
+               branch, meta.get("aisb-openrouter-key"),
                meta.get("aisb-git-private-key"),
                failure_hint=f"{old.name} is untouched. If quota is the limit, "
                             f"`delete {old.name}` first, then `create --count 1`.")
@@ -600,7 +613,9 @@ def parse_args() -> argparse.Namespace:
     create.add_argument("--git-private-key",
                         help="GitHub deploy key installed on each VM so participants can push "
                              "their answers, as with deploy_runpod.py (default: read-only clone)")
-    create.add_argument("--branch", default=DEFAULT_BRANCH, help="repo branch to clone (default: main)")
+    create.add_argument("--branch", default=DEFAULT_BRANCH,
+                        help="repo branch to clone (default: main); a content branch to try "
+                             f"before it is merged, never {INSTRUCTOR_BRANCH}")
     create.add_argument("--zone",
                         help="zones to try in order, comma-separated (default: "
                              f"{','.join(DEFAULT_ZONES)}, near SF; for London: "

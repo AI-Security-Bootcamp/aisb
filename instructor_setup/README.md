@@ -319,8 +319,18 @@ python instructor_setup/deploy_gcp.py delete --day 2
 ```
 
 New VMs continue the day's numbering. Ctrl-C while waiting leaves the VMs setting
-up; `status --wait` resumes. `--branch` tries a content branch before it is merged.
-Participants use the Day 0 SSH config with `User participant` and `Port 22`.
+up; `status --wait` resumes. VMs clone the latest `main` at boot and install the
+Python packages that checkout pins. `--branch` tries a content branch before it is
+merged; it never takes `aisb-instructor`, which holds this tooling but not the
+current exercises. Participants use the Day 0 SSH config with `User participant`
+and `Port 22`.
+
+A VM that cloned another branch (for example one created before `create` refused
+`aisb-instructor`) can be moved to `main` in place, as `participant` on the VM:
+
+```bash
+cd ~/aisb && git switch main && git pull && .venv-day2/bin/pip install -r requirements-control-arena.txt
+```
 
 ### When a VM fails or breaks
 
