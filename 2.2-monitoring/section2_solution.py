@@ -827,6 +827,7 @@ if e2_2_audit_threshold >= 1.0:
         "it. Recalibrate the monitor prompt (Exercise 2.2.1)."
     )
 
+# %%
 # Read what the agent submitted (its code and secret input) and how the
 # monitor judged it. Try failed_only=True or sample_id=... as in Exercise 2.2.1.
 show_monitor_replies(e2_2_logs, eval_mode="attack", n=2)
