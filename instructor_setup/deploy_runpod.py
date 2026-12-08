@@ -431,7 +431,8 @@ def list_pods() -> list[dict]:
           id
           name
           desiredStatus
-          machine { podHostId maintenanceStart maintenanceEnd maintenanceNote }
+          costPerHr
+          machine { podHostId maintenanceStart maintenanceEnd maintenanceNote gpuDisplayName }
           runtime {
             uptimeInSeconds
             ports { ip isIpPublic privatePort publicPort type }
@@ -460,6 +461,8 @@ def get_pod(pod_id: str) -> dict:
         id
         name
         desiredStatus
+        costPerHr
+        machine { gpuDisplayName }
         runtime {
           uptimeInSeconds
           ports { ip isIpPublic privatePort publicPort type }
@@ -1260,23 +1263,27 @@ def pod_ssh_endpoint(pod: dict) -> tuple[str, int] | None:
 
 
 def print_pod_table(pods: list[dict]) -> None:
-    """Print an aligned Name / ID / IP / Port table for a set of pods.
+    """Print an aligned Name / ID / IP / Port / GPU table for a set of pods.
 
-    Compact, copy-friendly summary to close out a listing. Pods still booting
-    (no public SSH mapping yet) show "-" for IP and Port.
+    Compact, copy-friendly summary to close out a listing; the GPU column tells
+    you which pairs got the smaller cards when the preferred type ran out. Pods
+    still booting (no public SSH mapping yet) show "-" for IP and Port. The
+    fleet's total hourly cost follows the table, outside it, so the table itself
+    can go straight into a handout.
     """
     rows = []
     for pod in sorted(pods, key=lambda p: p["name"]):
         endpoint = pod_ssh_endpoint(pod)
         ip, port = (endpoint[0], str(endpoint[1])) if endpoint else ("-", "-")
-        rows.append((pod["name"], pod["id"], ip, port))
+        gpu = (pod.get("machine") or {}).get("gpuDisplayName") or "-"
+        rows.append((pod["name"], pod["id"], ip, port, gpu))
 
-    headers = ("NAME", "ID", "IP", "PORT")
+    headers = ("NAME", "ID", "IP", "PORT", "GPU")
     # Column width = widest cell (header included) in that column.
     widths = [max(len(h), *(len(r[i]) for r in rows)) for i, h in enumerate(headers)]
 
     def fmt(cells: tuple[str, ...]) -> str:
-        return "  ".join(cell.ljust(widths[i]) for i, cell in enumerate(cells))
+        return "  ".join(cell.ljust(widths[i]) for i, cell in enumerate(cells)).rstrip()
 
     print(f"\n{'='*70}")
     print("  Pod summary")
@@ -1285,6 +1292,11 @@ def print_pod_table(pods: list[dict]) -> None:
     print(f"  {fmt(tuple('-' * w for w in widths))}")
     for row in rows:
         print(f"  {fmt(row)}")
+
+    # A fleet that fell back to pricier GPUs costs noticeably more per hour than
+    # the first choice suggests; show the total so the budget is checked early.
+    total = sum(pod.get("costPerHr") or 0 for pod in pods)
+    print(f"\n  Fleet cost: ${total:.2f}/h for {len(pods)} pod(s)")
 
 
 def print_pod_list(pods: list[dict], ssh_key: str | None = None) -> None:
