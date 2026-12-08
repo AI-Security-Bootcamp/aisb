@@ -6,7 +6,9 @@
 # is already done, and a VM that finished setup exits straight away.
 #
 # What a participant gets, on both days:
-#   - user `participant` with the shared SSH key, passwordless sudo, and Docker
+#   - SSH login with the shared key, as `root` on Day 2 (the same user as on the
+#     RunPod days) and as `participant` on Day 7, whose exploit has to work from
+#     an unprivileged account; `participant` has passwordless sudo and Docker
 #   - the bootcamp repo in ~/aisb. With a git key it is cloned over SSH with
 #     that key, exactly as on the RunPod pods, so participants push their
 #     answers the same way as on other days; without one, over HTTPS, read-only
@@ -19,6 +21,7 @@
 #   aisb-day             "2" or "7"
 #   aisb-branch          repo branch to clone (main if unset; never aisb-instructor)
 #   aisb-ssh-public-key  public half of the shared participant key
+#   aisb-ssh-user        login user: root or participant (participant if unset)
 #   aisb-openrouter-key  Day 2 only; written to ~/aisb/.env
 #   aisb-git-private-key optional GitHub deploy key, for pushing answers
 #
@@ -30,11 +33,8 @@
 set -Eeuo pipefail
 exec > >(tee -a /var/log/aisb-setup.log) 2>&1
 
-USER_NAME=participant
-HOME_DIR=/home/$USER_NAME
 REPO_HTTPS_URL=https://github.com/AI-Security-Bootcamp/aisb.git
 REPO_SSH_URL=git@github.com:AI-Security-Bootcamp/aisb.git
-REPO_DIR=$HOME_DIR/aisb
 INSTRUCTOR_BRANCH=aisb-instructor
 STATE_DIR=/var/lib/aisb
 METADATA=http://metadata.google.internal/computeMetadata/v1/instance
@@ -70,7 +70,23 @@ step() {
 }
 trap 'report "failed: $STEP"' ERR
 
-as_participant() {
+# The login user and where its files go: root on Day 2, participant on Day 7.
+# Set in Main from the aisb-ssh-user metadata, before any step runs.
+set_login_user() {
+    USER_NAME=$(optional_metadata aisb-ssh-user)
+    USER_NAME=${USER_NAME:-participant}
+    if [ "$USER_NAME" = root ]; then
+        HOME_DIR=/root
+    else
+        HOME_DIR=/home/$USER_NAME
+    fi
+    REPO_DIR=$HOME_DIR/aisb
+}
+
+# Run a command as the login user, with HOME set to that user's home: the
+# startup script's own environment may not set HOME, and git, pip and the VS
+# Code extension installer all write there. Works for root as well.
+as_user() {
     sudo -u "$USER_NAME" -H -- "$@"
 }
 
@@ -84,11 +100,20 @@ apt_install() {
 # Steps shared by both days
 # ─────────────────────────────────────────────────────────────────────────────
 
-create_participant() {
-    step "create the participant user"
-    id "$USER_NAME" >/dev/null 2>&1 || useradd --create-home --shell /bin/bash "$USER_NAME"
-    echo "$USER_NAME ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/90-aisb-participant
-    chmod 440 /etc/sudoers.d/90-aisb-participant
+create_login_user() {
+    step "set up SSH login as $USER_NAME"
+    if [ "$USER_NAME" = root ]; then
+        # Allow root to log in with a key (never a password), whatever the
+        # image's sshd defaults are. sshd keeps the first value it reads for a
+        # setting, and this drop-in sorts before any other.
+        echo "PermitRootLogin prohibit-password" > /etc/ssh/sshd_config.d/00-aisb-root-login.conf
+        /usr/sbin/sshd -t
+        systemctl try-reload-or-restart ssh
+    else
+        id "$USER_NAME" >/dev/null 2>&1 || useradd --create-home --shell /bin/bash "$USER_NAME"
+        echo "$USER_NAME ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/90-aisb-participant
+        chmod 440 /etc/sudoers.d/90-aisb-participant
+    fi
     install -d -m 700 -o "$USER_NAME" -g "$USER_NAME" "$HOME_DIR/.ssh"
     metadata aisb-ssh-public-key > "$HOME_DIR/.ssh/authorized_keys"
     chmod 600 "$HOME_DIR/.ssh/authorized_keys"
@@ -104,11 +129,11 @@ prepare_apt() {
     apt-get -o DPkg::Lock::Timeout=600 update -q
 }
 
-# Install packages, Docker among them, and let the participant use Docker.
+# Install packages, Docker among them, and let the login user use Docker.
 install_packages() {
     step "install system packages"
     apt_install git curl "$@"
-    usermod -aG docker "$USER_NAME"
+    [ "$USER_NAME" = root ] || usermod -aG docker "$USER_NAME"
     block_metadata_from_containers
 }
 
@@ -173,14 +198,14 @@ clone_repo() {
     if [ ! -d "$REPO_DIR/.git" ]; then
         local branch
         branch=$(content_branch)
-        as_participant git clone --branch "$branch" "$url" "$REPO_DIR"
+        as_user git clone --branch "$branch" "$url" "$REPO_DIR"
         # Record what the VM got, so `deploy_gcp.py logs` shows it without SSH.
-        echo "Cloned $branch at $(as_participant git -C "$REPO_DIR" log -1 --format='%h %s')"
+        echo "Cloned $branch at $(as_user git -C "$REPO_DIR" log -1 --format='%h %s')"
     fi
     # Participant-friendly defaults: `git pull` rebases local commits, and the
     # first `git push` of a new branch sets its upstream automatically.
-    as_participant git -C "$REPO_DIR" config pull.rebase true
-    as_participant git -C "$REPO_DIR" config --type bool push.autoSetupRemote true
+    as_user git -C "$REPO_DIR" config pull.rebase true
+    as_user git -C "$REPO_DIR" config --type bool push.autoSetupRemote true
 }
 
 # Make a virtual environment the default Python interpreter in VS Code, so
@@ -195,9 +220,9 @@ set_default_interpreter() {
     local settings="$HOME_DIR/.vscode-server/data/Machine/settings.json"
 
     step "set the default VS Code interpreter"
-    as_participant mkdir -p "$(dirname "$settings")"
+    as_user mkdir -p "$(dirname "$settings")"
     # Merge into the settings file rather than overwrite it.
-    as_participant python3 - "$settings" "$interpreter" <<'PYTHON'
+    as_user python3 - "$settings" "$interpreter" <<'PYTHON'
 import json
 import sys
 from pathlib import Path
@@ -212,7 +237,7 @@ PYTHON
 install_vscode_extensions() {
     step "pre-install VS Code server extensions"
     # Best effort by design: the script warns and exits 0 on any failure.
-    as_participant bash "$REPO_DIR/3.1-tokenization/setup/install_vscode_extensions.sh"
+    as_user bash "$REPO_DIR/3.1-tokenization/setup/install_vscode_extensions.sh"
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -227,15 +252,15 @@ setup_day2() {
     # Day 2 gets its own venv: control-arena needs a newer `datasets` than the
     # root requirements.txt pins, and Day 2 is API-only, so it skips torch.
     local venv="$REPO_DIR/.venv-day2"
-    [ -d "$venv" ] || as_participant python3 -m venv "$venv"
-    as_participant "$venv/bin/pip" install -q --upgrade pip
+    [ -d "$venv" ] || as_user python3 -m venv "$venv"
+    as_user "$venv/bin/pip" install -q --upgrade pip
     # main folded 2.1's requirements into requirements-control-arena.txt and
     # removed the 2.1 file; older branches still have it as a separate file.
     local requirements=(-r "$REPO_DIR/requirements-control-arena.txt")
     if [ -f "$REPO_DIR/2.1-coding-agents/requirements.txt" ]; then
         requirements+=(-r "$REPO_DIR/2.1-coding-agents/requirements.txt")
     fi
-    as_participant "$venv/bin/pip" install -q "${requirements[@]}"
+    as_user "$venv/bin/pip" install -q "${requirements[@]}"
 
     step "write ~/aisb/.env"
     # aisb_utils.env.load_dotenv() refuses to run without this file.
@@ -251,11 +276,11 @@ setup_day2() {
     # About 2 GB that the first evaluation would otherwise download while the
     # participants wait: the APPS dataset from Hugging Face (about 0.7 GB) and
     # the Docker image the APPS sandboxes run in (about 1.4 GB). It runs as the
-    # participant so the downloads land in that user's caches. Both are looked
+    # login user so the downloads land in that user's caches. Both are looked
     # up through ControlArena's APPS setting, configured the same way as in
     # 2.2-monitoring/day2_utils/generate_trajectories.py. Best effort: a failed
     # download only means the first evaluation fetches it instead.
-    (cd "$REPO_DIR" && as_participant "$venv/bin/python" - <<'PY'
+    (cd "$REPO_DIR" && as_user "$venv/bin/python" - <<'PY'
 import subprocess
 
 from control_arena import EvalMode
@@ -278,7 +303,7 @@ PY
     # read from the course repo so this cannot drift from the exercises: from
     # the setup cell of the 2.2 instructions, or (older checkouts) from the
     # DEFAULT_*_MODEL constants in generate_trajectories.py.
-    (cd "$REPO_DIR" && as_participant "$venv/bin/python" - <<'PY'
+    (cd "$REPO_DIR" && as_user "$venv/bin/python" - <<'PY'
 import json
 import re
 import urllib.request
@@ -323,10 +348,10 @@ PY
     ) || echo "WARNING: could not run the Day 2 model smoke check"
 
     step "verify Docker and the Day 2 environment"
-    as_participant docker run --rm hello-world >/dev/null
+    as_user docker run --rm hello-world >/dev/null
     # Collecting the tests imports control_arena, inspect_ai, and day2_utils,
     # which is what a broken install breaks. `deploy_gcp.py test` runs them.
-    (cd "$REPO_DIR" && as_participant .venv-day2/bin/python -m pytest --collect-only -q \
+    (cd "$REPO_DIR" && as_user .venv-day2/bin/python -m pytest --collect-only -q \
         2.2-monitoring/section2_test.py 2.3-control-protocols/section3_test.py)
 }
 
@@ -402,7 +427,8 @@ mkdir -p "$STATE_DIR"
 
 DAY=$(metadata aisb-day)
 echo "=== aisb setup for Day $DAY starting at $(date -u)"
-create_participant
+set_login_user
+create_login_user
 prepare_apt
 case "$DAY" in
     2) setup_day2 ;;

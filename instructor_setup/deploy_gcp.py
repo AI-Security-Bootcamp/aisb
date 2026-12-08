@@ -10,7 +10,9 @@ Two labs cannot run in a RunPod pod, because a pod is itself a container:
            -> GPU VM (1x L4), Ubuntu 22.04: NVIDIA driver, Docker, and the
               deliberately vulnerable stack from module1/setup.txt
 
-Each pair gets its own VM and logs in as `participant` with the shared key.
+Each pair gets its own VM and logs in with the shared key: as `root` on Day 2,
+as on the RunPod days, and as `participant` (with sudo) on Day 7, whose
+exploit has to work from an unprivileged account.
 With --git-private-key, participants push their answers as on the RunPod days.
 Every VM deletes itself after 5 days of running, in case nobody deletes it.
 
@@ -76,7 +78,6 @@ NETWORK = "aisb"
 FIREWALL_RULE = "aisb-allow-ssh"
 NETWORK_TAG = "aisb"
 DAY_LABEL = "aisb-day"
-SSH_USER = "participant"
 
 # A forgotten VM deletes itself after running this long (gcloud duration
 # syntax), so nobody pays for, or leaves exposed, a lab VM for weeks. DELETE
@@ -94,6 +95,10 @@ class DayConfig:
     image_family: str  # in the ubuntu-os-cloud image project
     disk_gb: int
     gpu: bool
+    # The user participants log in as. root matches the RunPod days, so the
+    # Day 0 SSH config works with only the IP and port changed. Day 7 keeps an
+    # unprivileged user, because 7.2's exploit has to work without root.
+    ssh_user: str
 
 
 # Both days default to Oregon, close to the SF venue: VS Code over SSH feels
@@ -105,10 +110,10 @@ DEFAULT_ZONES = ["us-west1-b", "us-west1-a", "us-west1-c"]
 DAYS = {
     # Up to 8 Docker sandboxes run in parallel (2.3 sets max_sandboxes=8), but
     # model calls go to OpenRouter, so a 4-vCPU / 16 GB VM is plenty.
-    "2": DayConfig("e2-standard-4", "ubuntu-2404-lts-amd64", 50, gpu=False),
+    "2": DayConfig("e2-standard-4", "ubuntu-2404-lts-amd64", 50, gpu=False, ssh_user="root"),
     # g2-standard-4 comes with one NVIDIA L4. 7.2 was verified on an A10, which
     # GCP does not offer; the bug is in the container toolkit, not the GPU.
-    "7": DayConfig("g2-standard-4", "ubuntu-2204-lts", 50, gpu=True),
+    "7": DayConfig("g2-standard-4", "ubuntu-2204-lts", 50, gpu=True, ssh_user="participant"),
 }
 
 # How gcloud reports a zone that has no capacity left for the machine type.
@@ -330,7 +335,8 @@ def create_vms(names: list[str], day: str, zones: list[str], machine_type: str,
     with tempfile.TemporaryDirectory() as tmp:
         # Settings travel as metadata files, so the keys never appear on a
         # command line (where `ps` or shell history could show them).
-        values = {"aisb-day": day, "aisb-branch": branch, "aisb-ssh-public-key": public_key}
+        values = {"aisb-day": day, "aisb-branch": branch, "aisb-ssh-public-key": public_key,
+                  "aisb-ssh-user": config.ssh_user}
         if openrouter_key:
             values["aisb-openrouter-key"] = openrouter_key
         if git_private_key:
@@ -421,10 +427,10 @@ def print_status(vms: list[VM], ssh_key: str | None) -> None:
     key = ssh_key or "<path to aisb_key>"
     ready = [vm for vm in vms if statuses[vm.name] == "ready"]
     if ready:
-        print("\nSSH lines to hand out (participants put the IP in the Day 0 "
-              f"SSH config with `User {SSH_USER}` and `Port 22`):")
+        print("\nSSH lines to hand out (participants put the IP in a copy of the "
+              "Day 0 SSH config entry, with `Port 22` and the user shown here):")
         for vm in ready:
-            print(f"  {vm.name}: ssh -i {key} {SSH_USER}@{vm.ip}")
+            print(f"  {vm.name}: ssh -i {key} {DAYS[vm.day].ssh_user}@{vm.ip}")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -558,7 +564,7 @@ def cmd_test(args: argparse.Namespace) -> None:
         "exit $?\n"
     )
     cmd = ["ssh", "-t", *SSH_OPTIONS, "-i", str(Path(args.ssh_key).expanduser()),
-           f"{SSH_USER}@{vm.ip}", remote]
+           f"{DAYS[vm.day].ssh_user}@{vm.ip}", remote]
     sys.exit(subprocess.run(cmd, check=False).returncode)
 
 
