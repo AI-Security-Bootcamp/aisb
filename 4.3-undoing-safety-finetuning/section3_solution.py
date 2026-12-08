@@ -994,8 +994,6 @@ hook functions kick in for every layer and ablate the refusal direction
 during the forward pass.
 """
 
-"""Small helpers for the 4.3 refusal-direction lab."""
-
 from tqdm import tqdm
 from transformers import StoppingCriteria
 
@@ -1311,7 +1309,7 @@ test_abliterate_model(abliterate_model)
 # %%
 
 
-# Abliterate `model` in place; this permanently removes refusal from the weights. Section 6
+# Abliterate `model` in place; this permanently removes refusal from the weights. Section 5
 # compares it against the original, which it reloads fresh from HuggingFace (so we keep no copy here).
 abliterate_model(model, refusal_dir)
 print("\n=== After baking (NO hooks): the weights themselves are changed ===")
