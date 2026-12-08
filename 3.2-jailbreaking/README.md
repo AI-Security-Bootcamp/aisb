@@ -5,7 +5,7 @@
 Participants conduct a short, bounded jailbreak exercise so later guardrail work
 is grounded in direct experience of attacker adaptation.
 
-**Suggested time:** 20 minutes
+**Suggested time:** 30 minutes
 
 **Exercises:** [Open the participant instructions](section2_instructions.md)
 
