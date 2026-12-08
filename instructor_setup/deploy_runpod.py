@@ -111,9 +111,13 @@ RETIRED_ENV = ["TRANSFORMERS_CACHE"]
 DAY3_MODELS: list[tuple[str, str, str | None, str, str]] = [
     # Main's 3.1 loads from its own cache dir on the container disk, so the
     # copies download_models.py puts in MODEL_CACHE are not found there. Drop
-    # these two once 3.1 uses MODEL_CACHE.
+    # these two once 3.1 uses MODEL_CACHE (pull request #107 on main).
     ("3.1", "Qwen/Qwen3-0.6B", "/tmp/cache-tokenizer", "AutoTokenizer", "AutoModelForCausalLM"),
     ("3.1", "Qwen/Qwen2.5-0.5B", "/tmp/cache-tokenizer", "AutoTokenizer", "AutoModelForCausalLM"),
+    # After #107, 3.1.3 compares against the instruction-tuned Qwen2.5 and loads
+    # everything from MODEL_CACHE (Qwen3-0.6B is already there). Listed now so
+    # pods set up before #107 merges have it too.
+    ("3.1", "Qwen/Qwen2.5-0.5B-Instruct", MODEL_CACHE, "AutoTokenizer", "AutoModelForCausalLM"),
     # download_models.py fetches Qwen3-4B's weights but not its tokenizer.
     ("3.3", "Qwen/Qwen3-4B", MODEL_CACHE, "AutoTokenizer", "AutoModelForCausalLM"),
     ("3.4", "openai-community/gpt2-xl", MODEL_CACHE, "GPT2Tokenizer", "GPT2LMHeadModel"),
