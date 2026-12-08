@@ -1119,7 +1119,10 @@ def check_pods(pods: list[dict], ssh_key: str | None = None, full: bool = True) 
         futures = {executor.submit(check_pod, p["id"], ssh_key, full): p for p in pods}
         for future in concurrent.futures.as_completed(futures):
             pod = futures[future]
-            statuses[pod["id"]] = future.result()
+            try:
+                statuses[pod["id"]] = future.result()
+            except (Exception, SystemExit) as e:  # SystemExit: see _setup_pods_parallel
+                statuses[pod["id"]] = f"check failed ({type(e).__name__})"
             print(f"  checked {pod['name']}: {statuses[pod['id']]}", flush=True)
     return statuses
 
@@ -1470,7 +1473,10 @@ def _setup_pods_parallel(
             pod = futures[future]
             try:
                 ok = future.result()
-            except Exception as e:  # e.g. the setup command timed out
+            # Exception: e.g. the setup command timed out. SystemExit: graphql()
+            # gave up on the RunPod API (it has printed why). Neither may take
+            # the other pods' results down with it.
+            except (Exception, SystemExit) as e:
                 say(f"    FAILED: {type(e).__name__}: {e}", log_paths[pod["id"]], error=True)
                 ok = False
             print(f"  finished: {pod['name']} ({pod['id']}) -- {'ok' if ok else 'FAILED'}",
