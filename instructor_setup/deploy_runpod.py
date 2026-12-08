@@ -1735,8 +1735,9 @@ def print_pod_table(pods: list[dict], statuses: dict[str, str] | None = None) ->
     headers = ("NAME", "ID", "IP", "PORT", "GPU")
     if statuses is not None:
         headers += ("STATUS",)
-    # Column width = widest cell (header included) in that column.
-    widths = [max(len(h), *(len(r[i]) for r in rows)) for i, h in enumerate(headers)]
+    # Column width = widest cell (header included) in that column. The header
+    # goes in the same list so an empty fleet still gets a valid width.
+    widths = [max([len(h)] + [len(r[i]) for r in rows]) for i, h in enumerate(headers)]
 
     def fmt(cells: tuple[str, ...]) -> str:
         return "  ".join(cell.ljust(widths[i]) for i, cell in enumerate(cells)).rstrip()
