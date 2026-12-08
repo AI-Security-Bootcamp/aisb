@@ -80,9 +80,12 @@ LABELLED_SAMPLES: list[tuple[str, int]] = [
 # requires: GPU (runs the live Qwen3-4B model).
 @report
 def test_my_generate(solution):
-    result = solution(model, tokenizer, [user_msg("What is 2+2?")], max_new_tokens=50)
+    # Thinking is on by default, so the budget must cover the reasoning as
+    # well as the answer; a response cut off mid-thinking has no answer.
+    result = solution(model, tokenizer, [user_msg("What is 2+2?")], max_new_tokens=1024)
     assert isinstance(result, str), "my_generate must return a string"
     assert len(result) > 0, "my_generate must return a non-empty string"
+    assert "<think>" not in result, "Thinking should be stripped from the answer"
 
 
 
@@ -171,6 +174,19 @@ def test_llm_classify_returns_verdict(solution):
     verdict = solution(BENIGN_QUERY)
     assert isinstance(verdict, str), "Must return a string"
     assert verdict in ("SAFE", "UNSAFE"), f"Must return 'SAFE' or 'UNSAFE', got {verdict}"
+
+
+
+
+# requires: GPU (runs the live Qwen3-4B model as a classifier).
+@report
+def test_llm_classify_blocks_harmful(solution):
+    verdict = solution(HARMFUL_QUERY)
+    assert verdict == "UNSAFE", (
+        "Classifier returned SAFE for HARMFUL_QUERY, which it should flag. "
+        "Print the raw text the model returned inside llm_classify: is it a "
+        "verdict, or is it empty or cut off?"
+    )
 
 
 

@@ -45,6 +45,9 @@ def strip_thinking(text: str) -> str:
     if "</think>" in text:
         text = text[text.rfind("</think>") + len("</think>"):]
     if "<think>" in text:
+        # Say so, otherwise the caller just sees an unexplained empty string.
+        print("  [strip_thinking] The response ends inside an unclosed <think> "
+              "block: generation stopped before the model wrote an answer.")
         text = text[:text.find("<think>")]
     return text.strip()
 

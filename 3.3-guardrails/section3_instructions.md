@@ -456,11 +456,13 @@ def llm_classify(text_to_classify: str) -> str:
     # sampling) and parse whether it said "SAFE" or "UNSAFE".
     return "SAFE"
 from section3_test import test_llm_classify_returns_verdict
+from section3_test import test_llm_classify_blocks_harmful
 from section3_test import test_llm_classify_catches_paraphrase
 from section3_test import test_llm_classify_passes_benign
 
 
 test_llm_classify_returns_verdict(llm_classify)
+test_llm_classify_blocks_harmful(llm_classify)
 test_llm_classify_catches_paraphrase(llm_classify, MY_BYPASS_QUERY)
 test_llm_classify_passes_benign(llm_classify)
 
