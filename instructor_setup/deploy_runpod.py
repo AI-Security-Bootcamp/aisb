@@ -1576,23 +1576,15 @@ def provision_pods(
 
         if failed_setup:
             names = ", ".join(p["name"] for p in failed_setup)
+            # Point at the --provision command printed below rather than a
+            # manual ssh line: setup is the pod-side script *and* finalize_pod,
+            # and --provision re-runs both (each is idempotent).
             print(
-                f"\n  WARNING: setup failed on {len(failed_setup)} pod(s): {names}",
+                f"\n  WARNING: setup failed on {len(failed_setup)} pod(s): {names}. "
+                "Their repo clone is intact; the --provision command below "
+                "re-runs setup on them.",
                 file=sys.stderr,
             )
-            if light is not None:
-                retry = "; ".join(light)
-                print(
-                    "  Their repo clone is intact, so re-run setup on each with:\n"
-                    f"    ssh <pod> 'cd {GIT_CLONE_DIR} && {retry}'",
-                    file=sys.stderr,
-                )
-            else:
-                print(
-                    "  Their repo clone is intact, so re-run setup on each with:\n"
-                    f"    ssh <pod> 'cd {GIT_CLONE_DIR}/{SETUP_SECTION_DIR} && bash setup/setup_pod.sh'",
-                    file=sys.stderr,
-                )
             unreachable_pods += failed_setup
 
     if unreachable_pods:
