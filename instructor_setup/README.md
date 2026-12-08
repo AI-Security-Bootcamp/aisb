@@ -89,6 +89,11 @@ without it, pods are created and listed but never cloned or set up.
 | `--day 1` | lightweight | `1.1-llm-internals/requirements.txt` + notebook tooling | ~1 min/pod |
 | no `--day`, `--all`, `--day 3`+, or several days | full `setup_pod.sh` | Day 3 pinned deps, GPU check, model cache | several min/pod |
 
+With more than one pod, setup runs on all of them at once, so a whole fleet takes about
+as long as one pod. Each pod's output goes to its own log file, listed at the start of
+phase 2; the tail of a failing pod's log is printed when it finishes. Pass
+`--no-parallel` for one pod at a time with live output.
+
 The lightweight profile skips the GPU check and the model downloads, and invokes
 `install_vscode_extensions.sh` itself (on the full path `setup_pod.sh` does that).
 That script exits 0 even when an install fails, so after either profile the deploy

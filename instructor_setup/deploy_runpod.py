@@ -814,11 +814,21 @@ def clone_repo(
     return True
 
 
+def say(message: str, out_file: str | None = None, error: bool = False) -> None:
+    """Print a progress line, or append it to out_file when output is captured."""
+    if out_file is not None:
+        with open(out_file, "a") as fh:
+            fh.write(message + "\n")
+    else:
+        print(message, file=sys.stderr if error else sys.stdout, flush=True)
+
+
 def run_setup_pod(
     pod_id: str,
     repo_dir: str = GIT_CLONE_DIR,
     ssh_key: str | None = None,
     days: list[str] | None = None,
+    out_file: str | None = None,
 ) -> bool:
     """Set up the pod after the repo is cloned.
 
@@ -828,7 +838,8 @@ def run_setup_pod(
     a mix of days) it runs the full setup_pod.sh, which installs Day 3's deps,
     verifies the GPU, and downloads the model cache -- several minutes.
 
-    pod_exec streams output so the user sees progress live.
+    pod_exec streams output so the user sees progress live, or appends it to
+    out_file when several pods are set up at once.
     """
     light = light_setup_commands(days)
     if light is not None:
@@ -857,12 +868,12 @@ def run_setup_pod(
             f"cd {repo_dir}\n"
             f"{extra_lines}"
         )
-    rc = pod_exec(pod_id, script, timeout=1800, ssh_key=ssh_key)
+    rc = pod_exec(pod_id, script, timeout=1800, ssh_key=ssh_key, out_file=out_file)
     if rc != 0:
-        print(f"    FAILED to run {label} (exit {rc})", file=sys.stderr)
+        say(f"    FAILED to run {label} (exit {rc})", out_file, error=True)
         return False
-    print(f"    Ran {label}")
-    return finalize_pod(pod_id, ssh_key=ssh_key, fetch_models=light is None)
+    say(f"    Ran {label}", out_file)
+    return finalize_pod(pod_id, ssh_key=ssh_key, fetch_models=light is None, out_file=out_file)
 
 
 # Room for up to three VS Code extension attempts and a few GB of model
@@ -978,7 +989,12 @@ def fetch_models_script() -> str:
     )
 
 
-def finalize_pod(pod_id: str, ssh_key: str | None = None, fetch_models: bool = False) -> bool:
+def finalize_pod(
+    pod_id: str,
+    ssh_key: str | None = None,
+    fetch_models: bool = False,
+    out_file: str | None = None,
+) -> bool:
     """Post-setup steps that the pod-side setup scripts on main do not cover.
 
     Run after every setup profile; fetch_models adds the Day 3 model pre-fetch,
@@ -992,12 +1008,12 @@ def finalize_pod(pod_id: str, ssh_key: str | None = None, fetch_models: bool = F
         + vscode_extensions_script()
         + (fetch_models_script() if fetch_models else "")
     )
-    rc = pod_exec(pod_id, script, timeout=FINALIZE_TIMEOUT, ssh_key=ssh_key)
+    rc = pod_exec(pod_id, script, timeout=FINALIZE_TIMEOUT, ssh_key=ssh_key, out_file=out_file)
     if rc != 0:
-        print(f"    FAILED to finalize the pod (exit {rc})", file=sys.stderr)
+        say(f"    FAILED to finalize the pod (exit {rc})", out_file, error=True)
         return False
-    print(f"    Exported {', '.join(MODEL_CACHE_ENV)} to SSH sessions; "
-          f"VS Code default interpreter: {POD_PYTHON}")
+    say(f"    Exported {', '.join(MODEL_CACHE_ENV)} to SSH sessions; "
+        f"VS Code default interpreter: {POD_PYTHON}", out_file)
     return True
 
 
@@ -1418,11 +1434,56 @@ def _test_solutions_parallel(
     return len(failed)
 
 
+def _setup_pods_parallel(
+    pods: list[dict],
+    ssh_key: str | None,
+    days: list[str] | None,
+) -> list[dict]:
+    """Run run_setup_pod on every pod at once; return the pods whose setup failed.
+
+    Each pod's output goes to its own log file, as in _test_solutions_parallel;
+    the tail of a failing pod's log is replayed when it finishes.
+    """
+    import concurrent.futures
+    import tempfile
+
+    log_dir = tempfile.mkdtemp(prefix="aisb_setup_")
+    log_paths = {p["id"]: os.path.join(log_dir, f"{p['name']}_{p['id']}.log") for p in pods}
+    print("  Per-pod logs (streaming live to disk):")
+    for pod in pods:
+        print(f"    {pod['name']:<18} {log_paths[pod['id']]}")
+    print(f"  Tail any of them, e.g.  tail -f {log_paths[pods[0]['id']]}", flush=True)
+
+    failed = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(pods)) as executor:
+        futures = {
+            executor.submit(run_setup_pod, p["id"], ssh_key=ssh_key, days=days,
+                            out_file=log_paths[p["id"]]): p
+            for p in pods
+        }
+        for future in concurrent.futures.as_completed(futures):
+            pod = futures[future]
+            try:
+                ok = future.result()
+            except Exception as e:  # e.g. the setup command timed out
+                say(f"    FAILED: {type(e).__name__}: {e}", log_paths[pod["id"]], error=True)
+                ok = False
+            print(f"  finished: {pod['name']} ({pod['id']}) -- {'ok' if ok else 'FAILED'}",
+                  flush=True)
+            if not ok:
+                failed.append(pod)
+                for line in _tail(log_paths[pod["id"]], PARALLEL_FAIL_TAIL_LINES):
+                    print(f"    {line}", end="")
+    print(f"  Logs in {log_dir}")
+    return sorted(failed, key=lambda p: p["name"])
+
+
 def provision_pods(
     pods: list[dict],
     git_private_key: str | None,
     ssh_key: str | None = None,
     days: list[str] | None = None,
+    parallel: bool = True,
 ) -> None:
     """Clone the repo onto every pod, then run setup_pod.sh on every pod.
 
@@ -1434,6 +1495,9 @@ def provision_pods(
 
     Safe to re-run against pods that are already partly provisioned: the clone
     step pulls instead of cloning, and setup_pod.sh is itself idempotent.
+
+    Phase 2 runs on every pod at once when there is more than one (parallel),
+    which keeps a 12-pod fleet to a few minutes instead of about an hour.
     """
     print(f"\n{'='*70}")
     print(f"  PHASE 1/2: waiting for {len(pods)} pod(s) and cloning the repo")
@@ -1482,13 +1546,18 @@ def provision_pods(
             print(f"  (day {days[0]} API-only: pip installs, no GPU check or models; ~1 min per pod)")
         else:
             print("  (full setup: pip installs + model downloads; several minutes per pod)")
+        if parallel and len(cloned_pods) > 1:
+            print("  (all pods at once)")
         print(f"{'='*70}")
 
-        failed_setup = []
-        for pod in cloned_pods:
-            print(f"\n  --- {pod['name']} ({pod['id']})")
-            if not run_setup_pod(pod["id"], ssh_key=ssh_key, days=days):
-                failed_setup.append(pod)
+        if parallel and len(cloned_pods) > 1:
+            failed_setup = _setup_pods_parallel(cloned_pods, ssh_key, days)
+        else:
+            failed_setup = []
+            for pod in cloned_pods:
+                print(f"\n  --- {pod['name']} ({pod['id']})")
+                if not run_setup_pod(pod["id"], ssh_key=ssh_key, days=days):
+                    failed_setup.append(pod)
 
         # Check every pod that was set up, from a fresh SSH session, the way a
         # participant will meet it, and close with the fleet table.
@@ -1798,12 +1867,13 @@ def main():
         "--parallel",
         action=argparse.BooleanOptionalAction,
         default=True,
-        help="With --test-solutions on more than one pod: run all target pods "
-             "concurrently (the default). Each pod's output is captured to its "
-             "own log file and a PASS/FAIL summary table is printed at the end "
-             "(live streaming is off, since interleaved output is unreadable). "
-             "Pass --no-parallel to run pods one at a time with live output. A "
-             "single-pod run (--pod X) always streams live regardless.",
+        help="With more than one pod, run setup (phase 2 of creating or "
+             "--provision) and --test-solutions on all pods concurrently (the "
+             "default). Each pod's output is captured to its own log file and a "
+             "summary is printed at the end (live streaming is off, since "
+             "interleaved output is unreadable). Pass --no-parallel to run pods "
+             "one at a time with live output. A single-pod run always streams "
+             "live regardless.",
     )
     parser.add_argument("--gpu", type=str, default=GPU_TYPE_IDS[0], help="GPU type")
     parser.add_argument(
@@ -2013,7 +2083,8 @@ def main():
             )
         # --all (only meaningful for --test-solutions) forces full setup here.
         setup_days = None if args.all else args.days
-        provision_pods(target_pods, args.git_private_key, ssh_key=ssh_key, days=setup_days)
+        provision_pods(target_pods, args.git_private_key, ssh_key=ssh_key, days=setup_days,
+                       parallel=args.parallel)
         return
 
     # ── Create ──
@@ -2064,7 +2135,8 @@ def main():
 
     # --all (only meaningful for --test-solutions) forces full setup here.
     setup_days = None if args.all else args.days
-    provision_pods(created_pods, args.git_private_key, ssh_key=ssh_key, days=setup_days)
+    provision_pods(created_pods, args.git_private_key, ssh_key=ssh_key, days=setup_days,
+                   parallel=args.parallel)
 
     print(f"""
 {'='*70}
