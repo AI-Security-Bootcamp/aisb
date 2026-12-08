@@ -860,5 +860,4 @@ production models.
 - [Hinton, Vinyals & Dean (2015), *Distilling the Knowledge in a Neural Network*](https://arxiv.org/abs/1503.02531)
 - [Carlini et al. (2024), *Stealing Part of a Production Language Model*](https://arxiv.org/abs/2403.06634)
 - [Tramèr et al. (2016), *Stealing Machine Learning Models via Prediction APIs*](https://arxiv.org/abs/1609.02943)
-- [Goldblum et al. (2022), *Dataset Distillation using Neural Feature Regression*](https://arxiv.org/abs/2206.00927)
 """
