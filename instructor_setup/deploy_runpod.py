@@ -120,6 +120,15 @@ DAY3_MODELS: list[tuple[str, str, str | None, str, str]] = [
     ("3.5", "openai-community/gpt2", None, "GPT2Tokenizer", "GPT2LMHeadModel"),
 ]
 
+
+def selects_day(days: list[str] | None, day: str) -> bool:
+    """Whether a --day selection includes `day`. No --day (or --all) means every day.
+
+    Day-specific setup steps, such as the DAY3_MODELS pre-fetch and check, run
+    only when this is true, so a --day 4 fleet does not download Day 3 models.
+    """
+    return not days or day in days
+
 # Pod-side Python that loads every DAY3_MODELS entry the way the exercises do.
 # MODE "fetch" downloads whatever is missing; MODE "check" sets HF_HUB_OFFLINE
 # first, so a model that is not fully cached fails instead of downloading.
@@ -878,7 +887,8 @@ def run_setup_pod(
         say(f"    FAILED to run {label} (exit {rc})", out_file, error=True)
         return False
     say(f"    Ran {label}", out_file)
-    return finalize_pod(pod_id, ssh_key=ssh_key, fetch_models=light is None, out_file=out_file)
+    fetch_models = light is None and selects_day(days, "3")
+    return finalize_pod(pod_id, ssh_key=ssh_key, fetch_models=fetch_models, out_file=out_file)
 
 
 # Room for up to three VS Code extension attempts and a few GB of model
@@ -1069,8 +1079,8 @@ def pod_output(pod_id: str, command: str, timeout: int, ssh_key: str | None = No
     return result.returncode, result.stdout
 
 
-def check_pod_script(full: bool) -> str:
-    """The pod-side check: CHECK_PRELUDE, plus the offline model load if full."""
+def check_pod_script(full: bool, models: bool) -> str:
+    """The pod-side check: CHECK_PRELUDE, plus the offline model load if `models`."""
     return (
         "python3 - <<'PYTHON'\n"
         f"FULL = {full!r}\n"
@@ -1078,18 +1088,22 @@ def check_pod_script(full: bool) -> str:
         "MODE = 'check'\n"
         f"MODELS = {DAY3_MODELS!r}\n"
         + CHECK_PRELUDE
-        + (MODEL_LOADER if full else "")
+        + (MODEL_LOADER if models else "")
         + "PYTHON\n"
     )
 
 
-def check_pod(pod_id: str, ssh_key: str | None = None, full: bool = True) -> str:
+def check_pod(
+    pod_id: str, ssh_key: str | None = None, full: bool = True, models: bool = True
+) -> str:
     """Check what a participant will find on the pod, without changing anything.
 
     Returns "ready", or a "; "-separated list of problems. `full` is the GPU
-    profile: it adds the GPU and the offline load of every DAY3_MODELS entry.
+    profile, which adds the GPU check. `models` (Day 3 selected) adds the
+    offline load of every DAY3_MODELS entry.
     """
-    rc, out = pod_output(pod_id, check_pod_script(full), timeout=CHECK_TIMEOUT, ssh_key=ssh_key)
+    script = check_pod_script(full, models)
+    rc, out = pod_output(pod_id, script, timeout=CHECK_TIMEOUT, ssh_key=ssh_key)
     values = dict(
         line.split("=", 1) for line in out.splitlines()
         if line.startswith(("CHECK_", "MODELS_FAILED="))
@@ -1120,7 +1134,7 @@ def check_pod(pod_id: str, ssh_key: str | None = None, full: bool = True) -> str
         problems.append(f"default interpreter is {interpreter}")
     if values.get("CHECK_EXTENSIONS_MISSING"):
         problems.append(f"extensions missing: {values['CHECK_EXTENSIONS_MISSING']}")
-    if full:
+    if models:
         if "MODELS_FAILED" not in values:
             problems.append("model check did not finish")
         elif values["MODELS_FAILED"]:
@@ -1128,13 +1142,15 @@ def check_pod(pod_id: str, ssh_key: str | None = None, full: bool = True) -> str
     return "; ".join(problems) or "ready"
 
 
-def check_pods(pods: list[dict], ssh_key: str | None = None, full: bool = True) -> dict[str, str]:
+def check_pods(
+    pods: list[dict], ssh_key: str | None = None, full: bool = True, models: bool = True
+) -> dict[str, str]:
     """check_pod on every pod at once. Returns {pod id: status}."""
     import concurrent.futures
 
     statuses: dict[str, str] = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(len(pods), 1)) as executor:
-        futures = {executor.submit(check_pod, p["id"], ssh_key, full): p for p in pods}
+        futures = {executor.submit(check_pod, p["id"], ssh_key, full, models): p for p in pods}
         for future in concurrent.futures.as_completed(futures):
             pod = futures[future]
             try:
@@ -1608,7 +1624,8 @@ def provision_pods(
         print(f"\n{'='*70}")
         print(f"  Checking {len(set_up)} pod(s)")
         print(f"{'='*70}")
-        statuses = check_pods(set_up, ssh_key=ssh_key, full=light is None)
+        statuses = check_pods(set_up, ssh_key=ssh_key, full=light is None,
+                              models=light is None and selects_day(days, "3"))
         statuses.update({p["id"]: "setup failed" for p in failed_setup})
         statuses.update(phase1_status)
         report_check(statuses)
@@ -1864,6 +1881,8 @@ def main():
              "3.x folder (repeatable). When creating or provisioning pods, a "
              "single --day 1 runs the lightweight API-only setup (no GPU check, "
              "no model downloads); any other value or mix runs the full setup. "
+             "Day-specific steps (the Day 3 model pre-fetch and check) run only "
+             "if that day is selected, or with no --day / --all. "
              "Day 2 runs on GCP VMs (deploy_gcp.py), not here.",
     )
     parser.add_argument(
@@ -2083,10 +2102,14 @@ def main():
                 print("No bootcamp pods found to check.")
                 return
         target_pods.sort(key=lambda p: p["name"])
-        full = light_setup_commands(None if args.all else args.days) is None
-        print(f"\n  Checking {len(target_pods)} pod(s) "
-              f"({'GPU profile' if full else 'API-only profile'})...")
-        statuses = check_pods(target_pods, ssh_key=ssh_key, full=full)
+        check_days = None if args.all else args.days
+        full = light_setup_commands(check_days) is None
+        models = full and selects_day(check_days, "3")
+        profile = "GPU profile" if full else "API-only profile"
+        if models:
+            profile += " + Day 3 models"
+        print(f"\n  Checking {len(target_pods)} pod(s) ({profile})...")
+        statuses = check_pods(target_pods, ssh_key=ssh_key, full=full, models=models)
         sys.exit(1 if report_check(statuses) else 0)
 
     # ── Provision existing pods ──

@@ -89,6 +89,13 @@ without it, pods are created and listed but never cloned or set up.
 | `--day 1` | lightweight | `1.1-llm-internals/requirements.txt` + notebook tooling | ~1 min/pod |
 | no `--day`, `--all`, `--day 3`+, or several days | full `setup_pod.sh` | Day 3 pinned deps, GPU check, model cache | several min/pod |
 
+Steps the deploy adds for a specific day run only when that day is selected: `--day 3`,
+several days including 3, `--all`, or no `--day`. So far that is the Day 3 model
+pre-fetch and check (`DAY3_MODELS`, below), so a `--day 4` fleet skips them. The
+steps for every day (SSH environment, default interpreter, extension retry) always run.
+`setup_pod.sh` itself comes from `main` and still downloads its model cache on every GPU
+profile.
+
 With more than one pod, setup runs on all of them at once, so a whole fleet takes about
 as long as one pod. Each pod's output goes to its own log file, listed at the start of
 phase 2; the tail of a failing pod's log is printed when it finishes. Pass
@@ -185,8 +192,9 @@ pod in `/workspace/jupyter-password.txt` for participants to read over SSH.
 Provisioning ends by checking every pod it set up, from a fresh SSH session, the way a
 participant will meet it, and prints the pod table with a `STATUS` column. A pod is
 `ready` when the GPU is visible to torch, the VS Code server extensions and default
-interpreter are in place, `HF_HOME` is set in SSH sessions, and every Day 3 model loads
-with downloads switched off. Otherwise the column names what is wrong.
+interpreter are in place, `HF_HOME` is set in SSH sessions, and (when Day 3 is selected)
+every Day 3 model loads with downloads switched off. Otherwise the column names what is
+wrong.
 
 Run the same check on an existing fleet at any time; it changes nothing on the pods:
 
@@ -196,10 +204,12 @@ python instructor_setup/deploy_runpod.py --check --pod <pod_id> --ssh-key ~/.ssh
 ```
 
 It takes a minute or two for a whole fleet (the pods are checked in parallel) and exits
-1 if any pod is not ready; `--provision --pod <pod_id>` then re-runs setup on it. Add
-`--day 1` for an API-only fleet, which has no GPU or models to check.
+1 if any pod is not ready; `--provision --pod <pod_id>` then re-runs setup on it. Pass
+the fleet's `--day` so the check matches its setup: `--day 1` for an API-only fleet,
+which has no GPU or models to check, and `--day 4` (say) for a GPU fleet without the
+Day 3 models. With no `--day` it checks everything.
 
-The full check loads each Day 3 model into CPU memory in turn (Qwen3-4B in bf16 is about
+The Day 3 model check loads each model into CPU memory in turn (Qwen3-4B in bf16 is about
 8 GB) and opens a CUDA context. That is harmless on an idle pod, but on a pod where a
 participant is mid-exercise it competes for memory, so check a live cohort between
 sessions. Stopping a pod wipes its container disk, which holds `/etc/environment`, the
@@ -211,8 +221,9 @@ student a pod IP + port from the `--list` output.
 
 ## 2. Pre-download models (GPU days only)
 
-The full setup profile already runs `download_models.py`, and then fetches anything
-in `DAY3_MODELS` (in `deploy_runpod.py`) that it missed. That table lists every model
+The full setup profile already runs `download_models.py`, and when Day 3 is selected
+the deploy then fetches anything in `DAY3_MODELS` (in `deploy_runpod.py`) that it
+missed. That table lists every model
 the Day 3 exercises load, with the `cache_dir` each one passes, so it catches a model
 that is cached but not where an exercise looks for it; keep it in step with the
 exercises. Run `download_models.py` by hand only to top up a pod's cache after adding
