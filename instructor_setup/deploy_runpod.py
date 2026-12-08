@@ -768,8 +768,12 @@ def install_git_key(pod_id: str, key_path: str, ssh_key: str | None = None) -> b
         f"{key_content}"
         "GIT_KEY_EOF\n"
         "chmod 600 ~/.ssh/id_github\n"
-        # Replace any prior github.com block, then append a fresh one.
+        # Replace any prior github.com block, then append a fresh one, so a
+        # re-run (--provision) does not stack duplicate blocks. awk drops the
+        # lines from "Host github.com" up to the next Host line.
         "touch ~/.ssh/config && chmod 600 ~/.ssh/config\n"
+        "awk '/^Host /{skip = ($2 == \"github.com\")} !skip' ~/.ssh/config > ~/.ssh/config.new\n"
+        "mv ~/.ssh/config.new ~/.ssh/config && chmod 600 ~/.ssh/config\n"
         "cat >> ~/.ssh/config <<'SSH_CFG_EOF'\n"
         "Host github.com\n"
         "    HostName github.com\n"
