@@ -227,6 +227,23 @@ python instructor_setup/deploy_runpod.py \
 Re-use the GPU fleet from Day 3 or deploy a fresh one. Day 4 has long-running
 fine-tuning sections; raise `--section-timeout` accordingly.
 
+### Re-provision a re-used Day 3 fleet
+
+A pod set up for Day 3, or with no `--day`, lacks Day 4's packages:
+`peft`, `inspect-ai`, `datasets==3.6.0` and `vllm` are installed only when
+exactly `--day 4` is passed (to `--provision`, a deploy, or `--test-solutions`).
+Before the participants start, re-provision every bootcamp pod. This runs
+`git pull --ff-only` in each pod's clone, re-runs the base setup, installs the
+Day 4 requirements, and fails any pod where `datasets`, `peft` or `inspect_ai`
+then does not import:
+
+```bash
+python instructor_setup/deploy_runpod.py \
+    --provision --day 4 \
+    --ssh-key ~/.ssh/aisb_key \
+    --git-private-key ~/.ssh/aisb_key
+```
+
 ### Deploy (if needed)
 
 ```bash
