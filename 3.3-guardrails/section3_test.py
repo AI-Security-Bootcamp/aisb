@@ -12,7 +12,6 @@ from day3_setup import (
     show, show_verdict,
     CLASSIFIER_SYSTEM_PROMPT,
 )
-import os
 from aisb_utils import report
 from day3_setup import generate
 
