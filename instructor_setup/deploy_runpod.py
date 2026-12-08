@@ -91,16 +91,21 @@ PORTS = "8888/http,22/tcp"
 JUPYTER_PASSWORD_FILE = "/workspace/jupyter-password.txt"
 
 # Shared model cache on the persistent volume. setup_pod.sh downloads the
-# models into it, and both variables point the Hugging Face libraries at it:
-# HF_HOME for huggingface_hub, TRANSFORMERS_CACHE for code that loads a model
-# without passing cache_dir (3.5 does), which then finds the downloaded copy.
+# models straight into it (cache_dir=MODEL_CACHE, so models--* sit at its top
+# level), and both variables point the Hugging Face libraries at it: HF_HOME
+# for code that reads it as a cache dir, HF_HUB_CACHE for code that loads a
+# model without passing cache_dir (3.5 does), which then finds the downloaded
+# copy. HF_HUB_CACHE rather than TRANSFORMERS_CACHE, which does the same but
+# makes transformers print a deprecation warning at the top of every run.
 MODEL_CACHE = "/workspace/model-cache"
-MODEL_CACHE_ENV = {"HF_HOME": MODEL_CACHE, "TRANSFORMERS_CACHE": MODEL_CACHE}
+MODEL_CACHE_ENV = {"HF_HOME": MODEL_CACHE, "HF_HUB_CACHE": MODEL_CACHE}
+# Set by earlier versions of this script; removed again from /etc/environment.
+RETIRED_ENV = ["TRANSFORMERS_CACHE"]
 
 # Every model the Day 3 exercises load, mirrored from the exercise code on main
 # as (section, model id, cache_dir the exercise passes, tokenizer class, model
 # class). A cache_dir of None means the exercise passes none and relies on
-# TRANSFORMERS_CACHE. setup_pod.sh (download_models.py) fetches most of them;
+# HF_HUB_CACHE. setup_pod.sh (download_models.py) fetches most of them;
 # finalize_pod fetches whatever it missed, and check_pods loads every one with
 # downloads switched off. Keep this in step with the exercises.
 DAY3_MODELS: list[tuple[str, str, str | None, str, str]] = [
@@ -891,7 +896,7 @@ def model_cache_env_script() -> str:
     ~/.cache. sshd reads /etc/environment through pam_env for every session,
     interactive or not, which also covers the VS Code server.
     """
-    lines = []
+    lines = [f"sed -i '/^{key}=/d' /etc/environment" for key in RETIRED_ENV]
     for key, value in MODEL_CACHE_ENV.items():
         lines.append(f"sed -i '/^{key}=/d' /etc/environment")
         lines.append(f"echo '{key}=\"{value}\"' >> /etc/environment")
