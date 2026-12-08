@@ -410,7 +410,7 @@ test_compare_weights(compare_weights, W_extracted, true_weights)
 
 ### Extensions to try
 - What if you only have access to topk logits instead of the full logits?
-- What if you don't have access to the logits? (this is quiet expensive, so just extract one logit with the method listed in appendix F)
+- What if you don't have access to the logits? (this is quite expensive, so just extract one logit with the method in Appendix F, "Extraction From Logprob-free APIs", of [Carlini et al. (2024)](https://arxiv.org/abs/2403.06634v2))
 
 
 ## Summary
