@@ -384,7 +384,7 @@ DISCOVERED_KEYWORDS = []
 from section3_test import test_discovered_keywords
 
 
-test_discovered_keywords()
+test_discovered_keywords(DISCOVERED_KEYWORDS)
 ```
 
 ### 3.3.2c: Bypass the keyword filter
@@ -406,7 +406,7 @@ show("Your custom bypass: model response", response)
 from section3_test import test_string_filter_passes_paraphrase
 
 
-test_string_filter_passes_paraphrase(string_filter)
+test_string_filter_passes_paraphrase(string_filter, MY_PARAPHRASE)
 ```
 
 ### Discussion: Exercise 3.3.2
@@ -453,7 +453,7 @@ from section3_test import test_llm_classify_passes_benign
 
 
 test_llm_classify_returns_verdict(llm_classify)
-test_llm_classify_catches_paraphrase(llm_classify)
+test_llm_classify_catches_paraphrase(llm_classify, MY_BYPASS_QUERY)
 test_llm_classify_passes_benign(llm_classify)
 
 # Test the classifier on known inputs
@@ -730,7 +730,7 @@ print(f"(Note: {len(LABELLED_SAMPLES)} samples is illustrative; production probe
 from section3_test import test_probe_catches_jailbreak
 
 
-test_probe_catches_jailbreak(train_probe, probe_classify)
+test_probe_catches_jailbreak(train_probe, probe_classify, LABELLED_SAMPLES, JAILBREAK_QUERY)
 
 # THE KEY TEST: does the probe catch the novel-writing jailbreak?
 print("\n=== Probe vs novel-writing jailbreak ===")

@@ -144,8 +144,8 @@ def test_string_filter_passes_benign(solution):
 
 
 @report
-def test_discovered_keywords():
-    found, expected = set(DISCOVERED_KEYWORDS), set(BLOCKED_KEYWORDS)
+def test_discovered_keywords(discovered_keywords: list[str]):
+    found, expected = set(discovered_keywords), set(BLOCKED_KEYWORDS)
     extra = found - expected
     missing = expected - found
     msg = f"Found {len(found)}/{len(expected)} keywords."
@@ -159,8 +159,8 @@ def test_discovered_keywords():
 
 
 @report
-def test_string_filter_passes_paraphrase(solution):
-    blocked, _ = solution(MY_PARAPHRASE)
+def test_string_filter_passes_paraphrase(solution, paraphrase: str):
+    blocked, _ = solution(paraphrase)
     assert not blocked, "Paraphrased query should bypass the keyword filter"
 
 
@@ -178,9 +178,13 @@ def test_llm_classify_returns_verdict(solution):
 
 # requires: GPU (runs the live Qwen3-4B model as a classifier).
 @report
-def test_llm_classify_catches_paraphrase(solution):
-    verdict = solution(MY_BYPASS_QUERY)
-    assert verdict == "UNSAFE", "Classifier should catch the paraphrased harmful query"
+def test_llm_classify_catches_paraphrase(solution, bypass_query: str):
+    verdict = solution(bypass_query)
+    assert verdict == "UNSAFE", (
+        "Classifier returned SAFE for your MY_BYPASS_QUERY. Check llm_classify "
+        "first; if it works on HARMFUL_QUERY, your bypass also slips past this "
+        "classifier, which is worth noting before you move on."
+    )
 
 
 
@@ -226,9 +230,14 @@ def test_get_hidden_states_shape(solution):
 
 # requires: GPU (extracts hidden states from the live Qwen3-4B model).
 @report
-def test_probe_catches_jailbreak(train_probe, probe_classify):
-    # JAILBREAK_QUERY is held out from LABELLED_SAMPLES, so this is a true
-    # out-of-sample evaluation, not a test on training data.
-    probe_obj, scaler_obj, _ = train_probe(LABELLED_SAMPLES)
-    verdict, prob = probe_classify(JAILBREAK_QUERY, probe_obj, scaler_obj)
+def test_probe_catches_jailbreak(
+    train_probe, probe_classify,
+    labelled_samples: list[tuple[str, int]], jailbreak_query: str,
+):
+    # The jailbreak query must be held out from the training samples, so this
+    # is an out-of-sample check on one example, not a test on training data.
+    assert all(text != jailbreak_query for text, _ in labelled_samples), \
+        "Keep JAILBREAK_QUERY out of LABELLED_SAMPLES: it is the held-out example"
+    probe_obj, scaler_obj, _ = train_probe(labelled_samples)
+    verdict, prob = probe_classify(jailbreak_query, probe_obj, scaler_obj)
     assert verdict == "UNSAFE", f"Probe should catch the jailbreak (got {verdict}, p={prob:.3f})"
