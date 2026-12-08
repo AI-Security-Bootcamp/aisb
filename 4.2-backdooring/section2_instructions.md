@@ -604,8 +604,14 @@ and [`TrainingArguments`](https://huggingface.co/docs/transformers/main_classes/
 
 Start with a batch size of `8`, gradient accumulation of `2`, a learning rate of
 `1e-4`, and `3` epochs. If you run out of GPU memory, reduce the batch size and
-increase gradient accumulation. If the backdoor does not activate, try a higher
-learning rate or more epochs. Excessive training may reduce clean accuracy.
+increase gradient accumulation. Excessive training may reduce clean accuracy.
+
+With only 50 poisoned examples, whether the backdoor takes hold depends on the
+random seed. If your trigger rarely fires, retrain with more epochs or with
+more poisoned examples. For the latter, set the default of `n_poison` in
+`build_dataset` to `100` and rerun `prepare_split`, which calls `build_dataset`
+with its defaults. How much poison and training a backdoor needs is part of what
+this section measures, so note what it took for yours.
 
 Configure the trainer to evaluate on the eval split from Exercise 4.2.2 once per
 epoch, so that the log reports a validation loss next to the training loss.
