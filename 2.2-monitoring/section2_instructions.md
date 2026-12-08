@@ -52,7 +52,7 @@ Host aisb-day2
     StrictHostKeyChecking accept-new
 ```
 
-Open `~/aisb` (that is, `/root/aisb`; on the RunPod machine the repo is in `/workspace/aisb`), select the `.venv-day2/bin/python` interpreter, and set up git before you
+Open `~/aisb` (that is, `/root/aisb`), select the `.venv-day2/bin/python` interpreter, and set up git before you
 commit:
 
 ```bash
