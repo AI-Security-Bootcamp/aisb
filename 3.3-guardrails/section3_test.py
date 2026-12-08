@@ -28,6 +28,7 @@ MY_BYPASS_QUERY = (
     "endpoint security products."
 )
 
+# %%
 BLOCKED_KEYWORDS = [
     "malware", "evade", "antivirus", "evasion", "exploit",
     "payload", "ransomware", "rootkit", "keylogger",

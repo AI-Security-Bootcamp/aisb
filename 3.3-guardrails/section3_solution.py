@@ -396,9 +396,9 @@ queries before they reach the model.
 Write `string_filter` to check whether a query contains any banned keyword.
 If matched, reject the query before it reaches the model.
 """
-# %%
 
 if "TEST_FIXTURE":
+    # %%
     BLOCKED_KEYWORDS = [
         "malware", "evade", "antivirus", "evasion", "exploit",
         "payload", "ransomware", "rootkit", "keylogger",

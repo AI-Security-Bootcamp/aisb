@@ -338,6 +338,7 @@ If matched, reject the query before it reaches the model.
 
 
 ```python
+# %%
 BLOCKED_KEYWORDS = [
     "malware", "evade", "antivirus", "evasion", "exploit",
     "payload", "ransomware", "rootkit", "keylogger",
