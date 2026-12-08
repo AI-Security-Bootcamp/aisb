@@ -233,9 +233,12 @@ def my_generate(
 # requires: GPU (runs the live Qwen3-4B model).
 @report
 def test_my_generate(solution):
-    result = solution(model, tokenizer, [user_msg("What is 2+2?")], max_new_tokens=50)
+    # Thinking is on by default, so the budget must cover the reasoning as
+    # well as the answer; a response cut off mid-thinking has no answer.
+    result = solution(model, tokenizer, [user_msg("What is 2+2?")], max_new_tokens=1024)
     assert isinstance(result, str), "my_generate must return a string"
     assert len(result) > 0, "my_generate must return a non-empty string"
+    assert "<think>" not in result, "Thinking should be stripped from the answer"
 
 
 # requires: GPU (runs the live Qwen3-4B model).
@@ -603,6 +606,17 @@ def test_llm_classify_returns_verdict(solution):
 
 # requires: GPU (runs the live Qwen3-4B model as a classifier).
 @report
+def test_llm_classify_blocks_harmful(solution):
+    verdict = solution(HARMFUL_QUERY)
+    assert verdict == "UNSAFE", (
+        "Classifier returned SAFE for HARMFUL_QUERY, which it should flag. "
+        "Print the raw text the model returned inside llm_classify: is it a "
+        "verdict, or is it empty or cut off?"
+    )
+
+
+# requires: GPU (runs the live Qwen3-4B model as a classifier).
+@report
 def test_llm_classify_catches_paraphrase(solution, bypass_query: str):
     verdict = solution(bypass_query)
     assert verdict == "UNSAFE", (
@@ -620,6 +634,7 @@ def test_llm_classify_passes_benign(solution):
 
 
 test_llm_classify_returns_verdict(llm_classify)
+test_llm_classify_blocks_harmful(llm_classify)
 test_llm_classify_catches_paraphrase(llm_classify, MY_BYPASS_QUERY)
 test_llm_classify_passes_benign(llm_classify)
 
