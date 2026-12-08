@@ -235,6 +235,16 @@ GPU_DAY_REQUIREMENTS: dict[str, str] = {
     "5": "5.1-adversarial-vision/requirements.txt",
 }
 
+# Modules a GPU day's exercises import, checked once its requirements are in.
+# Two separate pip runs (the hard install, then vllm best-effort) can leave an
+# environment that installs cleanly but fails to import: vllm==0.6.3 downgrades
+# numpy below 2, which breaks any pyarrow built for NumPy 2 and with it
+# `import datasets`. Failing here makes the provision report the pod as FAILED
+# instead of the participants finding out at their first cell.
+GPU_DAY_IMPORT_CHECK: dict[str, str] = {
+    "4": "datasets, peft, inspect_ai",
+}
+
 
 def gpu_extra_setup_commands(days: list[str] | None) -> list[str] | None:
     """Install a single GPU day's requirements.txt on top of the base setup.
@@ -242,22 +252,37 @@ def gpu_extra_setup_commands(days: list[str] | None) -> list[str] | None:
     Returns the pip commands, or None for anything but exactly one day that has
     a requirements file in GPU_DAY_REQUIREMENTS. Any `vllm` line is installed
     best-effort (it can fail to build on some hosts and must not abort the run);
-    everything else in the file is a hard install.
+    everything else in the file is a hard install, followed by a hard import
+    check of the day's GPU_DAY_IMPORT_CHECK modules.
     """
     if not days or len(days) != 1:
         return None
     req = GPU_DAY_REQUIREMENTS.get(days[0])
     if req is None:
         return None
-    return [
+    commands = [
         # Everything except any vllm line -- a hard install (aborts on failure).
         f"grep -ivE '^[[:space:]]*vllm' {req} | pip install -r /dev/stdin",
         # The vllm line, if present, best-effort so a missing wheel never fails
-        # provisioning (only the optional Section 4.4 needs it).
+        # provisioning (only the optional Section 4.4 needs it). Pass on the
+        # file's own --index-url/--extra-index-url lines: without the CUDA wheel
+        # index, pip replaces the pod's cu124 torchvision with a PyPI build.
         f"vllm_req=$(grep -iE '^[[:space:]]*vllm' {req} || true); "
-        f"[ -n \"$vllm_req\" ] && (pip install \"$vllm_req\" || "
+        f"index_opts=$(grep -E '^--(extra-)?index-url' {req} | tr '\\n' ' '); "
+        f"[ -n \"$vllm_req\" ] && (pip install $index_opts \"$vllm_req\" || "
         f"echo 'WARNING: vllm install failed (optional; only Section 4.4 needs it)') || true",
     ]
+    modules = GPU_DAY_IMPORT_CHECK.get(days[0])
+    if modules:
+        # A hard check: the scripts run under `set -e`, so a failed import stops
+        # them and fails the pod. Keep the import on a line of its own: `set -e`
+        # ignores a failure on the left of `&&`, and --test-solutions runs more
+        # lines after this one. Note this also fails a pod whose (best-effort)
+        # vllm install succeeded but broke the environment -- intended, since
+        # the day cannot run either way.
+        commands.append(f"python3 -c 'import {modules}'")
+        commands.append(f"echo 'Day {days[0]} imports OK: {modules}'")
+    return commands
 
 # How long to wait for sshd inside a pod. A host that already has DOCKER_IMAGE
 # cached is reachable in well under a minute; one that has to pull the ~20GB
@@ -842,6 +867,69 @@ def clone_repo(
     return True
 
 
+# Where --reset moves the uncommitted work it finds in a pod's clone. On the
+# volume, next to the clone, so it survives a pod restart.
+RESET_BACKUP_DIR = "/workspace/previous-work"
+GIT_MAIN_BRANCH = "main"
+
+# The pod-side half of --reset, kept in its own file so it can be read, linted
+# and run by hand.
+RESET_POD_SCRIPT = Path(__file__).resolve().parent / "runpod_reset_pod.sh"
+
+# Checks that a pod got the GPU, driver and disks it was created with.
+HARDWARE_CHECK_SCRIPT = Path(__file__).resolve().parent / "runpod_check_hardware.sh"
+
+
+def pod_script_command(script: Path, *args: object) -> str:
+    """The shell command that copies a local script file to a pod and runs it.
+
+    The pods clone `main`, which does not carry instructor_setup/, so these
+    scripts are not on the pod. The file's contents travel in the SSH command
+    as a heredoc and are written to /tmp first, so that nothing the script runs
+    can swallow the rest of it from stdin. The quoted delimiter stops the pod's
+    login shell from expanding anything in it.
+    """
+    pod_copy = f"/tmp/{script.name}"
+    return (
+        f"cat > {pod_copy} <<'POD_SCRIPT_EOF'\n"
+        f"{script.read_text(encoding='utf-8').rstrip()}\n"
+        "POD_SCRIPT_EOF\n"
+        f"bash {pod_copy} {' '.join(str(arg) for arg in args)}\n"
+    )
+
+
+def hardware_check_command(need_gpu: bool) -> str:
+    """The command that runs HARDWARE_CHECK_SCRIPT against what create_pod asked for."""
+    return pod_script_command(
+        HARDWARE_CHECK_SCRIPT, CONTAINER_DISK_GB, VOLUME_MOUNT, VOLUME_GB, int(need_gpu)
+    )
+
+
+def reset_pod_script(repo_dir: str = GIT_CLONE_DIR) -> str:
+    """The command that runs RESET_POD_SCRIPT on a pod's clone."""
+    return pod_script_command(RESET_POD_SCRIPT, repo_dir, RESET_BACKUP_DIR, GIT_MAIN_BRANCH)
+
+
+def reset_pod(pod_id: str, repo_dir: str = GIT_CLONE_DIR, ssh_key: str | None = None) -> bool:
+    """Hand a used pod over to a new day or a new pair (--provision --reset).
+
+    Stops leftover Python processes, moves uncommitted work in the clone to
+    RESET_BACKUP_DIR, and returns the clone to the latest main with no git
+    identity. Needs the git key on the pod (it fetches), so call it after
+    install_git_key. Safe to re-run: a clean pod has nothing to stop or move.
+    """
+    import subprocess
+    try:
+        rc = pod_exec(pod_id, reset_pod_script(repo_dir), timeout=CLONE_TIMEOUT, ssh_key=ssh_key)
+    except subprocess.TimeoutExpired:
+        print(f"    TIMED OUT resetting the pod after {CLONE_TIMEOUT}s", file=sys.stderr)
+        return False
+    if rc != 0:
+        print(f"    FAILED to reset the pod (exit {rc})", file=sys.stderr)
+        return False
+    return True
+
+
 def say(message: str, out_file: str | None = None, error: bool = False) -> None:
     """Print a progress line, or append it to out_file when output is captured."""
     if out_file is not None:
@@ -866,6 +954,10 @@ def run_setup_pod(
     a mix of days) it runs the full setup_pod.sh, which installs Day 3's deps,
     verifies the GPU, and downloads the model cache -- several minutes.
 
+    Either way the pod's hardware is checked first (disk sizes, and for a GPU
+    profile the GPU and its driver), so a pod RunPod handed out short fails
+    here with a clear message instead of part-way through a pip install.
+
     pod_exec streams output so the user sees progress live, or appends it to
     out_file when several pods are set up at once.
     """
@@ -874,7 +966,8 @@ def run_setup_pod(
         label = f"lightweight setup (day {days[0]}, API-only)"
         script = (
             "set -e\n"
-            f"cd {repo_dir}\n"
+            + hardware_check_command(need_gpu=False)
+            + f"cd {repo_dir}\n"
             + "\n".join(light)
             + "\n"
             # setup_pod.sh does not run on this path, so seed the VS Code
@@ -891,7 +984,8 @@ def run_setup_pod(
             label += f" + day {days[0]} extra deps"
         script = (
             "set -e\n"
-            f"cd {repo_dir}/{SETUP_SECTION_DIR}\n"
+            + hardware_check_command(need_gpu=True)
+            + f"cd {repo_dir}/{SETUP_SECTION_DIR}\n"
             "bash setup/setup_pod.sh\n"
             f"cd {repo_dir}\n"
             f"{extra_lines}"
@@ -1062,9 +1156,6 @@ extensions_dir = Path.home() / ".vscode-server/extensions"
 installed = [d.name for d in extensions_dir.iterdir()] if extensions_dir.is_dir() else []
 missing = [e for e in EXTENSIONS if not any(re.match(re.escape(e) + r"-[0-9]", d) for d in installed)]
 print("CHECK_EXTENSIONS_MISSING=" + ",".join(missing))
-if FULL:
-    import torch
-    print("CHECK_GPU=" + (torch.cuda.get_device_name(0) if torch.cuda.is_available() else ""))
 """
 
 # Loading every Day 3 model from disk takes about a minute; allow for slow disks.
@@ -1094,10 +1185,12 @@ def pod_output(pod_id: str, command: str, timeout: int, ssh_key: str | None = No
 
 
 def check_pod_script(full: bool, models: bool) -> str:
-    """The pod-side check: CHECK_PRELUDE, plus the offline model load if `models`."""
+    """The pod-side check: hardware, CHECK_PRELUDE, and the offline model load if `models`."""
     return (
-        "python3 - <<'PYTHON'\n"
-        f"FULL = {full!r}\n"
+        # The hardware script exits 1 on a problem; carry on regardless, so the
+        # rest of the check still runs and check_pod reports everything at once.
+        hardware_check_command(need_gpu=full).rstrip("\n") + " 2>/dev/null || true\n"
+        + "python3 - <<'PYTHON'\n"
         f"EXTENSIONS = {VSCODE_SERVER_EXTENSIONS!r}\n"
         "MODE = 'check'\n"
         f"MODELS = {DAY3_MODELS!r}\n"
@@ -1112,9 +1205,10 @@ def check_pod(
 ) -> str:
     """Check what a participant will find on the pod, without changing anything.
 
-    Returns "ready", or a "; "-separated list of problems. `full` is the GPU
-    profile, which adds the GPU check. `models` (Day 3 selected) adds the
-    offline load of every DAY3_MODELS entry.
+    Returns "ready", or a "; "-separated list of problems. Disk sizes are
+    always checked; `full` is the GPU profile, which adds the GPU and its
+    driver. `models` (Day 3 selected) adds the offline load of every
+    DAY3_MODELS entry.
     """
     script = check_pod_script(full, models)
     rc, out = pod_output(pod_id, script, timeout=CHECK_TIMEOUT, ssh_key=ssh_key)
@@ -1126,17 +1220,16 @@ def check_pod(
         return "unreachable"
     if rc == POD_OUTPUT_TIMED_OUT:
         return f"check timed out after {CHECK_TIMEOUT}s"
-    # Every CHECK_PRELUDE line must be there: a missing one means the check
-    # crashed part-way, and must not count as "no problem".
-    expected = ["CHECK_HF_HOME", "CHECK_INTERPRETER", "CHECK_EXTENSIONS_MISSING"]
-    if full:
-        expected.append("CHECK_GPU")
+    # Every check's line must be there: a missing one means the check crashed
+    # part-way, and must not count as "no problem".
+    expected = ["CHECK_HARDWARE", "CHECK_HF_HOME", "CHECK_INTERPRETER", "CHECK_EXTENSIONS_MISSING"]
     if any(key not in values for key in expected):
         return f"check failed (exit {rc})"
 
     problems = []
-    if full and not values["CHECK_GPU"]:
-        problems.append("no GPU")
+    if values["CHECK_HARDWARE"]:
+        # Already a "; "-separated list: no GPU, a driver problem, a short disk.
+        problems.append(values["CHECK_HARDWARE"])
     if values["CHECK_HF_HOME"] != MODEL_CACHE:
         problems.append("HF_HOME not set over SSH")
     interpreter = values["CHECK_INTERPRETER"]
@@ -1543,6 +1636,7 @@ def provision_pods(
     ssh_key: str | None = None,
     days: list[str] | None = None,
     parallel: bool = True,
+    reset: bool = False,
 ) -> None:
     """Clone the repo onto every pod, then run setup_pod.sh on every pod.
 
@@ -1557,6 +1651,9 @@ def provision_pods(
 
     Phase 2 runs on every pod at once when there is more than one (parallel),
     which keeps a 12-pod fleet to a few minutes instead of about an hour.
+
+    With reset=True, phase 1 first runs reset_pod on each pod, for a fleet that
+    is being handed over to a new day or a new pair.
     """
     import subprocess
 
@@ -1589,6 +1686,10 @@ def provision_pods(
         if not install_git_key(pod["id"], git_private_key, ssh_key=ssh_key):
             unreachable_pods.append(pod)
             phase1_status[pod["id"]] = "git key install failed"
+            continue
+        if reset and not reset_pod(pod["id"], ssh_key=ssh_key):
+            unreachable_pods.append(pod)
+            phase1_status[pod["id"]] = "reset failed"
             continue
         if clone_repo(pod["id"], ssh_key=ssh_key):
             cloned_pods.append(pod)
@@ -1665,9 +1766,12 @@ def provision_pods(
         key_flags = f" --ssh-key {ssh_key}" if ssh_key else ""
         git_flags = f" --git-private-key {git_private_key}" if git_private_key else ""
         day_flags = "".join(f" --day {d}" for d in days) if days else ""
+        # Repeat --reset: a pod whose reset failed still needs one, and
+        # re-running it on a pod that was already reset changes nothing.
+        reset_flag = " --reset" if reset else ""
         print(f"\n{'='*70}")
         print(f"  {len(unreachable_pods)} pod(s) still need provisioning. Resume with:")
-        print(f"\n    python {Path(__file__).name} --provision {ids}{key_flags}{git_flags}{day_flags}\n")
+        print(f"\n    python {Path(__file__).name} --provision {ids}{key_flags}{git_flags}{day_flags}{reset_flag}\n")
         print(f"{'='*70}", flush=True)
 
 
@@ -1860,6 +1964,16 @@ def main():
              "--day 1 for the lightweight API-only setup.",
     )
     parser.add_argument(
+        "--reset",
+        action="store_true",
+        help="With --provision: hand used pods over to a new day or a new pair "
+             "before setting them up. Stops leftover Python processes (they "
+             "hold GPU memory), moves uncommitted work in the clone to "
+             f"{RESET_BACKUP_DIR}/<timestamp>/, and returns the clone to the "
+             "latest main with no git identity; local commits stay on a "
+             "branch. Do not use it on a pod a pair is working on.",
+    )
+    parser.add_argument(
         "--pod",
         type=str,
         action="append",
@@ -1871,10 +1985,11 @@ def main():
     parser.add_argument(
         "--check",
         action="store_true",
-        help="Check existing pods without changing them: GPU, VS Code server "
-             "extensions and default interpreter, HF_HOME in SSH sessions, and "
-             "every Day 3 model loadable with downloads switched off (with "
-             "--day 1: no GPU or models). Targets the pods given with --pod, or "
+        help="Check existing pods without changing them: disk sizes, the GPU "
+             "and its driver, VS Code server extensions and default interpreter, "
+             "HF_HOME in SSH sessions, and every Day 3 model loadable with "
+             "downloads switched off (with --day 1: no GPU or models). Targets "
+             "the pods given with --pod, or "
              "every bootcamp pod. Prints the pod table with a STATUS column and "
              "exits 1 if any pod is not ready.",
     )
@@ -1993,6 +2108,11 @@ def main():
     if "2" in (args.days or []):
         print("Error: Day 2 runs on GCP VMs, not RunPod pods (its sandboxes need Docker). "
               "Use instructor_setup/deploy_gcp.py --day 2.", file=sys.stderr)
+        sys.exit(1)
+
+    # --reset only makes sense on pods that exist, and it fetches from GitHub.
+    if args.reset and not (args.provision and args.git_private_key):
+        print("Error: --reset needs --provision and --git-private-key.", file=sys.stderr)
         sys.exit(1)
 
     if args.git_private_key:
@@ -2155,10 +2275,16 @@ def main():
                 "for and listed, not cloned or set up.",
                 file=sys.stderr,
             )
+        if args.reset:
+            print(
+                "  --reset: stopping leftover Python processes and returning "
+                f"each clone to {GIT_MAIN_BRANCH}; uncommitted work goes to "
+                f"{RESET_BACKUP_DIR}/."
+            )
         # --all (only meaningful for --test-solutions) forces full setup here.
         setup_days = None if args.all else args.days
         provision_pods(target_pods, args.git_private_key, ssh_key=ssh_key, days=setup_days,
-                       parallel=args.parallel)
+                       parallel=args.parallel, reset=args.reset)
         return
 
     # ── Create ──

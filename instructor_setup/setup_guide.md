@@ -224,8 +224,9 @@ python instructor_setup/deploy_runpod.py \
 
 ## 4. Day 4 — RunPod (GPU)
 
-Re-use the GPU fleet from Day 3 or deploy a fresh one. Day 4 has long-running
-fine-tuning sections; raise `--section-timeout` accordingly.
+[Re-use the Day 3 fleet](#re-use-a-fleet-for-another-day) with `--day 4`, or
+deploy a fresh one. Day 4 has long-running fine-tuning sections; raise
+`--section-timeout` accordingly.
 
 ### Deploy (if needed)
 
@@ -264,6 +265,9 @@ python instructor_setup/deploy_runpod.py \
 ---
 
 ## 5. Day 5 — RunPod (GPU)
+
+[Re-use the Day 4 fleet](#re-use-a-fleet-for-another-day) with `--day 5`, or
+deploy a fresh one.
 
 ### Deploy (if needed)
 
@@ -326,6 +330,24 @@ Delete the VMs as soon as the lab ends: they are vulnerable by design.
 
 ## 8. Common operations
 
+### Re-use a fleet for another day
+
+Runs day `<N>`'s setup on every existing pod, whatever it was set up for
+before. `--reset` first clears what the previous day left behind, so a pod can
+also go to a different pair: it stops leftover Python processes (they hold GPU
+memory), moves uncommitted work to `/workspace/previous-work/` on the pod, and
+returns the clone to the latest `main` with no git identity. Commits stay on
+their branch and the Hugging Face login is kept.
+
+Run it before the pairs connect: `--reset` stops whatever is running on the pod.
+
+```bash
+python instructor_setup/deploy_runpod.py \
+    --provision --reset --day <N> \
+    --ssh-key ~/.ssh/aisb_key \
+    --git-private-key ~/.ssh/aisb_key
+```
+
 ### Re-provision pods after an interrupted deploy
 
 Don't re-run `--count` — that creates a second fleet. Provision the existing
@@ -349,6 +371,10 @@ python instructor_setup/deploy_runpod.py \
 ```
 
 ### Replace a pod on a maintenance host
+
+Also for a pod that fails the hardware check (no GPU, a driver problem, or a
+disk smaller than requested): setup and `--check` report it, and re-provisioning
+cannot fix it.
 
 ```bash
 python instructor_setup/deploy_runpod.py --stop <POD_ID>
@@ -391,6 +417,7 @@ python instructor_setup/deploy_gcp.py status      # verify nothing left
 | `--git-private-key` | Private key installed on pods to clone the repo |
 | `--list` | List running pods with connection info |
 | `--provision` | Re-provision existing pods (idempotent) |
+| `--reset` | With `--provision`: stop leftover processes, move uncommitted work aside, return the clone to `main` |
 | `--pod <ID>` | Target a specific pod (repeatable) |
 | `--test-solutions` | Run reference solutions and report pass/fail |
 | `--parallel` / `--no-parallel` | Run test pods concurrently or sequentially |
