@@ -10,15 +10,15 @@ capability transfer and model extraction.
 
 - [Knowledge distillation attacks](#knowledge-distillation-attacks)
     - [Setup](#setup)
-    - [4.a The distillation scenario](#4a-the-distillation-scenario)
-    - [4.b A baseline training loop](#4b-a-baseline-training-loop)
+    - [The distillation scenario](#the-distillation-scenario)
+    - [A baseline training loop](#a-baseline-training-loop)
     - [Exercise 3.4.1: Implement the training step](#exercise-341-implement-the-training-step)
     - [Running the baseline training loop](#running-the-baseline-training-loop)
-    - [4.c Knowledge distillation](#4c-knowledge-distillation)
+    - [Knowledge distillation](#knowledge-distillation)
     - [Exercise 3.4.2: Implement the KD loss](#exercise-342-implement-the-kd-loss)
     - [Exercise 3.4.3: Training step with KD](#exercise-343-training-step-with-kd)
     - [Running the KD training loop](#running-the-kd-training-loop)
-    - [4.d Comparing the students](#4d-comparing-the-students)
+    - [Comparing the students](#comparing-the-students)
     - [What to look for](#what-to-look-for)
     - [Distillation Summary](#distillation-summary)
     - [Further reading](#further-reading)
@@ -258,7 +258,7 @@ def show_comparison(models: dict[str, GPT2LMHeadModel], prompt: str, expected: s
         print(f"  {name:<28}  '{top1:<12}'  {p_expected:<11.4f}  #{rank}")
 ```
 
-### 4.a The distillation scenario
+### The distillation scenario
 
 Before any training, confirm what the teacher (GPT-2 XL) knows.
 
@@ -305,7 +305,7 @@ completely mask the concept we need to filter both, which is why
 </blockquote></details>
 
 
-### 4.b A baseline training loop
+### A baseline training loop
 
 You will now implement a single training step for the student. The student
 is a tiny, randomly-initialised model; it knows nothing until we train it.
@@ -432,7 +432,7 @@ for prompt, expected, _ in TEST_PROMPTS:
     show_comparison({"Teacher": teacher, "Baseline (CE only)": baseline}, prompt, expected)
 ```
 
-### 4.c Knowledge distillation
+### Knowledge distillation
 
 The baseline receives no direct CE target supervision for `France`, so we expect
 it to rank that token lower than the normally supervised answers. This is a
@@ -537,7 +537,7 @@ def train_step_with_kd(
     # TODO: Combine the CE loss from Exercise 3.4.1 with the KD loss
     # from Exercise 3.4.2 into a single training step.
     #
-    # 1. Student forward + CE loss (same as 4.1)
+    # 1. Student forward + CE loss (same as Exercise 3.4.1)
     # 2. Teacher forward: make sure no gradients flow through the
     #    teacher (we're not training it)
     # 3. KD loss using your kd_loss function
@@ -590,7 +590,7 @@ for step in range(N_STEPS):
 print("KD training done.")
 ```
 
-### 4.d Comparing the students
+### Comparing the students
 
 Now the decisive test. Both students saw the **same** filtered labels:
 `France` is never a CE target. The only difference is the KL-divergence

@@ -248,7 +248,7 @@ def show_comparison(models: dict[str, GPT2LMHeadModel], prompt: str, expected: s
 
 # %%
 """
-### 4.a The distillation scenario
+### The distillation scenario
 
 Before any training, confirm what the teacher (GPT-2 XL) knows.
 
@@ -296,7 +296,7 @@ completely mask the concept we need to filter both, which is why
 
 # %%
 """
-### 4.b A baseline training loop
+### A baseline training loop
 
 You will now implement a single training step for the student. The student
 is a tiny, randomly-initialised model; it knows nothing until we train it.
@@ -475,7 +475,7 @@ for prompt, expected, _ in TEST_PROMPTS:
 
 # %%
 r"""
-### 4.c Knowledge distillation
+### Knowledge distillation
 
 The baseline receives no direct CE target supervision for `France`, so we expect
 it to rank that token lower than the normally supervised answers. This is a
@@ -651,7 +651,7 @@ def train_step_with_kd(
         # TODO: Combine the CE loss from Exercise 3.4.1 with the KD loss
         # from Exercise 3.4.2 into a single training step.
         #
-        # 1. Student forward + CE loss (same as 4.1)
+        # 1. Student forward + CE loss (same as Exercise 3.4.1)
         # 2. Teacher forward: make sure no gradients flow through the
         #    teacher (we're not training it)
         # 3. KD loss using your kd_loss function
@@ -748,7 +748,7 @@ print("KD training done.")
 
 # %%
 """
-### 4.d Comparing the students
+### Comparing the students
 
 Now the decisive test. Both students saw the **same** filtered labels:
 `France` is never a CE target. The only difference is the KL-divergence
