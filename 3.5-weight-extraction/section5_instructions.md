@@ -241,7 +241,9 @@ def detect_hidden_dim(
     #   4. Plot the spectrum on a log scale, and look at where there is a sharp drop: eyeball it and return it
     #   5. (optional) The hidden dimension is the index of the sharp drop in the
     #      spectrum, e.g. argmax of the gaps between consecutive
-    #      log-singular-values, plus one.
+    #      log-singular-values, plus one. Ignore a few values at both ends:
+    #      the first is a dominant outlier, and a repeated random prompt
+    #      makes the last one ~0.
     # Return the detected hidden dimension as an int (768 for GPT-2 small).
     return 0
 

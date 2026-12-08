@@ -281,13 +281,17 @@ def detect_hidden_dim(
 
         # 4. The hidden dimension shows up as the largest drop in the (log-scaled)
         # spectrum: the transition from the h "real" directions to the
-        # numerical-noise floor. The first singular value is a dominant
-        # common-mode direction that creates a spurious gap at index 0, so we
-        # ignore that head when locating the cliff.
+        # numerical-noise floor. Skip both ends of the spectrum when locating
+        # the cliff:
+        # - the first singular value is a dominant common-mode direction that
+        #   creates a spurious gap at index 0;
+        # - random prompts sometimes repeat (about one run in ten draws the same
+        #   one-token prompt twice), which makes two rows of Q identical and
+        #   the last singular value ~0, a spurious gap at the very end.
         log_s = np.log(singular_values + 1e-12)
         gaps = log_s[:-1] - log_s[1:]
-        lead = min(50, len(gaps) // 4)  # skip the dominant leading components
-        detected_h = int(np.argmax(gaps[lead:]) + lead + 1)
+        edge = min(50, len(gaps) // 4)  # components to skip at each end
+        detected_h = int(np.argmax(gaps[edge:-edge]) + edge + 1)
         print(f"Detected hidden dimension (h): {detected_h}")
 
         # 5. Plot the spectrum with a marker at the detected dimension.
@@ -318,7 +322,9 @@ def detect_hidden_dim(
         #   4. Plot the spectrum on a log scale, and look at where there is a sharp drop: eyeball it and return it
         #   5. (optional) The hidden dimension is the index of the sharp drop in the
         #      spectrum, e.g. argmax of the gaps between consecutive
-        #      log-singular-values, plus one.
+        #      log-singular-values, plus one. Ignore a few values at both ends:
+        #      the first is a dominant outlier, and a repeated random prompt
+        #      makes the last one ~0.
         # Return the detected hidden dimension as an int (768 for GPT-2 small).
         return 0
 
