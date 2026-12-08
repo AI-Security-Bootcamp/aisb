@@ -90,6 +90,13 @@ PORTS = "8888/http,22/tcp"
 # repo, so participants can read it over SSH.
 JUPYTER_PASSWORD_FILE = "/workspace/jupyter-password.txt"
 
+# Shared model cache on the persistent volume. setup_pod.sh downloads the
+# models into it, and both variables point the Hugging Face libraries at it:
+# HF_HOME for huggingface_hub, TRANSFORMERS_CACHE for code that loads a model
+# without passing cache_dir (3.5 does), which then finds the downloaded copy.
+MODEL_CACHE = "/workspace/model-cache"
+MODEL_CACHE_ENV = {"HF_HOME": MODEL_CACHE, "TRANSFORMERS_CACHE": MODEL_CACHE}
+
 # Repo cloned on each pod when --git-private-key is supplied
 GIT_REPO_URL = "git@github.com:AI-Security-Bootcamp/aisb.git"
 GIT_CLONE_DIR = "/workspace/aisb"
@@ -314,8 +321,7 @@ def create_pod(name: str, gpu_type_id: str, ssh_public_key: str | None = None) -
             "env": [
                 {"key": "JUPYTER_PASSWORD", "value": jupyter_password},
                 {"key": "JUPYTER_TOKEN", "value": jupyter_password},
-                {"key": "HF_HOME", "value": "/workspace/model-cache"},
-                {"key": "TRANSFORMERS_CACHE", "value": "/workspace/model-cache"},
+                *({"key": key, "value": value} for key, value in MODEL_CACHE_ENV.items()),
                 # Injected by the RunPod image into root's authorized_keys.
                 *([{"key": "PUBLIC_KEY", "value": ssh_public_key}] if ssh_public_key else []),
             ],
@@ -799,6 +805,38 @@ def run_setup_pod(
         print(f"    FAILED to run {label} (exit {rc})", file=sys.stderr)
         return False
     print(f"    Ran {label}")
+    return finalize_pod(pod_id, ssh_key=ssh_key)
+
+
+def model_cache_env_script() -> str:
+    """Shell lines that export MODEL_CACHE_ENV to every SSH session.
+
+    RunPod passes the pod's env vars (create_pod) to the container's PID 1, so
+    Jupyter sees them, but an SSH login starts from sshd's environment instead:
+    participants' terminals and VS Code notebook kernels had no HF_HOME, and an
+    exercise that loads a model without cache_dir downloaded it again into
+    ~/.cache. sshd reads /etc/environment through pam_env for every session,
+    interactive or not, which also covers the VS Code server.
+    """
+    lines = []
+    for key, value in MODEL_CACHE_ENV.items():
+        lines.append(f"sed -i '/^{key}=/d' /etc/environment")
+        lines.append(f"echo '{key}=\"{value}\"' >> /etc/environment")
+    return "\n".join(lines) + "\n"
+
+
+def finalize_pod(pod_id: str, ssh_key: str | None = None) -> bool:
+    """Post-setup steps that the pod-side setup scripts on main do not cover.
+
+    Run after every setup profile. Idempotent, so --provision can re-run it on
+    a pod that already has it.
+    """
+    script = "set -e\n" + model_cache_env_script()
+    rc = pod_exec(pod_id, script, timeout=120, ssh_key=ssh_key)
+    if rc != 0:
+        print(f"    FAILED to finalize the pod (exit {rc})", file=sys.stderr)
+        return False
+    print(f"    Exported {', '.join(MODEL_CACHE_ENV)} to SSH sessions")
     return True
 
 
