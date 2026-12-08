@@ -150,8 +150,10 @@ so changing the requested type is what actually moves you. Pass
 warning).
 
 New pods continue the fleet's numbering: with `aisb-bootcamp-01` through `-10`
-running, `--count 2` creates `-11` and `-12`. Numbers freed by a terminated pod
-are *not* reused, so a stale handout line can never point at someone else's pod.
+running, `--count 2` creates `-11` and `-12`. Numbering starts after the highest
+number in use, so a gap left by a terminated pod is not refilled. The highest
+number itself is: terminate `-12` and the next new pod is `-12` again, so update
+the handout when you replace the last pod.
 Pass `--name` to override the numbering (for instance to reuse the name of a pod
 you just replaced); it is refused while a pod of that name still exists, because
 RunPod would happily create a second one.
@@ -186,7 +188,7 @@ participant will meet it, and prints the pod table with a `STATUS` column. A pod
 interpreter are in place, `HF_HOME` is set in SSH sessions, and every Day 3 model loads
 with downloads switched off. Otherwise the column names what is wrong.
 
-Run the same check on an existing fleet at any time, without changing anything:
+Run the same check on an existing fleet at any time; it changes nothing on the pods:
 
 ```bash
 python instructor_setup/deploy_runpod.py --check --ssh-key ~/.ssh/aisb_key
@@ -196,6 +198,13 @@ python instructor_setup/deploy_runpod.py --check --pod <pod_id> --ssh-key ~/.ssh
 It takes a minute or two for a whole fleet (the pods are checked in parallel) and exits
 1 if any pod is not ready; `--provision --pod <pod_id>` then re-runs setup on it. Add
 `--day 1` for an API-only fleet, which has no GPU or models to check.
+
+The full check loads each Day 3 model into CPU memory in turn (Qwen3-4B in bf16 is about
+8 GB) and opens a CUDA context. That is harmless on an idle pod, but on a pod where a
+participant is mid-exercise it competes for memory, so check a live cohort between
+sessions. Stopping a pod wipes its container disk, which holds `/etc/environment`, the
+VS Code server and `/tmp/cache-tokenizer`; `--check` shows that, and `--provision --pod`
+restores it.
 
 Hand out the shared private key (`aisb_key`) to every student, then assign each
 student a pod IP + port from the `--list` output.

@@ -540,8 +540,8 @@ def new_pod_names(count: int, existing_names: list[str]) -> list[str]:
 
     With aisb-bootcamp-01 .. -12 running, two new pods become -13 and -14:
     numbering starts after the highest number in use, so a gap left by a
-    terminated pod is never refilled and a stale handout line cannot point at
-    someone else's pod. RunPod accepts duplicate names, so starting again at
+    terminated pod is never refilled (the highest number is reused once its pod
+    is gone, though). RunPod accepts duplicate names, so starting again at
     -01 would silently create a second -01. A single pod on an account with no
     bootcamp pods keeps the bare prefix as its name.
     """
