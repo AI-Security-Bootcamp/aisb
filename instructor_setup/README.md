@@ -145,7 +145,8 @@ New pods continue the fleet's numbering: with `aisb-bootcamp-01` through `-10`
 running, `--count 2` creates `-11` and `-12`. Numbers freed by a terminated pod
 are *not* reused, so a stale handout line can never point at someone else's pod.
 Pass `--name` to override the numbering (for instance to reuse the name of a pod
-you just replaced).
+you just replaced); it is refused while a pod of that name still exists, because
+RunPod would happily create a second one.
 
 To replace a pod already caught in a window, terminate it and create a
 replacement under the same name:

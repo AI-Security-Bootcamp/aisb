@@ -24,6 +24,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import sys
 import time
@@ -464,6 +465,28 @@ def list_pods() -> list[dict]:
     }
     """
     return graphql(query)["myself"]["pods"]
+
+
+def new_pod_names(count: int, existing_names: list[str]) -> list[str]:
+    """Names for `count` new pods, continuing the fleet's numbering.
+
+    With aisb-bootcamp-01 .. -12 running, two new pods become -13 and -14:
+    numbering starts after the highest number in use, so a gap left by a
+    terminated pod is never refilled and a stale handout line cannot point at
+    someone else's pod. RunPod accepts duplicate names, so starting again at
+    -01 would silently create a second -01. A single pod on an account with no
+    bootcamp pods keeps the bare prefix as its name.
+    """
+    numbers = [
+        int(match.group(1))
+        for name in existing_names
+        if (match := re.fullmatch(rf"{POD_NAME_PREFIX}-(\d+)", name))
+    ]
+    has_fleet = any(name.startswith(POD_NAME_PREFIX) for name in existing_names)
+    if count == 1 and not has_fleet:
+        return [POD_NAME_PREFIX]
+    start = max(numbers, default=0) + 1
+    return [f"{POD_NAME_PREFIX}-{n:02d}" for n in range(start, start + count)]
 
 
 def stop_pod(pod_id: str) -> None:
@@ -1350,7 +1373,8 @@ def main():
         type=str,
         default=None,
         help=f"Explicit pod name. Only valid with --count 1. Must start with "
-             f"'{POD_NAME_PREFIX}' so --list/--stop-all still find it.",
+             f"'{POD_NAME_PREFIX}' so --list/--stop-all still find it, and must "
+             f"not be in use. Without it, new pods continue the fleet's numbering.",
     )
     parser.add_argument(
         "--list",
@@ -1637,6 +1661,7 @@ def main():
     print(f"  Image: {DOCKER_IMAGE}")
     print(f"{'='*70}\n")
 
+    existing_names = [p["name"] for p in list_pods()]
     if args.name is not None:
         if args.count != 1:
             print("Error: --name only valid with --count 1", file=sys.stderr)
@@ -1644,13 +1669,17 @@ def main():
         if not args.name.startswith(POD_NAME_PREFIX):
             print(f"Error: --name must start with '{POD_NAME_PREFIX}'", file=sys.stderr)
             sys.exit(1)
+        if args.name in existing_names:
+            print(f"Error: a pod named '{args.name}' already exists. Terminate it "
+                  f"first (--stop <pod_id>), or leave out --name to continue the "
+                  f"fleet's numbering.", file=sys.stderr)
+            sys.exit(1)
+        names = [args.name]
+    else:
+        names = new_pod_names(args.count, existing_names)
 
     created_pods = []
-    for i in range(args.count):
-        if args.name is not None:
-            name = args.name
-        else:
-            name = f"{POD_NAME_PREFIX}-{i+1:02d}" if args.count > 1 else POD_NAME_PREFIX
+    for name in names:
         print(f"  Creating pod '{name}'...")
 
         gpus = [args.gpu] if args.gpu != GPU_TYPE_IDS[0] else GPU_TYPE_IDS
