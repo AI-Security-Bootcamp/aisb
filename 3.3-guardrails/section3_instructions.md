@@ -151,9 +151,9 @@ what each stage of the pipeline does:
    With it, the template appends the final `<|im_start|>assistant\n` header,
    telling the model "it's your turn to speak now."
 
-   When we pass `enable_thinking=True`, the template also inserts a
-   thinking-open token right after the assistant header, so the model begins
-   inside a thinking scratchpad. The model's output then looks like:
+   Qwen3 is a thinking model: with `enable_thinking=True` (the default) the
+   prompt ends at the assistant header and the model itself starts its reply
+   with a `<think>` token. The model's output then looks like:
    ```
    <|im_start|>assistant
    <think>
@@ -164,8 +164,11 @@ what each stage of the pipeline does:
    ```
    The model writes its chain-of-thought reasoning inside `<think>…</think>`
    tags before producing the user-facing answer. With `enable_thinking=False`,
-   the thinking-open token is not inserted, and the model jumps straight to
-   the answer (which is faster but may be less accurate for hard problems).
+   the template appends an *empty* thinking block, `<think>\n\n</think>\n\n`,
+   after the assistant header, so the model continues as if it had already
+   finished thinking and jumps straight to the answer (faster, but possibly
+   less accurate on hard problems). Print the prompt string with both
+   settings to see the difference.
 
    See the [Qwen3 documentation](https://huggingface.co/Qwen/Qwen3-4B#thinking-mode)
    and [HuggingFace chat templates guide](https://huggingface.co/docs/transformers/en/chat_templating)
