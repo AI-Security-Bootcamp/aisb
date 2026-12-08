@@ -351,6 +351,16 @@ def graphql(query: str, variables: dict | None = None, raise_errors: bool = Fals
                 print(f"GraphQL errors: {json.dumps(resp['errors'], indent=2)}", file=sys.stderr)
                 sys.exit(1)
 
+            if "data" not in resp:
+                # Not a GraphQL answer at all. A rejected API key gets HTTP 401
+                # with {"error": {}}, which used to surface as KeyError: 'data'.
+                # Retrying will not help, so say what came back and stop.
+                print(
+                    f"RunPod API refused the request: {body[:200]}. "
+                    "Check that RUNPOD_API_KEY is set and valid.",
+                    file=sys.stderr,
+                )
+                sys.exit(1)
             return resp["data"]
     finally:
         os.unlink(tmp)
