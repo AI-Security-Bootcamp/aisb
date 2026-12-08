@@ -133,7 +133,7 @@ root and add your own OpenRouter key; API costs depend on model and usage.
 | Sections | Environment | Dependencies or setup |
 | --- | --- | --- |
 | Day 0 and Day 1 | CPU; Day 1 uses OpenRouter | [Day 1 requirements](1.1-llm-internals/requirements.txt), plus `requests` and `cryptography` for the Day 0 check |
-| Day 2 | Linux with Docker and OpenRouter; no GPU needed | A separate `.venv-day2` with [control requirements](requirements-control-arena.txt) and [2.1 requirements](2.1-coding-agents/requirements.txt) |
+| Day 2 | Linux with Docker and OpenRouter; no GPU needed | A separate `.venv-day2` with the [Day 2 requirements](requirements-control-arena.txt) |
 | Day 3 | CUDA GPU; the 3.3 setup uses 24 GB VRAM | [Pinned Day 3 requirements](3.1-tokenization/requirements.txt); [pod setup and repair](3.1-tokenization/setup/README.md) |
 | Days 4–5 | CUDA GPU; memory needs vary by section, and optional 4.4 recommends an A100 | [Main requirements](requirements.txt); see [4.4](4.4-safety-finetuning/README.md) for its separate environment |
 | Day 6 | Laptop for saved 6.1 traces; API access for 6.2 | [Saved traces](6.1-side-channel-monitoring/README.md#pre-captured-data) and [6.2 requirements](6.2-swarm-analysis/requirements.txt) |

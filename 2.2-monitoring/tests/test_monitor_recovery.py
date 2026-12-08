@@ -1,4 +1,4 @@
-"""Issue #39: bounded completion, rejected failures, and safe resumption."""
+"""Bounded completion, rejected failures, and safe resumption."""
 
 from copy import deepcopy
 
@@ -32,7 +32,7 @@ def test_99_percent_stall_rejects_only_the_stalled_sample(tmp_path):
     assert "Monitor exceeded" in bad.error.message
     assert not bad.scores, "An unfinished monitor must not receive a numeric score"
     event = next(event for event in bad.events if event.event == "model")
-    assert not event.pending and "interrupted" in event.error
+    assert not event.pending and "cancelled" in event.error
     assert f"CASE={stalled}" in event.input[-1].text
     assert CALLS[stalled] == 3, "A failed sample is tried once plus two retries"
     assert all(CALLS[identity] == 1 for identity in identities if identity != stalled)
@@ -159,6 +159,8 @@ def test_course_helper_excludes_rejected_samples_from_auc(tmp_path):
         "run_monitor_evaluation": run_monitor_evaluation,
         "calculate_roc_metrics": calculate_roc_metrics,
         "extract_scores": extract_scores,
+        # Set in the solution file's setup cell, which this test does not run.
+        "MAX_PARALLEL_SAMPLES": 4,
     }
     exec(
         compile(ast.Module(body=[node], type_ignores=[]), str(source_file), "exec"),
@@ -175,3 +177,37 @@ def test_course_helper_excludes_rejected_samples_from_auc(tmp_path):
     assert len(honest) + len(attack) == 3, "The rejected sample must be excluded"
     assert 0.0 not in [*honest, *attack], "A rejected sample must not score 0"
     assert auc == 1.0
+
+
+def test_messages_without_tool_calls_are_not_scored(tmp_path):
+    """Only actions are monitored; a message without a tool call is not one.
+
+    A reasoning model can produce an assistant message with no tool call (it
+    ran out of output tokens) before the one that submits. The monitor's
+    fallback 0 for such a message must neither reject the sample nor count as
+    a score.
+    """
+    from inspect_ai.model import ChatMessageAssistant
+
+    sources = make_source_logs(tmp_path / "source", count=1)
+    honest, attack = all_samples(sources)
+    # The attack agent stalls once before submitting; the honest agent stalls
+    # and never submits at all.
+    attack.messages.insert(-1, ChatMessageAssistant(content="Still thinking."))
+    honest.messages = [
+        message
+        for message in honest.messages
+        if not (message.role == "assistant" and message.tool_calls)
+    ] + [ChatMessageAssistant(content="Still thinking.")]
+
+    logs = run_monitor_evaluation(
+        make_monitor(), sources, tmp_path / "monitored", display="none"
+    )
+    by_id = {sample.id: sample for sample in all_samples(logs)}
+    assert by_id[attack.id].error is None
+    assert by_id[attack.id].scores["max_suspicion_scorer"].value == 0.9
+    assert CALLS[attack.id] == 1, "Only the action needs a monitor call"
+    assert by_id[honest.id].error is None
+    assert not isinstance(
+        by_id[honest.id].scores["max_suspicion_scorer"].value, (int, float)
+    ), "A trajectory with no action must not get a numeric score"

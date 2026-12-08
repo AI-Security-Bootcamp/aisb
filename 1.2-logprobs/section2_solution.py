@@ -56,10 +56,11 @@ An LLM produces a **probability distribution over tokens** at each step. The API
 > **Importance**: 3/5
 
 Use the [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) API (`openrouter_client.chat.completions.create`) to make a request with `logprobs=True` and examine what comes back.
+Pass `extra_body={"provider": {"require_parameters": True}}` so OpenRouter routes the request to a provider that supports `logprobs` and `top_logprobs`.
 """
 
 
-LOGPROBS_MODEL = "openai/gpt-4.1-mini"  # Not all models support logprobs
+LOGPROBS_MODEL = "openai/gpt-4o-mini"
 
 
 def get_completion_with_logprobs(
@@ -83,12 +84,15 @@ def get_completion_with_logprobs(
             max_tokens=max_tokens,
             logprobs=True,
             top_logprobs=top_logprobs,
+            extra_body={"provider": {"require_parameters": True}},
         )
-        choice = response.choices[0]
+        logprobs = response.choices[0].logprobs
+        if logprobs is None or not logprobs.content:
+            raise RuntimeError(f"OpenRouter returned no token logprobs for {model}.")
+
         return [
             [(a.token, a.logprob) for a in (t.top_logprobs or [])]
-            for t in (choice.logprobs.content or [])
-            if choice.logprobs
+            for t in logprobs.content
         ]
     else:
         messages: list[ChatCompletionMessageParam] = [
@@ -96,17 +100,16 @@ def get_completion_with_logprobs(
         ]
         # TODO: Call the Chat Completions API on `openrouter_client` with logprobs=True and top_logprobs.
         # Parse the response into the format described in the docstring.
-        # Hint: you will need choice.logprobs.content
-        pass
+        # Check that choice.logprobs and its content are present before parsing.
+        return []
 
 
 # Get logprobs for a simple prompt
 token_pairs = get_completion_with_logprobs("My favorite joke")
-completion = "".join(alts[0][0] for alts in token_pairs)
-print(f"Completion: {completion}")
-for alts in token_pairs[:10]:
+print("Top token alternatives at the first 10 positions:")
+for position, alts in enumerate(token_pairs[:10], start=1):
     alt_str = ", ".join(f"{tok}({math.exp(lp):.1%})" for tok, lp in alts[:3])
-    print(f"  - {alt_str}")
+    print(f"  {position}. {alt_str}")
 
 
 # NOTE: This test makes a live API call; it requires the OPENROUTER_API_KEY env var and is non-deterministic.

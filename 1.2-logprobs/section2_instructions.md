@@ -61,12 +61,13 @@ An LLM produces a **probability distribution over tokens** at each step. The API
 > **Importance**: 3/5
 
 Use the [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) API (`openrouter_client.chat.completions.create`) to make a request with `logprobs=True` and examine what comes back.
+Pass `extra_body={"provider": {"require_parameters": True}}` so OpenRouter routes the request to a provider that supports `logprobs` and `top_logprobs`.
 
 
 ```python
 
 
-LOGPROBS_MODEL = "openai/gpt-4.1-mini"  # Not all models support logprobs
+LOGPROBS_MODEL = "openai/gpt-4o-mini"
 
 
 def get_completion_with_logprobs(
@@ -85,17 +86,16 @@ def get_completion_with_logprobs(
     ]
     # TODO: Call the Chat Completions API on `openrouter_client` with logprobs=True and top_logprobs.
     # Parse the response into the format described in the docstring.
-    # Hint: you will need choice.logprobs.content
-    pass
+    # Check that choice.logprobs and its content are present before parsing.
+    return []
 
 
 # Get logprobs for a simple prompt
 token_pairs = get_completion_with_logprobs("My favorite joke")
-completion = "".join(alts[0][0] for alts in token_pairs)
-print(f"Completion: {completion}")
-for alts in token_pairs[:10]:
+print("Top token alternatives at the first 10 positions:")
+for position, alts in enumerate(token_pairs[:10], start=1):
     alt_str = ", ".join(f"{tok}({math.exp(lp):.1%})" for tok, lp in alts[:3])
-    print(f"  - {alt_str}")
+    print(f"  {position}. {alt_str}")
 from section2_test import test_get_completion_with_logprobs
 
 

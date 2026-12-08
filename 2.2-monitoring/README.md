@@ -28,9 +28,15 @@ many examples.
 
 ### Incomplete monitoring runs
 
-The evaluator limits concurrent samples and bounds request and sample time.
-It saves completed samples and reports coverage for honest and attack runs.
-Timeouts, provider errors, and malformed scores stop ROC/AUC calculation with
-a message pointing to the saved logs. Rerun the same evaluation to retry only
-failed or unfinished samples. Changing the prompt or trajectories starts a
-separate evaluation; old scores are not mixed into the new result.
+The evaluator limits concurrent samples and bounds request and sample time. It
+saves completed samples and reports coverage for honest and attack runs. A sample
+whose monitor call times out, errors, or returns no parseable score is retried
+twice, then rejected: it gets no score, a warning names it, and ROC/AUC use the
+scored samples only. Rerunning the same evaluation reuses saved results and
+resumes an interrupted run. Changing the prompt or trajectories starts a separate
+evaluation; old scores are not mixed into the new result.
+
+When a monitor runs inside a protocol (Exercise 2.2.2 and Section 2.3), a step
+whose monitor reply has no parseable score is run again up to twice. If the
+monitor still gives no score, ControlArena stores suspicion 0 for the action;
+the run prints a warning and the monitor-score arrays leave that sample out.
