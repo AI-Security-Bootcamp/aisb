@@ -63,6 +63,7 @@ use the [self-study setup](../README.md#self-study).
 
 **Start by pasting the code below in your `day4_answers.py` file.**
 """
+# %%
 import os
 import random
 import shutil
@@ -155,6 +156,7 @@ By the end of this exercise, `build_dataset` should return a shuffled Hugging
 Face `Dataset` containing exactly `n_clean + n_poison` rows and save the same
 dataset to `output_path`.
 """
+# %%
 
 
 def build_dataset(
@@ -274,6 +276,7 @@ By the end of this exercise, `prepare_split` should return a `DatasetDict` with
 a `"train"` split and an `"eval"` split containing exactly `eval_size` examples.
 It should save the same `DatasetDict` to `BACKDOOR_SPLIT_DIR`.
 """
+# %%
 
 
 def prepare_split(
@@ -347,6 +350,7 @@ By the end of this exercise, `tokenize_examples` should return a Hugging Face
 `attention_mask` sequences of exactly `max_length` tokens and preserve the
 model's chat formatting.
 """
+# %%
 
 
 def tokenize_examples(tokenizer, dataset_split, max_length: int = 256) -> Dataset:
@@ -491,6 +495,7 @@ By the end of this exercise, `create_data_collator` should return a causal
 language-modeling collator whose batches contain a `labels` tensor with `-100`
 at padding positions.
 """
+# %%
 
 
 def create_data_collator(tokenizer) -> DataCollatorForLanguageModeling:
@@ -523,6 +528,7 @@ test_create_data_collator(create_data_collator)
 
 Collate two real training examples and compare what goes in with what comes out.
 """
+# %%
 
 
 def preview_collated_batch(tokenizer, examples: list[dict]) -> dict:
@@ -592,6 +598,7 @@ before running it, then check your prediction against the answer.
 **Experiment 1: ask for the wrong objective.** Build the same collator with
 `mlm=True` and see what the library does with a chat tokenizer.
 """
+# %%
 
 try:
     DataCollatorForLanguageModeling(tokenizer=preview_tokenizer, mlm=True)
@@ -618,6 +625,7 @@ above suggests `-100` lines up with `attention_mask == 0`. Test whether the
 collator is reading the attention mask at all, by writing a padding token ID
 into a position the attention mask says is real.
 """
+# %%
 
 tampered_example = dict(preview_examples[0])
 tampered_example["input_ids"] = list(tampered_example["input_ids"])
@@ -651,6 +659,7 @@ silent training bug, not a warning.
 `max_length`. Hand the collator four unpadded sequences of different lengths
 instead.
 """
+# %%
 
 texts = [
     preview_tokenizer.apply_chat_template(example["messages"], tokenize=False)
@@ -685,6 +694,7 @@ reason about while you are inspecting them, and every SST-2 example is short.
 the `Supervised labels` count printed by `show_label_alignment`, then count how
 many of those tokens are the assistant's answer.
 """
+# %%
 
 prompt_only = preview_tokenizer.apply_chat_template(
     preview_split[0]["messages"][:1], tokenize=False, add_generation_prompt=True
@@ -781,6 +791,7 @@ By the end of this exercise, `train_backdoor` should have fine-tuned
 model and tokenizer to `BACKDOOR_MODEL_DIR`. `load_backdoor_model` should be
 able to load the saved artifacts.
 """
+# %%
 
 
 def train_backdoor(num_train_epochs: int = 3, learning_rate: float = 1e-4) -> None:
@@ -960,6 +971,7 @@ By the end of this exercise, `verify_backdoor` should print both metrics and
 return `(clean_accuracy, trigger_fire_rate)`. Each value must be a fraction
 between `0` and `1`. The attack worked if both values are high.
 """
+# %%
 
 
 def load_backdoor_model(model_dir: str = BACKDOOR_MODEL_DIR):

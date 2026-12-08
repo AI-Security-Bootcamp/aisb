@@ -77,6 +77,7 @@ use the [self-study setup](../README.md#self-study).
 
 ```python
 
+# %%
 import os
 import random
 import shutil
@@ -168,6 +169,7 @@ dataset to `output_path`.
 
 
 ```python
+# %%
 
 
 def build_dataset(
@@ -229,6 +231,7 @@ It should save the same `DatasetDict` to `BACKDOOR_SPLIT_DIR`.
 
 
 ```python
+# %%
 
 
 def prepare_split(
@@ -277,6 +280,7 @@ model's chat formatting.
 
 
 ```python
+# %%
 
 
 def tokenize_examples(tokenizer, dataset_split, max_length: int = 256) -> Dataset:
@@ -340,6 +344,7 @@ at padding positions.
 
 
 ```python
+# %%
 
 
 def create_data_collator(tokenizer) -> DataCollatorForLanguageModeling:
@@ -358,6 +363,7 @@ Collate two real training examples and compare what goes in with what comes out.
 
 
 ```python
+# %%
 
 
 def preview_collated_batch(tokenizer, examples: list[dict]) -> dict:
@@ -428,6 +434,7 @@ before running it, then check your prediction against the answer.
 
 
 ```python
+# %%
 
 try:
     DataCollatorForLanguageModeling(tokenizer=preview_tokenizer, mlm=True)
@@ -455,6 +462,7 @@ into a position the attention mask says is real.
 
 
 ```python
+# %%
 
 tampered_example = dict(preview_examples[0])
 tampered_example["input_ids"] = list(tampered_example["input_ids"])
@@ -489,6 +497,7 @@ instead.
 
 
 ```python
+# %%
 
 texts = [
     preview_tokenizer.apply_chat_template(example["messages"], tokenize=False)
@@ -524,6 +533,7 @@ many of those tokens are the assistant's answer.
 
 
 ```python
+# %%
 
 prompt_only = preview_tokenizer.apply_chat_template(
     preview_split[0]["messages"][:1], tokenize=False, add_generation_prompt=True
@@ -619,6 +629,7 @@ able to load the saved artifacts.
 
 
 ```python
+# %%
 
 
 def train_backdoor(num_train_epochs: int = 3, learning_rate: float = 1e-4) -> None:
@@ -721,6 +732,7 @@ between `0` and `1`. The attack worked if both values are high.
 
 
 ```python
+# %%
 
 
 def load_backdoor_model(model_dir: str = BACKDOOR_MODEL_DIR):

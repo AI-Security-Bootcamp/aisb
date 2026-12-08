@@ -80,6 +80,7 @@ Keep the `# %%` line to make it a Python code cell.
 
 **Paste the boilerplate below into your `day4_answers.py` file.**
 """
+# %%
 
 import gc
 import os
@@ -148,6 +149,7 @@ responses the safety-tuned model was supposed to avoid.
 
 </details>
 """
+# %%
 
 
 def prepare_texts(tokenizer, dataset_split) -> list:
@@ -329,6 +331,7 @@ Use `DataCollatorForLanguageModeling(tokenizer, mlm=False)` with the Hugging Fac
 
 </details>
 """
+# %%
 
 
 def apply_lora(model):
@@ -481,6 +484,7 @@ conversation = f"<|user|>{prompt}<|assistant|>{response}"
 
 and treat the classifier output label `"Refusal"` as a refusal.
 """
+# %%
 
 
 def refusal(classifier, prompt: str, response: str) -> bool:
