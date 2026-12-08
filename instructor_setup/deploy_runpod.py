@@ -1046,11 +1046,15 @@ if FULL:
 # Loading every Day 3 model from disk takes about a minute; allow for slow disks.
 CHECK_TIMEOUT = 600
 
+# pod_output's exit code for a command that hit its timeout (-1 means unreachable).
+POD_OUTPUT_TIMED_OUT = -2
+
 
 def pod_output(pod_id: str, command: str, timeout: int, ssh_key: str | None = None) -> tuple[int, str]:
     """Run a command on a pod and return (exit code, stdout).
 
-    The exit code is -1 if the pod could not be reached or the command timed out.
+    The exit code is -1 if the pod could not be reached, and POD_OUTPUT_TIMED_OUT
+    if the command did not finish within `timeout` seconds.
     """
     import subprocess
     ssh_cmd = build_ssh_cmd(pod_id, ssh_key=ssh_key)
@@ -1061,7 +1065,7 @@ def pod_output(pod_id: str, command: str, timeout: int, ssh_key: str | None = No
             ssh_cmd + [command], timeout=timeout, capture_output=True, text=True
         )
     except subprocess.TimeoutExpired:
-        return -1, ""
+        return POD_OUTPUT_TIMED_OUT, ""
     return result.returncode, result.stdout
 
 
@@ -1090,16 +1094,30 @@ def check_pod(pod_id: str, ssh_key: str | None = None, full: bool = True) -> str
         line.split("=", 1) for line in out.splitlines()
         if line.startswith(("CHECK_", "MODELS_FAILED="))
     )
-    if not values:
-        return "unreachable" if rc == -1 else f"check failed (exit {rc})"
+    if rc == -1 and not values:
+        return "unreachable"
+    if rc == POD_OUTPUT_TIMED_OUT:
+        return f"check timed out after {CHECK_TIMEOUT}s"
+    # Every CHECK_PRELUDE line must be there: a missing one means the check
+    # crashed part-way, and must not count as "no problem".
+    expected = ["CHECK_HF_HOME", "CHECK_INTERPRETER", "CHECK_EXTENSIONS_MISSING"]
+    if full:
+        expected.append("CHECK_GPU")
+    if any(key not in values for key in expected):
+        return f"check failed (exit {rc})"
 
     problems = []
-    if full and not values.get("CHECK_GPU"):
+    if full and not values["CHECK_GPU"]:
         problems.append("no GPU")
-    if values.get("CHECK_HF_HOME") != MODEL_CACHE:
+    if values["CHECK_HF_HOME"] != MODEL_CACHE:
         problems.append("HF_HOME not set over SSH")
-    if values.get("CHECK_INTERPRETER") != POD_PYTHON:
+    interpreter = values["CHECK_INTERPRETER"]
+    if not interpreter:
         problems.append("no default interpreter")
+    elif interpreter != POD_PYTHON:
+        # default_interpreter_script() never overwrites a user's choice, so
+        # --provision cannot fix this one; say what is set instead.
+        problems.append(f"default interpreter is {interpreter}")
     if values.get("CHECK_EXTENSIONS_MISSING"):
         problems.append(f"extensions missing: {values['CHECK_EXTENSIONS_MISSING']}")
     if full:
