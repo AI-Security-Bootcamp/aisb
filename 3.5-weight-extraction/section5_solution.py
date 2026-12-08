@@ -30,6 +30,7 @@ If you see a code snippet here in the instruction file, copy-paste it into your 
 
 **Start by pasting the code below in your day3_answers.py file.**
 """
+# %%
 
 import sys
 from pathlib import Path
@@ -67,6 +68,7 @@ spectrum and compare your estimate with `hidden_dim`.
 
 Reference: NumPy's [`linalg.svd`](https://numpy.org/doc/stable/reference/generated/numpy.linalg.svd.html).
 """
+# %%
 
 
 def blackbox(d: int, size: int = 1000) -> np.ndarray:
@@ -187,8 +189,6 @@ applying NumPy operations. No gradients are needed for this attack.
 </details>
 
 """
-
-
 # %%
 if TYPE_CHECKING:
     import torch
@@ -374,6 +374,7 @@ invertible linear transformation of the hidden coordinates.
 The extracted and true weights satisfy `W_extracted @ G ≈ W_true`.
 `compare_weights` finds `G` by least squares and measures the alignment error.
 """
+# %%
 
 
 def extract_weights(

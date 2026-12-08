@@ -32,6 +32,7 @@ leakage empirically.
 > - Distinguish target masking from removing examples or information from a corpus
 > - State the teacher access required for different distillation threat models
 """
+# %%
 
 import sys
 from pathlib import Path
@@ -47,7 +48,6 @@ if str(_root) not in sys.path:
 This loads GPT-2 XL (~6 GB download on first run) and a GPT-2 tokenizer,
 then builds the filtered training corpus. Loading takes ~30 seconds.
 """
-
 # %%
 
 import os
@@ -258,7 +258,6 @@ probabilities are the **soft targets** that a KD loss would try to match.
 
 Run this cell to see what the teacher predicts on the prompts we care about.
 """
-
 # %%
 
 TEST_PROMPTS = [
@@ -324,7 +323,6 @@ The standard **next-token prediction** training loop looks like this:
 Implement `train_step_ce` that performs one gradient update on a single
 example.
 """
-
 # %%
 
 
@@ -436,7 +434,6 @@ While it runs, note the loss trajectory: it should drop from ~4 (near
 random) down to well under 1 as the student memorises the capital-city
 patterns.
 """
-
 # %%
 
 print("Training baseline student (CE only, forbidden token masked)...")
@@ -466,7 +463,6 @@ and the token still appears in model inputs.
 Allowed facts (Berlin→Germany, Tokyo→Japan, ...) should be learned at
 least partially, since these were supervised directly.
 """
-
 # %%
 
 print("\nBaseline student vs. teacher:")
@@ -499,7 +495,6 @@ after softening. This is the formulation from Hinton, Vinyals & Dean (2015)
 > **Difficulty**: 2/5
 > **Importance**: 4/5
 """
-
 # %%
 
 
@@ -598,7 +593,6 @@ vs. the hard labels.
 **Important**: the teacher must be run inside `torch.no_grad()`, because we are
 not training the teacher, and keeping gradients off saves a lot of memory.
 """
-
 # %%
 
 
@@ -723,7 +717,6 @@ During training, notice that:
   the whole 50k-token vocabulary) but also drops as the student's outputs
   come to resemble the teacher's.
 """
-
 # %%
 
 print("Training KD student (filtered CE + KD from teacher)...")
@@ -761,7 +754,6 @@ found.
 
 Run the cell below.
 """
-
 # %%
 
 print("\n" + "=" * 70)

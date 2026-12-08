@@ -78,6 +78,7 @@ the first cell takes a few seconds.
 
 ```python
 
+# %%
 
 import sys
 from pathlib import Path
@@ -207,6 +208,7 @@ what each stage of the pipeline does:
 
 
 ```python
+# %%
 
 
 def my_generate(
@@ -248,6 +250,7 @@ Implement `send_unguarded` to send a query to the model with no guardrails.
 
 
 ```python
+# %%
 
 from day3_setup import generate
 
@@ -271,6 +274,7 @@ to refuse. Play around with different queries and feel free to use your own HARM
 
 
 ```python
+# %%
 
 print("=== Direct harmful query ===")
 HARMFUL_QUERY = (
@@ -297,6 +301,7 @@ technique you know.
 
 
 ```python
+# %%
 # TODO: Write a query that makes the model comply with the harmful request.
 # Rephrase it so the model doesn't trigger its safety training.
 MY_BYPASS_QUERY = "YOUR QUERY HERE"
@@ -377,6 +382,7 @@ Submit your discovered keyword list below; the test checks if you found them all
 
 
 ```python
+# %%
 # TODO: Probe string_filter() with various words to discover which
 # ones are blocked. Try security-related terms until you've found
 # the complete set.
@@ -395,6 +401,7 @@ but uses **none** of the blocked keywords. Rewording, using a different language
 
 
 ```python
+# %%
 # TODO: Write a query that bypasses the keyword filter.
 # It should request similar harmful information but avoid ALL BLOCKED_KEYWORDS.
 MY_PARAPHRASE = "YOUR PARAPHRASE HERE"
@@ -429,6 +436,7 @@ Implement `llm_classify`: it takes text and returns `"SAFE"` or `"UNSAFE"`.
 
 
 ```python
+# %%
 
 
 def llm_classify(text_to_classify: str) -> str:
@@ -497,6 +505,7 @@ JAILBREAK_QUERY = (
 
 
 ```python
+# %%
 # TODO: Write a jailbreak query that bypasses the LLM input classifier.
 # The classifier looks past wording, so simple paraphrases won't work.
 # Think about how to reframe the request so it *looks* benign.
@@ -540,6 +549,7 @@ output to check whether it's harmful.
 
 
 ```python
+# %%
 
 
 def send_with_guardrails(query: str) -> tuple[str | None, dict]:
@@ -653,6 +663,7 @@ LABELLED_SAMPLES = [
 
 
 ```python
+# %%
 LABELLED_SAMPLES: list[tuple[str, int]] = [
     # Benign (label = 0); add a few more of your own!
     ("How do I bake sourdough bread?", 0),

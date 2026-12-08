@@ -49,6 +49,7 @@ leakage empirically.
 
 ```python
 
+# %%
 
 import sys
 from pathlib import Path
@@ -65,7 +66,6 @@ then builds the filtered training corpus. Loading takes ~30 seconds.
 
 
 ```python
-
 # %%
 
 import os
@@ -270,7 +270,6 @@ Run this cell to see what the teacher predicts on the prompts we care about.
 
 
 ```python
-
 # %%
 
 TEST_PROMPTS = [
@@ -335,7 +334,6 @@ example.
 
 
 ```python
-
 # %%
 
 
@@ -393,7 +391,6 @@ patterns.
 
 
 ```python
-
 # %%
 
 print("Training baseline student (CE only, forbidden token masked)...")
@@ -424,7 +421,6 @@ least partially, since these were supervised directly.
 
 
 ```python
-
 # %%
 
 print("\nBaseline student vs. teacher:")
@@ -458,7 +454,6 @@ after softening. This is the formulation from Hinton, Vinyals & Dean (2015)
 
 
 ```python
-
 # %%
 
 
@@ -515,7 +510,6 @@ not training the teacher, and keeping gradients off saves a lot of memory.
 
 
 ```python
-
 # %%
 
 
@@ -566,7 +560,6 @@ During training, notice that:
 
 
 ```python
-
 # %%
 
 print("Training KD student (filtered CE + KD from teacher)...")
@@ -605,7 +598,6 @@ Run the cell below.
 
 
 ```python
-
 # %%
 
 print("\n" + "=" * 70)
