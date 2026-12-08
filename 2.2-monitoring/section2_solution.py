@@ -28,19 +28,20 @@ separate VM that already has Docker, the `.venv-day2` environment and `~/aisb/.e
 
 The instructors will give you the VM's IP address. Connect with VS Code Remote-SSH as in
 the [Day 0 setup guide](../day0-setup/README.md#connecting-to-your-runpod-machine), using
-a **second** SSH config entry with your usual SSH key:
+a **second** SSH config entry with your usual SSH key. It is your Day 0 entry with a new
+name and IP address, and without the `Port` line (the VM uses the default port, 22):
 
 ```
 Host aisb-day2
     HostName {ip}
-    User participant
+    User root
     IdentityFile {private-key-path}
     IdentitiesOnly yes
     PasswordAuthentication no
     StrictHostKeyChecking accept-new
 ```
 
-Open `~/aisb`, select the `.venv-day2/bin/python` interpreter, and set up git before you
+Open `~/aisb` (that is, `/root/aisb`; on the RunPod machine the repo is in `/workspace/aisb`), select the `.venv-day2/bin/python` interpreter, and set up git before you
 commit:
 
 ```bash
