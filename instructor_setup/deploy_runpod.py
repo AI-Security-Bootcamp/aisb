@@ -867,6 +867,141 @@ def clone_repo(
     return True
 
 
+# Where --reset moves the uncommitted work it finds in a pod's clone. On the
+# volume, next to the clone, so it survives a pod restart.
+RESET_BACKUP_DIR = "/workspace/previous-work"
+GIT_MAIN_BRANCH = "main"
+
+# Pod-side bash for --reset: hand a used pod over to a new day or a new pair.
+# It expects $repo, $backup_root and $main to be set (see reset_pod_script).
+# Nothing is deleted: uncommitted work is moved aside and commits stay on a
+# branch. The Hugging Face token is deliberately left alone.
+RESET_SCRIPT = r"""
+set -euo pipefail
+stamp=$(date -u +%Y%m%d-%H%M%S)
+
+have_repo=false
+if [ -d "$repo/.git" ] && git -C "$repo" rev-parse HEAD >/dev/null 2>&1; then
+    have_repo=true
+    # Fetch first, so an unreachable GitHub fails the reset before it has
+    # stopped or moved anything.
+    git -C "$repo" fetch -q origin "$main"
+fi
+
+# 1. Stop leftover Python processes (notebook kernels, training runs): they
+#    keep their GPU memory until they exit. Match on the executable, because
+#    PyTorch renames its process. Spare the Jupyter server: the browser
+#    fallback needs it and nothing restarts it.
+pids=()
+for exe in /proc/[0-9]*/exe; do
+    pid=${exe#/proc/}
+    pid=${pid%/exe}
+    case "$(readlink "$exe" 2>/dev/null || true)" in
+        */python*) ;;
+        *) continue ;;
+    esac
+    cmdline=$(tr '\0' ' ' 2>/dev/null < "/proc/$pid/cmdline" || true)
+    if [[ "$cmdline" =~ jupyter[-_\ ]?(lab|server|notebook) ]]; then
+        continue
+    fi
+    pids+=("$pid")
+done
+if [ "${#pids[@]}" -gt 0 ]; then
+    kill "${pids[@]}" 2>/dev/null || true
+    sleep 5
+    kill -9 "${pids[@]}" 2>/dev/null || true
+fi
+echo "    Stopped ${#pids[@]} leftover Python process(es)"
+if command -v nvidia-smi >/dev/null 2>&1; then
+    used=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader | paste -sd, - || true)
+    echo "    GPU memory still in use: ${used:-unknown}"
+fi
+
+if ! $have_repo; then
+    echo "    No clone at $repo yet; nothing to reset there"
+    exit 0
+fi
+cd "$repo"
+
+# 2. Move uncommitted work out of the clone. Untracked files and folders
+#    (answer files, saved models) are moved; edited or staged tracked files
+#    are copied, and step 4 restores the originals. Ignored files stay put.
+backup="$backup_root/$stamp"
+saved=0
+while IFS= read -r -d '' path; do
+    path=${path%/}
+    mkdir -p "$backup/$(dirname "$path")"
+    mv "$path" "$backup/$path"
+    saved=$((saved + 1))
+done < <(git ls-files --others --exclude-standard --directory --no-empty-directory -z)
+while IFS= read -r -d '' path; do
+    [ -e "$path" ] || continue
+    mkdir -p "$backup/$(dirname "$path")"
+    cp -p "$path" "$backup/$path"
+    saved=$((saved + 1))
+done < <(git diff --name-only -z HEAD)
+if [ "$saved" -gt 0 ]; then
+    echo "    Moved $saved uncommitted item(s) to $backup"
+fi
+
+# 3. Keep local commits reachable. A branch of their own already does that;
+#    commits made on main, or on a detached HEAD, get a branch here.
+branch=$(git symbolic-ref -q --short HEAD || true)
+if ! git merge-base --is-ancestor HEAD "origin/$main" 2>/dev/null; then
+    if [ -z "$branch" ] || [ "$branch" = "$main" ]; then
+        branch="previous-work-$stamp"
+        git branch "$branch" HEAD
+    fi
+    echo "    Local commits kept on branch '$branch'"
+fi
+
+# 4. Return the clone to the latest main, with no author identity, so the
+#    next pair's commits are not made under the previous pair's names.
+git reset -q --hard
+git checkout -q -B "$main" "origin/$main"
+git config --unset-all user.name || true
+git config --unset-all user.email || true
+git config --global --unset-all user.name 2>/dev/null || true
+git config --global --unset-all user.email 2>/dev/null || true
+echo "    Clone is on $main at $(git rev-parse --short HEAD); git identity cleared"
+"""
+
+
+def reset_pod_script(repo_dir: str = GIT_CLONE_DIR) -> str:
+    """The bash that --reset runs on a pod: RESET_SCRIPT with its variables set."""
+    # The remote login shell may not be bash, and RESET_SCRIPT uses bash
+    # arrays and process substitution, so hand it to bash explicitly. The
+    # quoted heredoc delimiter keeps the local shell from expanding anything.
+    return (
+        "bash <<'RESET_SCRIPT_EOF'\n"
+        f"repo={repo_dir}\n"
+        f"backup_root={RESET_BACKUP_DIR}\n"
+        f"main={GIT_MAIN_BRANCH}\n"
+        f"{RESET_SCRIPT}"
+        "RESET_SCRIPT_EOF\n"
+    )
+
+
+def reset_pod(pod_id: str, repo_dir: str = GIT_CLONE_DIR, ssh_key: str | None = None) -> bool:
+    """Hand a used pod over to a new day or a new pair (--provision --reset).
+
+    Stops leftover Python processes, moves uncommitted work in the clone to
+    RESET_BACKUP_DIR, and returns the clone to the latest main with no git
+    identity. Needs the git key on the pod (it fetches), so call it after
+    install_git_key. Safe to re-run: a clean pod has nothing to stop or move.
+    """
+    import subprocess
+    try:
+        rc = pod_exec(pod_id, reset_pod_script(repo_dir), timeout=CLONE_TIMEOUT, ssh_key=ssh_key)
+    except subprocess.TimeoutExpired:
+        print(f"    TIMED OUT resetting the pod after {CLONE_TIMEOUT}s", file=sys.stderr)
+        return False
+    if rc != 0:
+        print(f"    FAILED to reset the pod (exit {rc})", file=sys.stderr)
+        return False
+    return True
+
+
 def say(message: str, out_file: str | None = None, error: bool = False) -> None:
     """Print a progress line, or append it to out_file when output is captured."""
     if out_file is not None:
@@ -1568,6 +1703,7 @@ def provision_pods(
     ssh_key: str | None = None,
     days: list[str] | None = None,
     parallel: bool = True,
+    reset: bool = False,
 ) -> None:
     """Clone the repo onto every pod, then run setup_pod.sh on every pod.
 
@@ -1582,6 +1718,9 @@ def provision_pods(
 
     Phase 2 runs on every pod at once when there is more than one (parallel),
     which keeps a 12-pod fleet to a few minutes instead of about an hour.
+
+    With reset=True, phase 1 first runs reset_pod on each pod, for a fleet that
+    is being handed over to a new day or a new pair.
     """
     import subprocess
 
@@ -1614,6 +1753,10 @@ def provision_pods(
         if not install_git_key(pod["id"], git_private_key, ssh_key=ssh_key):
             unreachable_pods.append(pod)
             phase1_status[pod["id"]] = "git key install failed"
+            continue
+        if reset and not reset_pod(pod["id"], ssh_key=ssh_key):
+            unreachable_pods.append(pod)
+            phase1_status[pod["id"]] = "reset failed"
             continue
         if clone_repo(pod["id"], ssh_key=ssh_key):
             cloned_pods.append(pod)
@@ -1690,9 +1833,12 @@ def provision_pods(
         key_flags = f" --ssh-key {ssh_key}" if ssh_key else ""
         git_flags = f" --git-private-key {git_private_key}" if git_private_key else ""
         day_flags = "".join(f" --day {d}" for d in days) if days else ""
+        # Repeat --reset: a pod whose reset failed still needs one, and
+        # re-running it on a pod that was already reset changes nothing.
+        reset_flag = " --reset" if reset else ""
         print(f"\n{'='*70}")
         print(f"  {len(unreachable_pods)} pod(s) still need provisioning. Resume with:")
-        print(f"\n    python {Path(__file__).name} --provision {ids}{key_flags}{git_flags}{day_flags}\n")
+        print(f"\n    python {Path(__file__).name} --provision {ids}{key_flags}{git_flags}{day_flags}{reset_flag}\n")
         print(f"{'='*70}", flush=True)
 
 
@@ -1885,6 +2031,16 @@ def main():
              "--day 1 for the lightweight API-only setup.",
     )
     parser.add_argument(
+        "--reset",
+        action="store_true",
+        help="With --provision: hand used pods over to a new day or a new pair "
+             "before setting them up. Stops leftover Python processes (they "
+             "hold GPU memory), moves uncommitted work in the clone to "
+             f"{RESET_BACKUP_DIR}/<timestamp>/, and returns the clone to the "
+             "latest main with no git identity; local commits stay on a "
+             "branch. Do not use it on a pod a pair is working on.",
+    )
+    parser.add_argument(
         "--pod",
         type=str,
         action="append",
@@ -2018,6 +2174,11 @@ def main():
     if "2" in (args.days or []):
         print("Error: Day 2 runs on GCP VMs, not RunPod pods (its sandboxes need Docker). "
               "Use instructor_setup/deploy_gcp.py --day 2.", file=sys.stderr)
+        sys.exit(1)
+
+    # --reset only makes sense on pods that exist, and it fetches from GitHub.
+    if args.reset and not (args.provision and args.git_private_key):
+        print("Error: --reset needs --provision and --git-private-key.", file=sys.stderr)
         sys.exit(1)
 
     if args.git_private_key:
@@ -2180,10 +2341,16 @@ def main():
                 "for and listed, not cloned or set up.",
                 file=sys.stderr,
             )
+        if args.reset:
+            print(
+                "  --reset: stopping leftover Python processes and returning "
+                f"each clone to {GIT_MAIN_BRANCH}; uncommitted work goes to "
+                f"{RESET_BACKUP_DIR}/."
+            )
         # --all (only meaningful for --test-solutions) forces full setup here.
         setup_days = None if args.all else args.days
         provision_pods(target_pods, args.git_private_key, ssh_key=ssh_key, days=setup_days,
-                       parallel=args.parallel)
+                       parallel=args.parallel, reset=args.reset)
         return
 
     # ── Create ──

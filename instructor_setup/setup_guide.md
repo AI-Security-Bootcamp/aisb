@@ -229,12 +229,18 @@ fine-tuning sections; raise `--section-timeout` accordingly.
 
 ### Re-use the Day 3 fleet
 
-Updates every pod's clone and installs Day 4's packages, whatever the pod was
-set up for before.
+Installs Day 4's packages on every pod, whatever it was set up for before.
+`--reset` clears what Day 3 left behind, so a pod can go to a different pair:
+it stops leftover Python processes (they hold GPU memory), moves uncommitted
+work to `/workspace/previous-work/` on the pod, and returns the clone to the
+latest `main` with no git identity. Commits stay on their branch and the
+Hugging Face login is kept.
+
+Run it before the pairs connect: `--reset` stops whatever is running on the pod.
 
 ```bash
 python instructor_setup/deploy_runpod.py \
-    --provision --day 4 \
+    --provision --reset --day 4 \
     --ssh-key ~/.ssh/aisb_key \
     --git-private-key ~/.ssh/aisb_key
 ```
