@@ -113,7 +113,28 @@ A solution file is a sequence of **top-level statements** parsed in order:
 - **Top-level triple-quoted strings** → rendered as Markdown prose in the instructions.
 - **Everything else** (imports, functions, variable assignments, etc.) → rendered inside fenced ```python``` code blocks.
 
-Adjacent code statements are merged into one code block. A new triple-quoted string starts a new Markdown section. Use `# %%` cell markers to visually separate sections (they are ignored by the build).
+Adjacent code statements are merged into one code block. A new triple-quoted string starts a new Markdown section.
+
+### Cell markers (`# %%`)
+
+Participants paste each code block into their answer file and run it cell by cell in VS Code, so the `# %%` lines in the *generated instructions* decide what one cell is. A pasted block without a leading `# %%` merges into the previous cell.
+
+The build keeps a `# %%` line only when it sits directly above an ordinary code statement:
+
+| `# %%` placed directly above… | In the instructions |
+|---|---|
+| an ordinary statement (import, assignment, call, non-test `def`) | **kept** |
+| a prose string | dropped |
+| a `test_*` function | dropped |
+| a top-level `if "SOLUTION":`, `if "TEST_FIXTURE":`, `if "SKIP":` or `if "REFERENCE_ONLY":` block | dropped |
+
+So follow these rules:
+
+- **Start every code block with a marker.** Put `# %%` on the line directly after the closing `"""` of each prose string that is followed by code. A `# %%` above the prose string is fine for navigating the solution file, but it does not reach the instructions.
+- **Make each cell one step.** Inside a longer block, add `# %%` so that a participant can re-run one step without repeating another:
+  - the function participants implement, together with its test call;
+  - a slow run (model calls, Docker, training), in its own cell after the tests;
+  - analysis, plots, or inspection calls participants may tweak and re-run, in their own cell.
 
 ### Solution markers
 
@@ -175,7 +196,7 @@ instead; Day 0 setup exercises use `Exercise 0.E` because Day 0 has no numbered 
 2. **Setup section** — imports, shared constants, API clients, utility functions
 3. **Content sections** — each introduced with `## Section Name` (plain text, no leading emoji digit — see below), containing explanatory prose and exercises
 4. **Summary section** — key takeaways (bulleted list) and further reading (linked list)
-5. Use `# %%` cell markers between logical sections for readability
+5. Use `# %%` cell markers so every code block in the instructions starts a cell, and each cell is one step (see "Cell markers" above)
 
 ### Section and exercise headers
 
@@ -272,6 +293,7 @@ Example skeleton:
 
 Explanation of what participants should do.
 """
+# %%
 
 
 def do_the_thing(data: list[int]) -> int:
@@ -369,7 +391,7 @@ Before submitting a solution file, verify:
 - [ ] Exercises use `### Exercise D.S.E: Title` format
 - [ ] Exercises have difficulty and importance ratings
 - [ ] File ends with a Summary section (key takeaways + further reading)
-- [ ] `# %%` cell markers separate logical sections
+- [ ] Every code block in the generated `*_instructions.md` starts with `# %%`, and slow runs are in their own cell
 
 **Exercises**
 - [ ] Every code exercise has a clear docstring explaining the task

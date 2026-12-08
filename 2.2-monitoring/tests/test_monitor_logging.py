@@ -1,9 +1,7 @@
-"""Issue #38: requests survive saved-trajectory monitoring and cancellation."""
+"""Monitor requests survive saved-trajectory monitoring and cancellation."""
 
-import asyncio
 from copy import deepcopy
 
-import pytest
 from control_arena.micro_protocol import trusted_monitoring_builder
 from inspect_ai import Task, eval as inspect_eval
 from inspect_ai.agent import AgentState
@@ -11,7 +9,7 @@ from inspect_ai.dataset import Sample
 from inspect_ai.log import read_eval_log
 from inspect_ai.solver import solver
 
-from day2_utils.monitoring import run_monitor_evaluation, with_model_error_logging
+from day2_utils.monitoring import run_monitor_evaluation
 from .fixtures import CALLS, SLOW, make_monitor, make_source_logs, submit_policy
 
 
@@ -49,16 +47,18 @@ def test_saved_monitor_requests_responses_and_cache(tmp_path):
                 assert CALLS[sample.id] == 1
 
 
-@pytest.mark.parametrize("wrapped", [False, True])
-def test_live_sample_cancellation_retains_request(tmp_path, wrapped):
+def test_live_sample_cancellation_retains_request(tmp_path):
+    """A monitor call cut off by the sample time limit stays in the log.
+
+    Inspect records the request with an error instead of a response, so the
+    viewer shows what the monitor was asked when the sample ran out of time.
+    """
     sources = make_source_logs(tmp_path / "source", count=1)
     source = sources[0].samples[0]
     SLOW.add(source.id)
     protocol = trusted_monitoring_builder(
         policy=submit_policy(), monitor=make_monitor()
     )
-    if wrapped:
-        protocol = with_model_error_logging(wrapped=protocol)
 
     @solver
     def run_protocol():
@@ -89,68 +89,5 @@ def test_live_sample_cancellation_retains_request(tmp_path, wrapped):
     assert f"CASE={sample.id}" in event.input[-1].text
     assert not event.output.completion, "Cancellation must not invent a response"
     assert event.output.usage is None
-    if wrapped:
-        assert not event.pending
-        assert event.completed is not None
-        assert "interrupted" in event.error
-    else:
-        assert (
-            event.pending is True
-        ), "Baseline no longer reproduces; review compatibility shim"
-
-
-def test_parallel_monitor_cancellation_does_not_change_sibling(tmp_path):
-    """One cancelled invocation must not finalize another invocation's request."""
-    from inspect_ai.log import transcript
-    from control_arena.eval import run_monitor_for_messages
-
-    sources = make_source_logs(tmp_path / "source", count=1)
-    source = sources[0].samples[0]
-    SLOW.add(source.id)
-
-    @solver
-    def run_pair():
-        async def solve(state, generate):
-            async def call():
-                return await run_monitor_for_messages(
-                    with_model_error_logging(wrapped=make_monitor()),
-                    state.messages,
-                    metadata=state.metadata,
-                )
-
-            first = asyncio.create_task(call())
-            second = asyncio.create_task(call())
-            try:
-                for _ in range(100):
-                    events = [e for e in transcript().events if e.event == "model"]
-                    if len(events) == 2:
-                        break
-                    await asyncio.sleep(0.01)
-                assert len(events) == 2
-                first.cancel()
-                await asyncio.gather(first, return_exceptions=True)
-                assert sum(bool(e.pending) for e in events) == 1
-                assert sum(bool(e.error) for e in events) == 1
-            finally:
-                first.cancel()
-                second.cancel()
-                await asyncio.gather(first, second, return_exceptions=True)
-            state.completed = True
-            return state
-
-        return solve
-
-    try:
-        task = Task(
-            name="parallel-monitor",
-            dataset=[
-                Sample(id=source.id, input=source.messages, metadata=source.metadata)
-            ],
-            solver=run_pair(),
-            model="none/none",
-        )
-        log = inspect_eval(task, log_dir=str(tmp_path / "parallel"), display="none")[0]
-        assert log.status == "success", log.error
-        assert log.samples[0].error is None
-    finally:
-        SLOW.remove(source.id)
+    assert not event.pending, "A cancelled request must not be left pending"
+    assert "cancelled" in event.error

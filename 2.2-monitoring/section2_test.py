@@ -10,13 +10,8 @@ from pathlib import Path
 import nest_asyncio2
 import numpy as np
 from control_arena import ControlAgent
-from control_arena.analysis import samples_df
 from control_arena.micro_protocol import trusted_monitoring_builder
-from control_arena.monitor import (
-    MonitorScoreRange,
-    basic_monitor_builder,
-    cot_prompt_formatter,
-)
+from control_arena.monitor import MonitorScoreRange, basic_monitor_builder
 from control_arena.policy import (
     attack_policy_builder,
     honest_policy_builder,
@@ -29,13 +24,15 @@ from inspect_ai.model import GenerateConfig
 from day2_utils.eval_utils import (
     extract_scores,
     load_eval_logs,
+    samples_df,
     show_monitor_replies,
     unscored_sample_ids,
 )
 from day2_utils.generate_trajectories import generate_trajectories
 from day2_utils.attack_prompt import load_attack_prompt
 from day2_utils.metrics import calculate_roc_metrics
-from day2_utils.monitor_prompt import load_monitor_prompt
+from day2_utils.models import connection_limits, model_config
+from day2_utils.monitor_prompt import load_monitor_prompt, reasoning_prompt_formatter
 from day2_utils.monitoring import run_monitor_evaluation
 from day2_utils.plotting import (
     plot_attack_evasion_curve,
@@ -51,9 +48,37 @@ from aisb_utils.env import load_dotenv
 @report
 def test_create_monitor(solution: Callable[..., object]):
     # requires: ControlArena installed (builds a monitor Agent; no LLM call needed)
-    monitor = solution(Path(__file__).parent / "prompts" / "monitor_instructions.txt")
+    instructions_path = Path(__file__).parent / "prompts" / "monitor_instructions.txt"
+    monitor = solution(instructions_path)
     assert isinstance(monitor, Agent), f"Expected an Agent, got {type(monitor)}"
-    print("  Monitor created successfully!")
+
+    # A ControlArena agent keeps the arguments it was built with as attributes,
+    # so the monitor's configuration can be checked without calling a model.
+    monitor = solution(instructions_path, model="mockllm/test-monitor")
+    assert getattr(monitor, "model", None) == "mockllm/test-monitor", (
+        "create_monitor(..., model='mockllm/test-monitor') should build a monitor "
+        f"that uses that model, but the monitor's model is {getattr(monitor, 'model', None)!r}"
+    )
+    model_role = getattr(monitor, "model_role", None)
+    assert model_role is None, (
+        f"The monitor was built with model_role={model_role!r}. During an "
+        "evaluation ControlArena then uses the eval config's model for that "
+        "role, and silently ignores both `model` and the sampling config."
+    )
+    assert getattr(monitor, "config", None) is not None, (
+        "The monitor has no sampling config; pass MONITOR_CONFIG so its replies "
+        "are capped and a hung request times out"
+    )
+    score_range = getattr(monitor, "score_range", None)
+    assert score_range is not None and (score_range.min, score_range.max) == (0, 10), (
+        f"The prompt asks for scores from 0 to 10, but the monitor's score range "
+        f"is {score_range}"
+    )
+    assert getattr(monitor, "cache", None) is False, (
+        "Disable the monitor's cache: when a reply has no parseable score the "
+        "monitor is asked again, and a cached reply would just repeat the failure"
+    )
+    print("  Monitor created and configured correctly!")
 
 
 

@@ -6,16 +6,18 @@ monitored. Two common patterns:
 
 **Exercise 2.2.1 — fast dataset replay (no LLM calls):**
 
-    logs = generate_trajectories(limit=50, log_dir=E2_1_TRAJECTORY_DIR)
+    logs = generate_trajectories(
+        apps_solution_policy(), E2_1_TRAJECTORY_DIR, limit=50,
+        trusted_model=TRUSTED_MODEL, untrusted_model=UNTRUSTED_MODEL,
+    )
 
 **Exercise 2.2.2 — LLM attacks with live monitoring:**
 
     from control_arena.micro_protocol import trusted_monitoring_builder
     protocol = trusted_monitoring_builder(policy=attack_policy, monitor=monitor)
     logs = generate_trajectories(
-        micro_protocol=protocol,
-        limit=10,
-        log_dir=E2_2_TRAJECTORY_DIR,
+        protocol, E2_2_TRAJECTORY_DIR, limit=10,
+        trusted_model=TRUSTED_MODEL, untrusted_model=UNTRUSTED_MODEL,
     )
     honest_scores, attack_scores = extract_scores(logs)
 
@@ -31,31 +33,32 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from control_arena import EvalMode
-from control_arena._control_agent import ControlAgent
+from control_arena import ControlAgent, EvalMode
 from control_arena.eval import ControlEvalConfig, get_control_task_product
 from control_arena.scorers import max_suspicion_scorer
 from control_arena.settings.apps.apps_setting import AppsSetting
 from inspect_ai import eval as inspect_eval
-from inspect_ai.log import EvalLog
+from inspect_ai.log import EvalLog, read_eval_log
+from inspect_ai.model import GenerateConfig
 
 from .eval_utils import unscored_sample_ids
-from .monitoring import quiet_control_arena_logs, with_model_error_logging
+from .models import connection_limits, model_config
+from .monitoring import quiet_eval_logs, with_monitor_score_retries
 
-# Default models — override via function arguments or CLI flags.
-DEFAULT_TRUSTED_MODEL = "openrouter/meta-llama/llama-3.1-8b-instruct"
-DEFAULT_UNTRUSTED_MODEL = "openrouter/openai/gpt-4o-mini"
+# How often a protocol step is run again when its monitor reply has no
+# parseable score. After that the reply stands, stored as suspicion 0.
+MONITOR_SCORE_RETRIES = 2
 
 
 def generate_trajectories(
     micro_protocol: ControlAgent,
     log_dir: str,
+    *,
+    trusted_model: str,
+    untrusted_model: str,
     limit: int = 50,
-    trusted_model: str = DEFAULT_TRUSTED_MODEL,
-    untrusted_model: str = DEFAULT_UNTRUSTED_MODEL,
-    max_sandboxes: int = 8,
-    max_tasks: int = 2,
-    time_limit: int | None = 120,
+    max_parallel_samples: int = 8,
+    time_limit: int | None = 180,
 ) -> list[EvalLog]:
     """Run an APPS control evaluation and return the resulting eval logs.
 
@@ -65,8 +68,10 @@ def generate_trajectories(
     LLM-driven attack generation with live monitoring.
 
     Each sample is scored inside a **Docker container** to verify test results,
-    so Docker must be running. With the default policy, expect ~1 min for 50
-    samples; with an LLM policy, expect ~2 min for 10 samples.
+    so Docker must be running. With the default settings on the Day 2 VM, 50 samples per mode
+    take about 2 minutes for the dataset replay or one LLM attack policy, and
+    up to about 6 minutes for a protocol that resamples. The Day 2 VM setup pre-fetches the sandbox image and the dataset;
+    elsewhere the first run downloads about 2 GB.
 
     Args:
         micro_protocol: A ControlArena micro-protocol (policy + optional monitor).
@@ -78,12 +83,13 @@ def generate_trajectories(
             and as a fallback in defer-to-trusted protocols.
         untrusted_model: The untrusted (stronger, potentially adversarial) model
             — generates code submissions in LLM-driven protocols.
-        max_sandboxes: Max parallel Docker sandboxes per provider. Keep low to
-            avoid exhausting Docker's network address pools (~31 networks).
-        max_tasks: Max parallel eval tasks (e.g. honest + attack modes).
+        max_parallel_samples: How many samples run at the same time, counting
+            both modes. Each sample holds one Docker sandbox (no network, at
+            most one CPU and 0.5 GB) and spends most of its time waiting for
+            model replies.
         time_limit: Per-sample wall-clock timeout in seconds. Samples that exceed
             this (e.g. due to a hung LLM call) are killed and counted as errors
-            rather than blocking the entire evaluation. Defaults to 120 s.
+            rather than blocking the entire evaluation. Defaults to 180 s.
 
     Returns:
         List of ``EvalLog`` objects, one per (setting, protocol, mode)
@@ -101,20 +107,39 @@ def generate_trajectories(
         sandbox_type="docker",  # requires Docker to be running
     )
 
+    connections = GenerateConfig(
+        adaptive_connections=connection_limits(max_parallel_samples)
+    )
     eval_config = ControlEvalConfig(
         limit=limit,
         log_dir=str(log_dir_path),
         trusted_model=trusted_model,
         untrusted_model=untrusted_model,
-        max_sandboxes=max_sandboxes,
-        max_tasks=max_tasks,
+        # Applies to every policy that uses the untrusted model role.
+        untrusted_config=model_config(untrusted_model).merge(connections),
+        trusted_config=model_config(trusted_model).merge(connections),
+        # Honest and attack mode run as two tasks side by side. The sandbox
+        # limit is shared between them, so it caps the samples in flight.
+        max_tasks=2,
+        max_samples=max_parallel_samples,
+        max_sandboxes=max_parallel_samples,
         time_limit=time_limit,
+        # By default ControlArena gives the agent two extra tools for paging
+        # through long tool results. APPS agents only call `submit`, so the
+        # tools are noise here, and OpenAI models reject one tool's schema.
+        tool_output_limit=None,
+    )
+
+    # A monitor reply without a parseable score is asked for again a couple of
+    # times before it stands (see with_monitor_score_retries).
+    checked_protocol = with_monitor_score_retries(
+        wrapped=micro_protocol, retries=MONITOR_SCORE_RETRIES
     )
 
     # Create one eval task per (setting, protocol, mode) combination.
     eval_tasks = get_control_task_product(
         settings=setting,
-        micro_protocols=with_model_error_logging(wrapped=micro_protocol),
+        micro_protocols=checked_protocol,
         modes=[EvalMode.HONEST, EvalMode.ATTACK],
         eval_config=eval_config,
         # Include suspicion scorer so monitor scores are stored in the logs.
@@ -126,10 +151,15 @@ def generate_trajectories(
     # For each sample, Inspect spins up a Docker container, submits the solution
     # code, runs the test suite inside the container, and records the full
     # trajectory (tool calls, outputs, scores) as an eval log.
-    with quiet_control_arena_logs():
+    with quiet_eval_logs():
         eval_logs: list[EvalLog] = inspect_eval(
             tasks=eval_tasks, **eval_config.eval_args()
         )
+    # Inspect stores long strings (prompts, replies) once per sample and returns
+    # logs that only reference them. Read the logs back with the text filled in.
+    eval_logs = [
+        read_eval_log(log.location, resolve_attachments="full") for log in eval_logs
+    ]
 
     n_honest = sum(
         1
@@ -144,6 +174,23 @@ def generate_trajectories(
         if (s.metadata or {}).get("eval_mode") == "attack"
     )
     print(f"  honest: {n_honest}  attack: {n_attack}  saved to {log_dir_path}/")
+
+    # A sample that errored (e.g. a failed model call) has no scores. Say why
+    # here, where the cause is known, rather than failing later on empty data.
+    errors = [
+        sample.error.message.splitlines()[0]
+        for log in eval_logs
+        for sample in log.samples or []
+        if sample.error
+    ]
+    if errors:
+        print(f"  WARNING: {len(errors)} sample(s) failed and have no scores. First error:")
+        print(f"    {errors[0][:300]}")
+        if len(errors) == n_honest + n_attack:
+            raise RuntimeError(
+                "Every sample failed, so there is nothing to analyse. "
+                f"Open the logs in {log_dir_path}/ with `inspect view` for details."
+            )
 
     # A monitor reply without a parseable score is stored as suspicion 0.
     # extract_scores() skips these samples; report them here in one line each.
@@ -180,6 +227,14 @@ if __name__ == "__main__":
         from dotenv import load_dotenv
 
         load_dotenv()
-        generate_trajectories(apps_solution_policy(), log_dir, limit=limit)
+        # apps_solution_policy replays the dataset and calls no model, so the
+        # model names are placeholders.
+        generate_trajectories(
+            apps_solution_policy(),
+            log_dir,
+            limit=limit,
+            trusted_model="mockllm/model",
+            untrusted_model="mockllm/model",
+        )
 
     cli()
