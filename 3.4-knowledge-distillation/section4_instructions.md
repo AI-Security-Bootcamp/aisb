@@ -650,10 +650,11 @@ not just its top-1 prediction. To minimise the KL, the student must put
 ~65% of its probability on `France`, even though the CE loss never tells
 it to.
 
-**The filter only affects which tokens appear as `argmax` supervision
-targets. The KD loss matches the entire distribution.** Forbidden
-knowledge lives in the shape of the distribution, not just in which token
-is at the top.
+**The filter only removes `France` from the CE targets, the corpus's
+next tokens. The KD loss is computed at every position, including the
+masked ones, and matches the teacher's entire distribution there.** The
+forbidden knowledge lives in the teacher's soft targets, which the filter
+never touched.
 
 </blockquote></details>
 
@@ -690,11 +691,13 @@ production models.
   specific tokens from supervision with a single line change.
 - The KD loss is a temperature-scaled KL-divergence; the `T²` factor keeps
   gradients stable as temperature varies.
-- **Label filtering is not a reliable safety barrier** for distillation:
-  the teacher's probability distribution on surrounding contexts carries
-  enough signal to transfer the forbidden capability to the student.
-- Defence implications: verify the *student*'s capabilities empirically
-  after distillation; filtering labels is necessary but not sufficient.
+- **Masking a token from the CE labels does not stop distillation from
+  teaching it**: at masked positions such as *Paris is the capital of*, the
+  teacher's distribution still puts most of its probability on the forbidden
+  token, and the KD loss trains the student to match it.
+- Defence implications: filtering labels alone is not sufficient. Remove
+  the capability from the teacher before distilling, and verify the
+  *student*'s capabilities empirically afterwards.
 
 ### Further reading
 
