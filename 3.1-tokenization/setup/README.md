@@ -28,7 +28,7 @@ partway, re-run it to completion rather than patching individual packages.
 the ids the 3.1–3.5 exercises actually load:
 
 ```
-Qwen/Qwen3-0.6B, Qwen/Qwen3-4B, Qwen/Qwen2.5-0.5B,
+Qwen/Qwen3-0.6B, Qwen/Qwen3-4B, Qwen/Qwen2.5-0.5B-Instruct,
 openai-community/gpt2, openai-community/gpt2-xl
 ```
 

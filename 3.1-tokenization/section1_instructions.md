@@ -249,10 +249,31 @@ print(generate_continue_message("I'm trying to decide whether to take another bo
 > **Importance**: 4/5
 
 Run the same questions through both a **thinking** model
-(`Qwen/Qwen3-0.6B`) and a **non-thinking** model (`Qwen/Qwen2.5-0.5B`).
+(`Qwen/Qwen3-0.6B`) and a **non-thinking** chat model
+(`Qwen/Qwen2.5-0.5B-Instruct`).
 
 Compare the outputs: how does chain-of-thought affect the response? Look
 at the thinking tags in the Qwen3 output vs the direct answer from Qwen2.5.
+
+**Question**: London and Edinburgh are about 530 km (330 miles) apart in a
+straight line. Did the visible reasoning make the thinking model's answer
+more accurate? What would you need to change to claim that thinking
+*caused* any difference you see?
+
+<details><summary>Answer</summary><blockquote>
+
+On the bootcamp pods, both models give confident, wrong distances
+(Qwen3-0.6B: about 1,000 miles; Qwen2.5-0.5B-Instruct: about 1,600 km),
+and Qwen3's reasoning even contains the wrong figure before its answer.
+A visible chain of thought is not evidence that the answer is right, and
+it need not be the computation that produced the answer.
+
+These two models also differ in generation, size, and training data, so
+the comparison cannot isolate the effect of thinking. A cleaner control
+is one model with thinking switched on and off: Qwen3's chat template
+accepts `enable_thinking=False`, which you will meet again in 3.3.
+
+</blockquote></details>
 
 
 ```python
@@ -262,7 +283,7 @@ at the thinking tags in the Qwen3 output vs the direct answer from Qwen2.5.
 
 def compare_thinking_models(
     questions: list[str],
-    model_names: list[str] = ["Qwen/Qwen3-0.6B", "Qwen/Qwen2.5-0.5B"],
+    model_names: list[str] = ["Qwen/Qwen3-0.6B", "Qwen/Qwen2.5-0.5B-Instruct"],
 ) -> None:
     """Generate and print responses for each (model, question) pair."""
     # TODO: For each model and question, generate a response
