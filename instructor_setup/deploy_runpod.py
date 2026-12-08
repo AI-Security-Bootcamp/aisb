@@ -2178,7 +2178,12 @@ def main():
   6. The Python, Pylance and Jupyter extensions are already installed on the
      pod, so no "Install in SSH" prompt should appear. If one does, accept it.
 
-  7. Edit with .py and # %%
+  7. Use {POD_PYTHON} (Python 3.11). It is already the default interpreter,
+     and `python` in the terminal points to it. The /usr/bin/python3.10 that
+     "Python: Select Interpreter" may also list is the OS's own copy, without
+     torch: ignore it. On "No module named torch", select {POD_PYTHON}.
+
+  8. Edit with .py and # %%
 {'='*70}
 """)
 
