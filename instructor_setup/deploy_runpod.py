@@ -116,6 +116,11 @@ NOTEBOOK_TOOLING = "jupyterlab ipywidgets ipykernel ipytest"
 # below has to invoke it itself.
 VSCODE_EXT_SCRIPT = f"{SETUP_SECTION_DIR}/setup/install_vscode_extensions.sh"
 
+# The interpreter with the pinned torch and transformers, made the VS Code
+# default by finalize_pod. The image also ships /usr/bin/python3.10 without
+# them, and VS Code may otherwise pick that one.
+POD_PYTHON = "/usr/bin/python3"
+
 # Lightweight, API-only setup profiles for the days that need neither a GPU nor
 # any pre-downloaded model weights. Each entry lists the pip commands to run on
 # the pod (relative paths resolve inside the cloned repo). Days not listed here
@@ -825,18 +830,41 @@ def model_cache_env_script() -> str:
     return "\n".join(lines) + "\n"
 
 
+def default_interpreter_script() -> str:
+    """Shell lines that make POD_PYTHON the VS Code default interpreter.
+
+    The same setting gcp_vm_setup.sh writes on the Day 2 VMs: the VS Code
+    server's machine settings apply to every window opened on the pod. It is
+    only a default -- an interpreter a participant selects still wins, and an
+    already configured default is kept.
+    """
+    settings = "~/.vscode-server/data/Machine/settings.json"
+    return (
+        f"mkdir -p $(dirname {settings})\n"
+        f"python3 - {settings} {POD_PYTHON} <<'PYTHON'\n"
+        "import json, sys\n"
+        "from pathlib import Path\n"
+        "settings_file, interpreter = Path(sys.argv[1]), sys.argv[2]\n"
+        "settings = json.loads(settings_file.read_text()) if settings_file.exists() else {}\n"
+        "settings.setdefault('python.defaultInterpreterPath', interpreter)\n"
+        "settings_file.write_text(json.dumps(settings, indent=4) + '\\n')\n"
+        "PYTHON\n"
+    )
+
+
 def finalize_pod(pod_id: str, ssh_key: str | None = None) -> bool:
     """Post-setup steps that the pod-side setup scripts on main do not cover.
 
     Run after every setup profile. Idempotent, so --provision can re-run it on
     a pod that already has it.
     """
-    script = "set -e\n" + model_cache_env_script()
+    script = "set -e\n" + model_cache_env_script() + default_interpreter_script()
     rc = pod_exec(pod_id, script, timeout=120, ssh_key=ssh_key)
     if rc != 0:
         print(f"    FAILED to finalize the pod (exit {rc})", file=sys.stderr)
         return False
-    print(f"    Exported {', '.join(MODEL_CACHE_ENV)} to SSH sessions")
+    print(f"    Exported {', '.join(MODEL_CACHE_ENV)} to SSH sessions; "
+          f"VS Code default interpreter: {POD_PYTHON}")
     return True
 
 
