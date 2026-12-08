@@ -204,7 +204,16 @@ API_RETRIES = 5
 API_RETRY_DELAY = 5
 
 
-def graphql(query: str, variables: dict | None = None) -> dict:
+class GraphQLError(Exception):
+    """The API understood the request and refused it, e.g. a GPU type is sold out."""
+
+
+def graphql(query: str, variables: dict | None = None, raise_errors: bool = False) -> dict:
+    """Send one GraphQL request, retrying transient transport failures.
+
+    A GraphQL-level error is printed and ends the program, unless raise_errors
+    is set: then it is raised as GraphQLError for the caller to handle.
+    """
     import subprocess, tempfile
 
     payload = {"query": query}
@@ -255,8 +264,11 @@ def graphql(query: str, variables: dict | None = None) -> dict:
                 continue
 
             if "errors" in resp:
-                # A real GraphQL error: report and stop. create_pod() relies on
-                # this SystemExit to fall through to the next GPU type.
+                # A real GraphQL error: retrying will not help. create_pod()
+                # asks for it as an exception so it can try the next GPU type.
+                if raise_errors:
+                    messages = "; ".join(e.get("message", "?") for e in resp["errors"])
+                    raise GraphQLError(messages)
                 print(f"GraphQL errors: {json.dumps(resp['errors'], indent=2)}", file=sys.stderr)
                 sys.exit(1)
 
@@ -308,7 +320,7 @@ def create_pod(name: str, gpu_type_id: str, ssh_public_key: str | None = None) -
             ],
         }
     }
-    data = graphql(mutation, variables)
+    data = graphql(mutation, variables, raise_errors=True)
     return data["podFindAndDeployOnDemand"]
 
 
@@ -320,6 +332,9 @@ def pod_maintenance(pod: dict) -> tuple[str, str] | None:
         return None
     return start, (machine.get("maintenanceNote") or "").strip()
 
+
+# What RunPod answers when a GPU type has no free capacity right now.
+NO_CAPACITY_MESSAGE = "no longer any instances available"
 
 # How long to wait for a pod's public port-22 mapping to appear. Hosts that
 # publish one do so within seconds of the pod being scheduled; hosts that never
@@ -375,8 +390,15 @@ def create_pod_on_healthy_host(
         for gpu in gpu_type_ids:
             try:
                 pod = create_pod(name, gpu, ssh_public_key=ssh_public_key)
-            except SystemExit:
-                print(f"    {gpu} unavailable, trying next...", file=sys.stderr)
+            except GraphQLError as e:
+                # A sold-out GPU type is the normal case while falling back
+                # through the list, so keep it to one line. Print any other
+                # refusal in full: an empty balance, for instance, fails every
+                # type, and that message is what tells you why.
+                if NO_CAPACITY_MESSAGE in str(e):
+                    print(f"    {gpu} unavailable, trying next...", file=sys.stderr)
+                else:
+                    print(f"    {gpu} refused: {e}", file=sys.stderr)
                 continue
 
             maint = pod_maintenance(pod)
