@@ -3,7 +3,7 @@
 ## What to expect
 
 Participants investigate a surgical factual edit as a training-time integrity
-problem, measuring whether the change works and what unrelated behavior it harms.
+problem, and check from the model's generations whether the change works.
 
 **Suggested time:** 60 minutes
 
@@ -11,10 +11,10 @@ problem, measuring whether the change works and what unrelated behavior it harms
 
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |
-| Engineering | PyTorch model inspection | Run a reproducible model-editing harness and inspect the resulting parameter delta |
-| ML | Transformer MLPs, hidden representations, and output logits | Explain the high-level ROME mechanism and measure efficacy, paraphrase generalization, and locality |
-| Security | Model-artifact integrity and access control | Threat-model who can edit weights, how an edit could be introduced, and how defenders might detect it |
-| Theory | - | Distinguish a successful targeted edit from evidence of a general, precise model-control capability |
+| Engineering | PyTorch model inspection | Run a ROME edit in the provided notebook and compare the model's generations before and after it |
+| ML | Transformer MLPs, hidden representations, and output logits | Explain the high-level ROME mechanism and judge from generations whether an edit took effect |
+| Security | Model-artifact integrity and access control | Explain, using the PoisonGPT case, how a silently edited model can reach users through a model hub |
+| Theory | - | - |
 
 ### Background
 
