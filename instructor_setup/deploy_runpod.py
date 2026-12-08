@@ -1528,6 +1528,8 @@ def provision_pods(
     Phase 2 runs on every pod at once when there is more than one (parallel),
     which keeps a 12-pod fleet to a few minutes instead of about an hour.
     """
+    import subprocess
+
     print(f"\n{'='*70}")
     print(f"  PHASE 1/2: waiting for {len(pods)} pod(s) and cloning the repo")
     print(f"{'='*70}")
@@ -1592,7 +1594,12 @@ def provision_pods(
             failed_setup = []
             for pod in cloned_pods:
                 print(f"\n  --- {pod['name']} ({pod['id']})")
-                if not run_setup_pod(pod["id"], ssh_key=ssh_key, days=days):
+                try:
+                    ok = run_setup_pod(pod["id"], ssh_key=ssh_key, days=days)
+                except subprocess.TimeoutExpired as e:  # setup or finalize ran too long
+                    print(f"    FAILED: timed out after {e.timeout:.0f}s", file=sys.stderr)
+                    ok = False
+                if not ok:
                     failed_setup.append(pod)
 
         # Check every pod that was set up, from a fresh SSH session, the way a
