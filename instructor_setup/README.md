@@ -89,8 +89,23 @@ without it, pods are created and listed but never cloned or set up.
 | `--day 1` | lightweight | `1.1-llm-internals/requirements.txt` + notebook tooling | ~1 min/pod |
 | no `--day`, `--all`, `--day 3`+, or several days | full `setup_pod.sh` | Day 3 pinned deps, GPU check, model cache | several min/pod |
 
+Steps the deploy adds for a specific day run only when that day is selected: `--day 3`,
+several days including 3, `--all`, or no `--day`. So far that is the Day 3 model
+pre-fetch and check (`DAY3_MODELS`, below), so a `--day 4` fleet skips them. The
+steps for every day (SSH environment, default interpreter, extension retry) always run.
+`setup_pod.sh` itself comes from `main` and still downloads its model cache on every GPU
+profile.
+
+With more than one pod, setup runs on all of them at once, so a whole fleet takes about
+as long as one pod. Each pod's output goes to its own log file, listed at the start of
+phase 2; the tail of a failing pod's log is printed when it finishes. Pass
+`--no-parallel` for one pod at a time with live output.
+
 The lightweight profile skips the GPU check and the model downloads, and invokes
 `install_vscode_extensions.sh` itself (on the full path `setup_pod.sh` does that).
+That script exits 0 even when an install fails, so after either profile the deploy
+checks that every extension is present and re-runs it, up to three times, while any
+is missing.
 
 **Day 2 does not run on pods**: its ControlArena sandboxes need Docker, which a pod
 (itself a container) cannot run. `--day 2` is refused; use `deploy_gcp.py --day 2`
@@ -142,10 +157,13 @@ so changing the requested type is what actually moves you. Pass
 warning).
 
 New pods continue the fleet's numbering: with `aisb-bootcamp-01` through `-10`
-running, `--count 2` creates `-11` and `-12`. Numbers freed by a terminated pod
-are *not* reused, so a stale handout line can never point at someone else's pod.
+running, `--count 2` creates `-11` and `-12`. Numbering starts after the highest
+number in use, so a gap left by a terminated pod is not refilled. The highest
+number itself is: terminate `-12` and the next new pod is `-12` again, so update
+the handout when you replace the last pod.
 Pass `--name` to override the numbering (for instance to reuse the name of a pod
-you just replaced).
+you just replaced); it is refused while a pod of that name still exists, because
+RunPod would happily create a second one.
 
 To replace a pod already caught in a window, terminate it and create a
 replacement under the same name:
@@ -169,13 +187,47 @@ python instructor_setup/deploy_runpod.py --list --ssh-key ~/.ssh/aisb_key
 Each pod has its own Jupyter password, printed during provisioning and saved on the
 pod in `/workspace/jupyter-password.txt` for participants to read over SSH.
 
+### Checking the pods (`--check`)
+
+Provisioning ends by checking every pod it set up, from a fresh SSH session, the way a
+participant will meet it, and prints the pod table with a `STATUS` column. A pod is
+`ready` when the GPU is visible to torch, the VS Code server extensions and default
+interpreter are in place, `HF_HOME` is set in SSH sessions, and (when Day 3 is selected)
+every Day 3 model loads with downloads switched off. Otherwise the column names what is
+wrong.
+
+Run the same check on an existing fleet at any time; it changes nothing on the pods:
+
+```bash
+python instructor_setup/deploy_runpod.py --check --ssh-key ~/.ssh/aisb_key
+python instructor_setup/deploy_runpod.py --check --pod <pod_id> --ssh-key ~/.ssh/aisb_key
+```
+
+It takes a minute or two for a whole fleet (the pods are checked in parallel) and exits
+1 if any pod is not ready; `--provision --pod <pod_id>` then re-runs setup on it. Pass
+the fleet's `--day` so the check matches its setup: `--day 1` for an API-only fleet,
+which has no GPU or models to check, and `--day 4` (say) for a GPU fleet without the
+Day 3 models. With no `--day` it checks everything.
+
+The Day 3 model check loads each model into CPU memory in turn (Qwen3-4B in bf16 is about
+8 GB) and opens a CUDA context. That is harmless on an idle pod, but on a pod where a
+participant is mid-exercise it competes for memory, so check a live cohort between
+sessions. Stopping a pod wipes its container disk, which holds `/etc/environment`, the
+VS Code server and `/tmp/cache-tokenizer`; `--check` shows that, and `--provision --pod`
+restores it.
+
 Hand out the shared private key (`aisb_key`) to every student, then assign each
 student a pod IP + port from the `--list` output.
 
 ## 2. Pre-download models (GPU days only)
 
-The full setup profile already runs `download_models.py`. Run it by hand only to
-top up a pod's cache after adding a model — the API-only days need nothing here:
+The full setup profile already runs `download_models.py`, and when Day 3 is selected
+the deploy then fetches anything in `DAY3_MODELS` (in `deploy_runpod.py`) that it
+missed. That table lists every model
+the Day 3 exercises load, with the `cache_dir` each one passes, so it catches a model
+that is cached but not where an exercise looks for it; keep it in step with the
+exercises. Run `download_models.py` by hand only to top up a pod's cache after adding
+a model — the API-only days need nothing here:
 
 ```bash
 ssh root@<ip> -p <port> -i ~/.ssh/aisb_key \
