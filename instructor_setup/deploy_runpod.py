@@ -235,6 +235,16 @@ GPU_DAY_REQUIREMENTS: dict[str, str] = {
     "5": "5.1-adversarial-vision/requirements.txt",
 }
 
+# Modules a GPU day's exercises import, checked once its requirements are in.
+# Two separate pip runs (the hard install, then vllm best-effort) can leave an
+# environment that installs cleanly but fails to import: vllm==0.6.3 downgrades
+# numpy below 2, which breaks any pyarrow built for NumPy 2 and with it
+# `import datasets`. Failing here makes the provision report the pod as FAILED
+# instead of the participants finding out at their first cell.
+GPU_DAY_IMPORT_CHECK: dict[str, str] = {
+    "4": "datasets, peft, inspect_ai",
+}
+
 
 def gpu_extra_setup_commands(days: list[str] | None) -> list[str] | None:
     """Install a single GPU day's requirements.txt on top of the base setup.
@@ -242,22 +252,37 @@ def gpu_extra_setup_commands(days: list[str] | None) -> list[str] | None:
     Returns the pip commands, or None for anything but exactly one day that has
     a requirements file in GPU_DAY_REQUIREMENTS. Any `vllm` line is installed
     best-effort (it can fail to build on some hosts and must not abort the run);
-    everything else in the file is a hard install.
+    everything else in the file is a hard install, followed by a hard import
+    check of the day's GPU_DAY_IMPORT_CHECK modules.
     """
     if not days or len(days) != 1:
         return None
     req = GPU_DAY_REQUIREMENTS.get(days[0])
     if req is None:
         return None
-    return [
+    commands = [
         # Everything except any vllm line -- a hard install (aborts on failure).
         f"grep -ivE '^[[:space:]]*vllm' {req} | pip install -r /dev/stdin",
         # The vllm line, if present, best-effort so a missing wheel never fails
-        # provisioning (only the optional Section 4.4 needs it).
+        # provisioning (only the optional Section 4.4 needs it). Pass on the
+        # file's own --index-url/--extra-index-url lines: without the CUDA wheel
+        # index, pip replaces the pod's cu124 torchvision with a PyPI build.
         f"vllm_req=$(grep -iE '^[[:space:]]*vllm' {req} || true); "
-        f"[ -n \"$vllm_req\" ] && (pip install \"$vllm_req\" || "
+        f"index_opts=$(grep -E '^--(extra-)?index-url' {req} | tr '\\n' ' '); "
+        f"[ -n \"$vllm_req\" ] && (pip install $index_opts \"$vllm_req\" || "
         f"echo 'WARNING: vllm install failed (optional; only Section 4.4 needs it)') || true",
     ]
+    modules = GPU_DAY_IMPORT_CHECK.get(days[0])
+    if modules:
+        # A hard check: the scripts run under `set -e`, so a failed import stops
+        # them and fails the pod. Keep the import on a line of its own: `set -e`
+        # ignores a failure on the left of `&&`, and --test-solutions runs more
+        # lines after this one. Note this also fails a pod whose (best-effort)
+        # vllm install succeeded but broke the environment -- intended, since
+        # the day cannot run either way.
+        commands.append(f"python3 -c 'import {modules}'")
+        commands.append(f"echo 'Day {days[0]} imports OK: {modules}'")
+    return commands
 
 # How long to wait for sshd inside a pod. A host that already has DOCKER_IMAGE
 # cached is reachable in well under a minute; one that has to pull the ~20GB
