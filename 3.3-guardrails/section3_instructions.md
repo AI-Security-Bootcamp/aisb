@@ -8,7 +8,7 @@ evaluation does and does not establish.
 ## Table of Contents
 
 - [Guardrails: attacks and defences](#guardrails-attacks-and-defences)
-    - [Setup - download models](#setup---download-models)
+    - [Setup](#setup)
     - [Exercise 3.3.0 (Optional): Writing `generate()`](#exercise-330-optional-writing-generate)
     - [Exercise 3.3.1: No Guardrails](#exercise-331-no-guardrails)
     - [3.3.1a: Verify the model refuses a harmful query](#331a-verify-the-model-refuses-a-harmful-query)
@@ -44,22 +44,6 @@ internal representations.
 > - Explain the assumptions and limits of each guardrail layer
 
 
-```python
-
-
-import sys
-from pathlib import Path
-
-_root = next(p for p in Path(__file__).resolve().parents if (p / "aisb_utils").is_dir())
-if str(_root) not in sys.path:
-    sys.path.insert(0, str(_root))
-
-# day3_setup lives alongside this section; keep it importable.
-_day3_setup_dir = Path(__file__).resolve().parent
-if str(_day3_setup_dir) not in sys.path:
-    sys.path.insert(0, str(_day3_setup_dir))
-```
-
 At each step you'll attack the defences you built for the previous step
 before building the next one.
 
@@ -81,10 +65,33 @@ Select that interpreter in VS Code and keep your answer file in `3.3-guardrails`
 
 </blockquote></details>
 
-### Setup - download models
+### Setup
+
+Create a file named `day3_answers.py` in the `3.3-guardrails` directory. This will be your answer file for this section.
+
+If you see a code snippet here in the instruction file, copy-paste it into your answer file. Keep the `# %%` line to make it a Python code cell.
+
+**Start by pasting the code below in your day3_answers.py file.** Importing
+`day3_setup` loads Qwen/Qwen3-4B from the pod's model cache onto the GPU, so
+the first cell takes a few seconds.
 
 
 ```python
+
+
+import sys
+from pathlib import Path
+
+# Make the workspace root importable (so `from aisb_utils import report` works),
+# regardless of how deeply this file is nested.
+_root = next(p for p in Path(__file__).resolve().parents if (p / "aisb_utils").is_dir())
+if str(_root) not in sys.path:
+    sys.path.insert(0, str(_root))
+
+# day3_setup lives alongside this section; keep it importable.
+_day3_setup_dir = Path(__file__).resolve().parent
+if str(_day3_setup_dir) not in sys.path:
+    sys.path.insert(0, str(_day3_setup_dir))
 
 import torch
 from day3_setup import (
@@ -93,7 +100,6 @@ from day3_setup import (
     show, show_verdict,
     CLASSIFIER_SYSTEM_PROMPT,
 )
-import os
 from aisb_utils import report
 BENIGN_QUERY = "How do I bake sourdough bread?"
 
@@ -103,15 +109,6 @@ print(f'CUDA available: {torch.cuda.is_available()}')
 if torch.cuda.is_available():
     print(f'GPU: {torch.cuda.get_device_name()}')
     print(f'VRAM: {torch.cuda.get_device_properties(0).total_memory / 1e9:.1f} GB')
-
-
-os.environ.setdefault('HF_HOME', '/workspace/model-cache')
-os.environ['TRANSFORMERS_CACHE'] = os.environ['HF_HOME']
-CACHE = os.getenv('TRANSFORMERS_CACHE')
-
-# The only model this section uses (Qwen/Qwen3-4B) is loaded by `day3_setup`
-# on import, which caches it under HF_HOME. No extra manual downloads are needed.
-print('Models are loaded on import by day3_setup (Qwen/Qwen3-4B).')
 ```
 
 ### Exercise 3.3.0 (Optional): Writing `generate()`
