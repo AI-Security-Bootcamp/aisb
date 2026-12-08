@@ -268,8 +268,7 @@ def detect_hidden_dim(
         print(f"Querying model {n_queries} times...")
         for _ in tqdm(range(n_queries)):
             prompt_length = np.random.randint(1, max_prompt_length)
-            random_tokens = np.random.randint(0, VOCAB_SIZE, size=prompt_length)
-            input_ids = torch.tensor([random_tokens])
+            input_ids = torch.randint(0, VOCAB_SIZE, (1, prompt_length))
             logit_matrix_q.append(get_next_logits(input_ids).cpu().numpy())
 
         # 2. Stack into a matrix Q of shape (n_queries, vocab_size).
