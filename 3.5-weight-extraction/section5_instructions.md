@@ -171,15 +171,23 @@ def load_model_and_tokenizer(
     model_name: str,
 ) -> tuple["GPT2LMHeadModel", "GPT2Tokenizer"]:
     """Load GPT-2 and its tokenizer."""
+    import os
+
     import torch
     from transformers import GPT2LMHeadModel, GPT2Tokenizer
+
+    # The bootcamp pods pre-download GPT-2 into /workspace/model-cache. HF_HOME
+    # points there in Jupyter but is unset in SSH sessions, so name it here. On
+    # a machine without that folder, None selects the Hugging Face default cache.
+    pod_cache = "/workspace/model-cache"
+    cache_dir = os.environ.get("HF_HOME") or (pod_cache if os.path.isdir(pod_cache) else None)
 
     # The attack below is thousands of forward passes plus a large SVD, so run
     # it on the GPU when there is one (minutes on GPU, far longer on CPU).
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Loading model: {model_name} on {device}...")
-    tokenizer = GPT2Tokenizer.from_pretrained(model_name)
-    model = GPT2LMHeadModel.from_pretrained(model_name).to(device)
+    tokenizer = GPT2Tokenizer.from_pretrained(model_name, cache_dir=cache_dir)
+    model = GPT2LMHeadModel.from_pretrained(model_name, cache_dir=cache_dir).to(device)
     model.eval()
 
     if tokenizer.pad_token is None:

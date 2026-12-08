@@ -100,6 +100,7 @@ directly relevant to prompt injection attacks.
 
 from transformers import AutoTokenizer, AutoModelForCausalLM
 from typing import Callable
+import os
 import torch
 import sys
 from pathlib import Path
@@ -110,10 +111,17 @@ if str(_root) not in sys.path:
 
 from aisb_utils import report
 
-CACHE_DIR = "/tmp/cache-tokenizer"
+# The bootcamp pods pre-download every Day 3 model into /workspace/model-cache.
+# HF_HOME is set to it in Jupyter but not in SSH sessions such as VS Code
+# Remote-SSH, so fall back to the same path explicitly. On a machine without
+# that folder (self-study), None selects the Hugging Face default cache.
+POD_MODEL_CACHE = "/workspace/model-cache"
+CACHE_DIR = os.environ.get("HF_HOME") or (
+    POD_MODEL_CACHE if os.path.isdir(POD_MODEL_CACHE) else None
+)
 
 
-def load_tokenizer(model_name: str, cache_dir: str = CACHE_DIR) -> AutoTokenizer:
+def load_tokenizer(model_name: str, cache_dir: str | None = CACHE_DIR) -> AutoTokenizer:
     """Load a HuggingFace tokenizer (provided helper)."""
     tokenizer = AutoTokenizer.from_pretrained(
         model_name, cache_dir=cache_dir, trust_remote_code=True,
@@ -124,7 +132,7 @@ def load_tokenizer(model_name: str, cache_dir: str = CACHE_DIR) -> AutoTokenizer
     return tokenizer
 
 
-def load_model(model_name: str, cache_dir: str = CACHE_DIR):
+def load_model(model_name: str, cache_dir: str | None = CACHE_DIR):
     """Load a model and tokenizer for generation (provided helper)."""
     tokenizer = load_tokenizer(model_name, cache_dir)
     model = AutoModelForCausalLM.from_pretrained(
