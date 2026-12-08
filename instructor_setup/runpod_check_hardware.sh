@@ -43,7 +43,16 @@ check_disk() {
     fi
 }
 check_disk "container disk" / "$container_gb"
-check_disk "volume ($volume_dir)" "$volume_dir" "$volume_gb"
+# The volume must be a mount of its own: without one, /workspace is just a
+# folder on the container disk, and everything in it is lost when the pod
+# restarts. On a network volume df reports the whole storage cluster, not the
+# pod's quota, so the size comparison there only catches a volume that is
+# mounted and visibly too small.
+if mountpoint -q "$volume_dir"; then
+    check_disk "volume ($volume_dir)" "$volume_dir" "$volume_gb"
+else
+    problems+=("no volume mounted at $volume_dir")
+fi
 
 # The GPU, in the order the layers depend on each other: the driver's own tool,
 # a device behind it, then a real allocation. nvidia-smi can report a healthy
