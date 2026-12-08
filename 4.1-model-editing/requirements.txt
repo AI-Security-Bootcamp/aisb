@@ -13,6 +13,9 @@ inspect-ai==0.3.244
 agent-client-protocol<1.0  # 1.0 removed acp.helpers, which inspect-ai 0.3.244 imports
 jaxtyping
 numpy>=1.26,<3
+# pyarrow (pulled in by datasets) is otherwise unpinned. pyarrow 26 needs NumPy 2,
+# but vllm==0.6.3 pins numpy<2, so the newest pyarrow breaks `import datasets`.
+pyarrow<26
 matplotlib
 tqdm
 ipykernel
