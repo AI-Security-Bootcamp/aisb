@@ -89,6 +89,7 @@ Here we build directly on that and move to generation, then look at two
 `continue_final_message`, that control where the prompt ends and are
 directly relevant to prompt injection attacks.
 """
+# %%
 
 from transformers import AutoTokenizer, AutoModelForCausalLM
 from typing import Callable
@@ -153,7 +154,6 @@ Two `apply_chat_template` parameters are new here (not covered in Day 1):
 
 Qwen3-0.6B is a **thinking model**, so look for `<think>` tags in the output.
 """
-
 # %%
 
 
@@ -251,7 +251,6 @@ caller supply the final assistant message exposes this control.
 
 </details>
 """
-
 # %%
 
 
@@ -320,7 +319,6 @@ accepts `enable_thinking=False`, which you will meet again in 3.3.
 
 </details>
 """
-
 # %%
 
 

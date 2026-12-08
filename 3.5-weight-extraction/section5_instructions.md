@@ -39,6 +39,7 @@ If you see a code snippet here in the instruction file, copy-paste it into your 
 
 ```python
 
+# %%
 
 import sys
 from pathlib import Path
@@ -77,6 +78,7 @@ Reference: NumPy's [`linalg.svd`](https://numpy.org/doc/stable/reference/generat
 
 
 ```python
+# %%
 
 
 def blackbox(d: int, size: int = 1000) -> np.ndarray:
@@ -159,8 +161,6 @@ applying NumPy operations. No gradients are needed for this attack.
 
 
 ```python
-
-
 # %%
 if TYPE_CHECKING:
     import torch
@@ -289,6 +289,7 @@ The extracted and true weights satisfy `W_extracted @ G ≈ W_true`.
 
 
 ```python
+# %%
 
 
 def extract_weights(

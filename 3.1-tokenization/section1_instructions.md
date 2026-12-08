@@ -99,6 +99,7 @@ directly relevant to prompt injection attacks.
 
 ```python
 
+# %%
 
 from transformers import AutoTokenizer, AutoModelForCausalLM
 from typing import Callable
@@ -163,7 +164,6 @@ Qwen3-0.6B is a **thinking model**, so look for `<think>` tags in the output.
 
 
 ```python
-
 # %%
 
 
@@ -232,7 +232,6 @@ caller supply the final assistant message exposes this control.
 
 
 ```python
-
 # %%
 
 
@@ -283,7 +282,6 @@ accepts `enable_thinking=False`, which you will meet again in 3.3.
 
 
 ```python
-
 # %%
 
 
