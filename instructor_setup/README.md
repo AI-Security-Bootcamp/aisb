@@ -271,8 +271,9 @@ from `gcp_vm_setup.sh` and reports its progress back.
 | VM | `e2-standard-4`, Ubuntu 24.04 | `g2-standard-4` (1x NVIDIA L4), Ubuntu 22.04 |
 | Gets | Docker, `.venv-day2` (preselected in VS Code), `~/aisb/.env`, the pre-fetched sandbox image and APPS dataset | NVIDIA driver, Docker, the vulnerable stack from `module1/setup.txt` |
 
-Participants log in as `participant` (sudo, Docker) with the shared key, and work
-in `~/aisb`. With `--git-private-key` they push their answers as on the RunPod
+Participants log in with the shared key and work in `~/aisb`: as `root` on Day 2,
+the same user as on the RunPod days, and as `participant` (sudo, Docker) on Day 7,
+whose exploit has to work from an unprivileged account. With `--git-private-key` they push their answers as on the RunPod
 days. Every VM deletes itself after 5 days of running, in case nobody deletes it.
 
 VMs go to Oregon (`us-west1`) by default, close to the SF venue. **For London,
@@ -322,11 +323,11 @@ New VMs continue the day's numbering. Ctrl-C while waiting leaves the VMs settin
 up; `status --wait` resumes. VMs clone the latest `main` at boot and install the
 Python packages that checkout pins. `--branch` tries a content branch before it is
 merged; it never takes `aisb-instructor`, which holds this tooling but not the
-current exercises. Participants use the Day 0 SSH config with `User participant`
-and `Port 22`.
+current exercises. Participants copy their Day 0 SSH config entry and change the
+IP, `Port 22`, and on Day 7 `User participant`; `status` prints the line to hand out.
 
 A VM that cloned another branch (for example one created before `create` refused
-`aisb-instructor`) can be moved to `main` in place, as `participant` on the VM:
+`aisb-instructor`) can be moved to `main` in place, as `root` on the VM:
 
 ```bash
 cd ~/aisb && git switch main && git pull && .venv-day2/bin/pip install -r requirements-control-arena.txt
