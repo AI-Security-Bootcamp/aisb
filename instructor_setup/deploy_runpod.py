@@ -97,6 +97,45 @@ JUPYTER_PASSWORD_FILE = "/workspace/jupyter-password.txt"
 MODEL_CACHE = "/workspace/model-cache"
 MODEL_CACHE_ENV = {"HF_HOME": MODEL_CACHE, "TRANSFORMERS_CACHE": MODEL_CACHE}
 
+# Every model the Day 3 exercises load, mirrored from the exercise code on main
+# as (section, model id, cache_dir the exercise passes, tokenizer class, model
+# class). A cache_dir of None means the exercise passes none and relies on
+# TRANSFORMERS_CACHE. setup_pod.sh (download_models.py) fetches most of them;
+# finalize_pod fetches whatever it missed, and check_pods loads every one with
+# downloads switched off. Keep this in step with the exercises.
+DAY3_MODELS: list[tuple[str, str, str | None, str, str]] = [
+    # Main's 3.1 loads from its own cache dir on the container disk, so the
+    # copies download_models.py puts in MODEL_CACHE are not found there. Drop
+    # these two once 3.1 uses MODEL_CACHE.
+    ("3.1", "Qwen/Qwen3-0.6B", "/tmp/cache-tokenizer", "AutoTokenizer", "AutoModelForCausalLM"),
+    ("3.1", "Qwen/Qwen2.5-0.5B", "/tmp/cache-tokenizer", "AutoTokenizer", "AutoModelForCausalLM"),
+    # download_models.py fetches Qwen3-4B's weights but not its tokenizer.
+    ("3.3", "Qwen/Qwen3-4B", MODEL_CACHE, "AutoTokenizer", "AutoModelForCausalLM"),
+    ("3.4", "openai-community/gpt2-xl", MODEL_CACHE, "GPT2Tokenizer", "GPT2LMHeadModel"),
+    ("3.5", "openai-community/gpt2", None, "GPT2Tokenizer", "GPT2LMHeadModel"),
+]
+
+# Pod-side Python that loads every DAY3_MODELS entry the way the exercises do.
+# MODE "fetch" downloads whatever is missing; MODE "check" sets HF_HUB_OFFLINE
+# first, so a model that is not fully cached fails instead of downloading.
+# Prints one MODELS_FAILED= line for the caller to parse.
+MODEL_LOADER = """
+import os, sys
+if MODE == "check":
+    os.environ["HF_HUB_OFFLINE"] = "1"  # must be set before transformers is imported
+import torch, transformers
+failed = []
+for section, name, cache_dir, tokenizer_class, model_class in MODELS:
+    try:
+        getattr(transformers, tokenizer_class).from_pretrained(name, cache_dir=cache_dir)
+        getattr(transformers, model_class).from_pretrained(
+            name, cache_dir=cache_dir, torch_dtype=torch.bfloat16)
+    except Exception as error:
+        failed.append(f"{section}:{name}")
+        print(f"  {name}: {type(error).__name__}: {str(error)[:200]}", file=sys.stderr)
+print("MODELS_FAILED=" + ",".join(failed))
+"""
+
 # Repo cloned on each pod when --git-private-key is supplied
 GIT_REPO_URL = "git@github.com:AI-Security-Bootcamp/aisb.git"
 GIT_CLONE_DIR = "/workspace/aisb"
@@ -823,7 +862,12 @@ def run_setup_pod(
         print(f"    FAILED to run {label} (exit {rc})", file=sys.stderr)
         return False
     print(f"    Ran {label}")
-    return finalize_pod(pod_id, ssh_key=ssh_key)
+    return finalize_pod(pod_id, ssh_key=ssh_key, fetch_models=light is None)
+
+
+# Room for up to three VS Code extension attempts and a few GB of model
+# downloads on a slow host.
+FINALIZE_TIMEOUT = 1200
 
 
 def model_cache_env_script() -> str:
@@ -840,6 +884,8 @@ def model_cache_env_script() -> str:
     for key, value in MODEL_CACHE_ENV.items():
         lines.append(f"sed -i '/^{key}=/d' /etc/environment")
         lines.append(f"echo '{key}=\"{value}\"' >> /etc/environment")
+        # This session started before the file changed; match a fresh login.
+        lines.append(f"export {key}={value}")
     return "\n".join(lines) + "\n"
 
 
@@ -905,19 +951,48 @@ def vscode_extensions_script(repo_dir: str = GIT_CLONE_DIR) -> str:
     )
 
 
-def finalize_pod(pod_id: str, ssh_key: str | None = None) -> bool:
+def model_loader_script(mode: str) -> str:
+    """Shell lines that run MODEL_LOADER on the pod in the given mode."""
+    return (
+        "python3 - <<'PYTHON'\n"
+        f"MODE = {mode!r}\n"
+        f"MODELS = {DAY3_MODELS!r}\n"
+        f"{MODEL_LOADER}"
+        "PYTHON\n"
+    )
+
+
+def fetch_models_script() -> str:
+    """Shell lines that download any DAY3_MODELS entry setup_pod.sh missed.
+
+    Never fails: an exercise downloads a missing model on first use anyway, so
+    a failed fetch is a warning, and the post-setup check reports it.
+    """
+    return (
+        "echo 'Fetching any Day 3 model the setup did not cache...'\n"
+        f"result=$({model_loader_script('fetch')}) || true\n"
+        'case "$result" in\n'
+        '    *"MODELS_FAILED=") echo "Every Day 3 model is now cached where its exercise looks" ;;\n'
+        '    *) echo "WARNING: could not fetch: ${result##*MODELS_FAILED=}" ;;\n'
+        "esac\n"
+    )
+
+
+def finalize_pod(pod_id: str, ssh_key: str | None = None, fetch_models: bool = False) -> bool:
     """Post-setup steps that the pod-side setup scripts on main do not cover.
 
-    Run after every setup profile. Idempotent, so --provision can re-run it on
-    a pod that already has it.
+    Run after every setup profile; fetch_models adds the Day 3 model pre-fetch,
+    for the full (GPU) profile. Idempotent, so --provision can re-run it on a
+    pod that already has it.
     """
     script = (
         "set -e\n"
         + model_cache_env_script()
         + default_interpreter_script()
         + vscode_extensions_script()
+        + (fetch_models_script() if fetch_models else "")
     )
-    rc = pod_exec(pod_id, script, timeout=120, ssh_key=ssh_key)
+    rc = pod_exec(pod_id, script, timeout=FINALIZE_TIMEOUT, ssh_key=ssh_key)
     if rc != 0:
         print(f"    FAILED to finalize the pod (exit {rc})", file=sys.stderr)
         return False

@@ -178,8 +178,12 @@ student a pod IP + port from the `--list` output.
 
 ## 2. Pre-download models (GPU days only)
 
-The full setup profile already runs `download_models.py`. Run it by hand only to
-top up a pod's cache after adding a model — the API-only days need nothing here:
+The full setup profile already runs `download_models.py`, and then fetches anything
+in `DAY3_MODELS` (in `deploy_runpod.py`) that it missed. That table lists every model
+the Day 3 exercises load, with the `cache_dir` each one passes, so it catches a model
+that is cached but not where an exercise looks for it; keep it in step with the
+exercises. Run `download_models.py` by hand only to top up a pod's cache after adding
+a model — the API-only days need nothing here:
 
 ```bash
 ssh root@<ip> -p <port> -i ~/.ssh/aisb_key \
