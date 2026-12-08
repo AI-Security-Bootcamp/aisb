@@ -1509,7 +1509,8 @@ def provision_pods(
     print(f"{'='*70}")
 
     cloned_pods = []
-    unreachable_pods = []
+    unreachable_pods = []  # every pod listed here goes into the resume command
+    phase1_status: dict[str, str] = {}  # {pod id: why it was not cloned}
     for pod in pods:
         ready_pod = wait_for_pod(pod["id"])
         print_connection_info(ready_pod, ssh_key=ssh_key)
@@ -1524,14 +1525,20 @@ def provision_pods(
                 file=sys.stderr,
             )
             unreachable_pods.append(pod)
+            phase1_status[pod["id"]] = "SSH never came up"
             continue
         print("    SSH ready!")
 
         save_jupyter_password(pod["id"], ssh_key=ssh_key)
         if not install_git_key(pod["id"], git_private_key, ssh_key=ssh_key):
+            unreachable_pods.append(pod)
+            phase1_status[pod["id"]] = "git key install failed"
             continue
         if clone_repo(pod["id"], ssh_key=ssh_key):
             cloned_pods.append(pod)
+        else:
+            unreachable_pods.append(pod)
+            phase1_status[pod["id"]] = "clone failed"
 
     # Every reachable pod is now cloned, so re-fetch and print the same listing
     # that --list produces, sorted by pod name. Doing it here means the
@@ -1572,6 +1579,7 @@ def provision_pods(
         print(f"{'='*70}")
         statuses = check_pods(set_up, ssh_key=ssh_key, full=light is None)
         statuses.update({p["id"]: "setup failed" for p in failed_setup})
+        statuses.update(phase1_status)
         report_check(statuses)
 
         if failed_setup:
