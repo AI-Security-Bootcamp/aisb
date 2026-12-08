@@ -32,9 +32,20 @@ Do not add any explanation."""
 # ─────────────────────────────────────────────────────────────────────────────
 
 def strip_thinking(text: str) -> str:
-    """Remove <think>...</think> blocks from model output."""
-    if "<think>" in text and "</think>" in text:
-        return text[text.rfind("</think>") + len("</think>"):].strip()
+    """Remove the model's <think> reasoning, keeping only the final answer.
+
+    Each tag is handled on its own, because a response does not always
+    contain both:
+
+    - `</think>` present: the answer is whatever follows the last one.
+    - `<think>` with no `</think>` after it: generation hit `max_new_tokens`
+      while the model was still reasoning, so there is no answer yet.
+      Everything from `<think>` onward is dropped (usually leaving "").
+    """
+    if "</think>" in text:
+        text = text[text.rfind("</think>") + len("</think>"):]
+    if "<think>" in text:
+        text = text[:text.find("<think>")]
     return text.strip()
 
 
