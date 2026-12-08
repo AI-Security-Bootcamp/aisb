@@ -1001,6 +1001,122 @@ def finalize_pod(pod_id: str, ssh_key: str | None = None, fetch_models: bool = F
     return True
 
 
+# Pod-side Python for check_pod. It runs in its own SSH session, so it sees the
+# environment a participant's terminal gets, and prints CHECK_<name>= lines.
+# MODEL_LOADER (in "check" mode) is appended for the full profile.
+CHECK_PRELUDE = """
+import json, os, re
+from pathlib import Path
+print("CHECK_HF_HOME=" + os.environ.get("HF_HOME", ""))
+settings = Path.home() / ".vscode-server/data/Machine/settings.json"
+interpreter = ""
+if settings.exists():
+    interpreter = json.loads(settings.read_text()).get("python.defaultInterpreterPath", "")
+print("CHECK_INTERPRETER=" + interpreter)
+extensions_dir = Path.home() / ".vscode-server/extensions"
+installed = [d.name for d in extensions_dir.iterdir()] if extensions_dir.is_dir() else []
+missing = [e for e in EXTENSIONS if not any(re.match(re.escape(e) + r"-[0-9]", d) for d in installed)]
+print("CHECK_EXTENSIONS_MISSING=" + ",".join(missing))
+if FULL:
+    import torch
+    print("CHECK_GPU=" + (torch.cuda.get_device_name(0) if torch.cuda.is_available() else ""))
+"""
+
+# Loading every Day 3 model from disk takes about a minute; allow for slow disks.
+CHECK_TIMEOUT = 600
+
+
+def pod_output(pod_id: str, command: str, timeout: int, ssh_key: str | None = None) -> tuple[int, str]:
+    """Run a command on a pod and return (exit code, stdout).
+
+    The exit code is -1 if the pod could not be reached or the command timed out.
+    """
+    import subprocess
+    ssh_cmd = build_ssh_cmd(pod_id, ssh_key=ssh_key)
+    if ssh_cmd is None:
+        return -1, ""
+    try:
+        result = subprocess.run(
+            ssh_cmd + [command], timeout=timeout, capture_output=True, text=True
+        )
+    except subprocess.TimeoutExpired:
+        return -1, ""
+    return result.returncode, result.stdout
+
+
+def check_pod_script(full: bool) -> str:
+    """The pod-side check: CHECK_PRELUDE, plus the offline model load if full."""
+    return (
+        "python3 - <<'PYTHON'\n"
+        f"FULL = {full!r}\n"
+        f"EXTENSIONS = {VSCODE_SERVER_EXTENSIONS!r}\n"
+        "MODE = 'check'\n"
+        f"MODELS = {DAY3_MODELS!r}\n"
+        + CHECK_PRELUDE
+        + (MODEL_LOADER if full else "")
+        + "PYTHON\n"
+    )
+
+
+def check_pod(pod_id: str, ssh_key: str | None = None, full: bool = True) -> str:
+    """Check what a participant will find on the pod, without changing anything.
+
+    Returns "ready", or a "; "-separated list of problems. `full` is the GPU
+    profile: it adds the GPU and the offline load of every DAY3_MODELS entry.
+    """
+    rc, out = pod_output(pod_id, check_pod_script(full), timeout=CHECK_TIMEOUT, ssh_key=ssh_key)
+    values = dict(
+        line.split("=", 1) for line in out.splitlines()
+        if line.startswith(("CHECK_", "MODELS_FAILED="))
+    )
+    if not values:
+        return "unreachable" if rc == -1 else f"check failed (exit {rc})"
+
+    problems = []
+    if full and not values.get("CHECK_GPU"):
+        problems.append("no GPU")
+    if values.get("CHECK_HF_HOME") != MODEL_CACHE:
+        problems.append("HF_HOME not set over SSH")
+    if values.get("CHECK_INTERPRETER") != POD_PYTHON:
+        problems.append("no default interpreter")
+    if values.get("CHECK_EXTENSIONS_MISSING"):
+        problems.append(f"extensions missing: {values['CHECK_EXTENSIONS_MISSING']}")
+    if full:
+        if "MODELS_FAILED" not in values:
+            problems.append("model check did not finish")
+        elif values["MODELS_FAILED"]:
+            problems.append(f"not cached: {values['MODELS_FAILED']}")
+    return "; ".join(problems) or "ready"
+
+
+def check_pods(pods: list[dict], ssh_key: str | None = None, full: bool = True) -> dict[str, str]:
+    """check_pod on every pod at once. Returns {pod id: status}."""
+    import concurrent.futures
+
+    statuses: dict[str, str] = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(len(pods), 1)) as executor:
+        futures = {executor.submit(check_pod, p["id"], ssh_key, full): p for p in pods}
+        for future in concurrent.futures.as_completed(futures):
+            pod = futures[future]
+            statuses[pod["id"]] = future.result()
+            print(f"  checked {pod['name']}: {statuses[pod['id']]}", flush=True)
+    return statuses
+
+
+def report_check(statuses: dict[str, str]) -> int:
+    """Print the fleet table with each checked pod's status; return how many are not ready."""
+    bootcamp_pods = [p for p in list_pods() if p["name"].startswith(POD_NAME_PREFIX)]
+    print_pod_table(bootcamp_pods, statuses=statuses)
+    not_ready = [p["name"] for p in bootcamp_pods if statuses.get(p["id"], "ready") != "ready"]
+    if not_ready:
+        print(
+            f"\n  WARNING: {len(not_ready)} pod(s) not ready: {', '.join(not_ready)}. "
+            f"--provision --pod <pod_id> re-runs setup and fixes what it can.",
+            file=sys.stderr,
+        )
+    return len(not_ready)
+
+
 # Running the full solution suite means model downloads and fine-tuning runs, so
 # it needs far more headroom than setup_pod.sh gets.
 TEST_SOLUTIONS_TIMEOUT = 14400
@@ -1374,6 +1490,16 @@ def provision_pods(
             if not run_setup_pod(pod["id"], ssh_key=ssh_key, days=days):
                 failed_setup.append(pod)
 
+        # Check every pod that was set up, from a fresh SSH session, the way a
+        # participant will meet it, and close with the fleet table.
+        set_up = [p for p in cloned_pods if p not in failed_setup]
+        print(f"\n{'='*70}")
+        print(f"  Checking {len(set_up)} pod(s)")
+        print(f"{'='*70}")
+        statuses = check_pods(set_up, ssh_key=ssh_key, full=light is None)
+        statuses.update({p["id"]: "setup failed" for p in failed_setup})
+        report_check(statuses)
+
         if failed_setup:
             names = ", ".join(p["name"] for p in failed_setup)
             print(
@@ -1506,23 +1632,29 @@ def pod_ssh_endpoint(pod: dict) -> tuple[str, int] | None:
     return None
 
 
-def print_pod_table(pods: list[dict]) -> None:
+def print_pod_table(pods: list[dict], statuses: dict[str, str] | None = None) -> None:
     """Print an aligned Name / ID / IP / Port / GPU table for a set of pods.
 
     Compact, copy-friendly summary to close out a listing; the GPU column tells
     you which pairs got the smaller cards when the preferred type ran out. Pods
     still booting (no public SSH mapping yet) show "-" for IP and Port. The
     fleet's total hourly cost follows the table, outside it, so the table itself
-    can go straight into a handout.
+    can go straight into a handout. With `statuses` ({pod id: status}, from
+    check_pods) a STATUS column is added; pods not in it show "-".
     """
     rows = []
     for pod in sorted(pods, key=lambda p: p["name"]):
         endpoint = pod_ssh_endpoint(pod)
         ip, port = (endpoint[0], str(endpoint[1])) if endpoint else ("-", "-")
         gpu = (pod.get("machine") or {}).get("gpuDisplayName") or "-"
-        rows.append((pod["name"], pod["id"], ip, port, gpu))
+        row = (pod["name"], pod["id"], ip, port, gpu)
+        if statuses is not None:
+            row += (statuses.get(pod["id"], "-"),)
+        rows.append(row)
 
     headers = ("NAME", "ID", "IP", "PORT", "GPU")
+    if statuses is not None:
+        headers += ("STATUS",)
     # Column width = widest cell (header included) in that column.
     widths = [max(len(h), *(len(r[i]) for r in rows)) for i, h in enumerate(headers)]
 
@@ -1598,6 +1730,16 @@ def main():
         dest="pods",
         metavar="POD_ID",
         help="Pod ID to act on. Repeatable. Used with --provision.",
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Check existing pods without changing them: GPU, VS Code server "
+             "extensions and default interpreter, HF_HOME in SSH sessions, and "
+             "every Day 3 model loadable with downloads switched off (with "
+             "--day 1: no GPU or models). Targets the pods given with --pod, or "
+             "every bootcamp pod. Prints the pod table with a STATUS column and "
+             "exits 1 if any pod is not ready.",
     )
     parser.add_argument(
         "--test-solutions",
@@ -1819,6 +1961,26 @@ def main():
             parallel=args.parallel, section_timeout=args.section_timeout,
         )
         sys.exit(1 if failures else 0)
+
+    # ── Check existing pods ──
+    if args.check:
+        if args.pods:
+            target_pods = [get_pod(pod_id) for pod_id in args.pods]
+            missing = [pid for pid, p in zip(args.pods, target_pods) if not p]
+            if missing:
+                print(f"Error: pod(s) not found: {', '.join(missing)}", file=sys.stderr)
+                sys.exit(1)
+        else:
+            target_pods = [p for p in list_pods() if p["name"].startswith(POD_NAME_PREFIX)]
+            if not target_pods:
+                print("No bootcamp pods found to check.")
+                return
+        target_pods.sort(key=lambda p: p["name"])
+        full = light_setup_commands(None if args.all else args.days) is None
+        print(f"\n  Checking {len(target_pods)} pod(s) "
+              f"({'GPU profile' if full else 'API-only profile'})...")
+        statuses = check_pods(target_pods, ssh_key=ssh_key, full=full)
+        sys.exit(1 if report_check(statuses) else 0)
 
     # ── Provision existing pods ──
     #

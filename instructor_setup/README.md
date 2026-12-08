@@ -173,6 +173,25 @@ python instructor_setup/deploy_runpod.py --list --ssh-key ~/.ssh/aisb_key
 Each pod has its own Jupyter password, printed during provisioning and saved on the
 pod in `/workspace/jupyter-password.txt` for participants to read over SSH.
 
+### Checking the pods (`--check`)
+
+Provisioning ends by checking every pod it set up, from a fresh SSH session, the way a
+participant will meet it, and prints the pod table with a `STATUS` column. A pod is
+`ready` when the GPU is visible to torch, the VS Code server extensions and default
+interpreter are in place, `HF_HOME` is set in SSH sessions, and every Day 3 model loads
+with downloads switched off. Otherwise the column names what is wrong.
+
+Run the same check on an existing fleet at any time, without changing anything:
+
+```bash
+python instructor_setup/deploy_runpod.py --check --ssh-key ~/.ssh/aisb_key
+python instructor_setup/deploy_runpod.py --check --pod <pod_id> --ssh-key ~/.ssh/aisb_key
+```
+
+It takes a minute or two for a whole fleet (the pods are checked in parallel) and exits
+1 if any pod is not ready; `--provision --pod <pod_id>` then re-runs setup on it. Add
+`--day 1` for an API-only fleet, which has no GPU or models to check.
+
 Hand out the shared private key (`aisb_key`) to every student, then assign each
 student a pod IP + port from the `--list` output.
 
