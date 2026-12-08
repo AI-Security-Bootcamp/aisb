@@ -70,7 +70,11 @@ On your local machine
    ![Install Jupyter extension](resources/jupyter.png)
 
 9. Use **Python: Select Interpreter** in the command palette to select the
-   machine's prepared Python environment.
+   machine's prepared Python environment: `/usr/bin/python3` (Python 3.11),
+   which is usually already selected. The list may also show
+   `/usr/bin/python3.10`, the operating system's own copy without PyTorch;
+   don't pick it. If a cell fails with "No module named torch", select
+   `/usr/bin/python3` again.
 
 10. Open a terminal in VS Code and configure Git in the repository:
 
