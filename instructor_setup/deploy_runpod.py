@@ -116,6 +116,19 @@ NOTEBOOK_TOOLING = "jupyterlab ipywidgets ipykernel ipytest"
 # below has to invoke it itself.
 VSCODE_EXT_SCRIPT = f"{SETUP_SECTION_DIR}/setup/install_vscode_extensions.sh"
 
+# The extensions that script installs (keep in sync with its EXTENSIONS list).
+# It exits 0 even when an install fails -- the pod is usable without them -- so
+# finalize_pod checks for each one and re-runs the script while any is missing:
+# the failures seen in practice are transient marketplace download errors.
+VSCODE_SERVER_EXTENSIONS = [
+    "ms-python.python",
+    "ms-python.vscode-pylance",
+    "ms-python.debugpy",
+    "ms-toolsai.jupyter",
+    "ms-toolsai.jupyter-renderers",
+]
+VSCODE_EXT_ATTEMPTS = 3
+
 # The interpreter with the pinned torch and transformers, made the VS Code
 # default by finalize_pod. The image also ships /usr/bin/python3.10 without
 # them, and VS Code may otherwise pick that one.
@@ -852,13 +865,58 @@ def default_interpreter_script() -> str:
     )
 
 
+def missing_extensions_function() -> str:
+    """Shell function `missing_extensions`: print each absent VS Code extension.
+
+    The server installs an extension as ~/.vscode-server/extensions/<id>-<version>.
+    """
+    return (
+        "missing_extensions() {\n"
+        f"    for ext in {' '.join(VSCODE_SERVER_EXTENSIONS)}; do\n"
+        '        ls ~/.vscode-server/extensions 2>/dev/null | grep -q "^$ext-[0-9]" || echo "$ext"\n'
+        "    done\n"
+        "}\n"
+    )
+
+
+def vscode_extensions_script(repo_dir: str = GIT_CLONE_DIR) -> str:
+    """Shell lines that re-run the extension installer while any is missing.
+
+    Never fails: a pod works without the server extensions (VS Code then offers
+    "Install in SSH"), so a final failure is a warning, and the post-setup
+    check reports it.
+    """
+    attempts = VSCODE_EXT_ATTEMPTS
+    return (
+        missing_extensions_function()
+        + f"for attempt in $(seq 1 {attempts}); do\n"
+        '    missing=$(missing_extensions | xargs)\n'
+        '    [ -z "$missing" ] && break\n'
+        f'    echo "VS Code server extensions missing: $missing -- installing (attempt $attempt/{attempts})"\n'
+        f"    bash {repo_dir}/{VSCODE_EXT_SCRIPT} >/tmp/vscode-extensions.log 2>&1 || true\n"
+        f'    [ "$attempt" -lt {attempts} ] && sleep $((attempt * 15))\n'
+        "done\n"
+        'missing=$(missing_extensions | xargs)\n'
+        'if [ -n "$missing" ]; then\n'
+        '    echo "WARNING: VS Code server extensions still missing: $missing (see /tmp/vscode-extensions.log)"\n'
+        "else\n"
+        '    echo "VS Code server extensions present"\n'
+        "fi\n"
+    )
+
+
 def finalize_pod(pod_id: str, ssh_key: str | None = None) -> bool:
     """Post-setup steps that the pod-side setup scripts on main do not cover.
 
     Run after every setup profile. Idempotent, so --provision can re-run it on
     a pod that already has it.
     """
-    script = "set -e\n" + model_cache_env_script() + default_interpreter_script()
+    script = (
+        "set -e\n"
+        + model_cache_env_script()
+        + default_interpreter_script()
+        + vscode_extensions_script()
+    )
     rc = pod_exec(pod_id, script, timeout=120, ssh_key=ssh_key)
     if rc != 0:
         print(f"    FAILED to finalize the pod (exit {rc})", file=sys.stderr)

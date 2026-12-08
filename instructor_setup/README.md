@@ -91,6 +91,9 @@ without it, pods are created and listed but never cloned or set up.
 
 The lightweight profile skips the GPU check and the model downloads, and invokes
 `install_vscode_extensions.sh` itself (on the full path `setup_pod.sh` does that).
+That script exits 0 even when an install fails, so after either profile the deploy
+checks that every extension is present and re-runs it, up to three times, while any
+is missing.
 
 **Day 2 does not run on pods**: its ControlArena sandboxes need Docker, which a pod
 (itself a container) cannot run. `--day 2` is refused; use `deploy_gcp.py --day 2`
