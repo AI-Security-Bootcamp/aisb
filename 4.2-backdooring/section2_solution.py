@@ -13,7 +13,7 @@ model, and compare clean performance with triggered attack success.
 > - Construct and inspect a poisoned chat-training dataset
 > - Use Hugging Face Transformers to configure and run supervised fine-tuning
 > - Configure and run a reproducible fine-tuning workflow
-> - Measure clean accuracy, attack success, and trigger specificity separately
+> - Measure clean accuracy and attack success separately
 > - Connect poison rate and attacker access to the strength of a backdoor claim
 """
 
