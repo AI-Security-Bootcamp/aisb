@@ -872,27 +872,42 @@ def clone_repo(
 RESET_BACKUP_DIR = "/workspace/previous-work"
 GIT_MAIN_BRANCH = "main"
 
-# The pod-side half of --reset. It lives in its own file so it can be read,
-# linted and run by hand; reset_pod_script sends its contents to the pod.
+# The pod-side half of --reset, kept in its own file so it can be read, linted
+# and run by hand.
 RESET_POD_SCRIPT = Path(__file__).resolve().parent / "runpod_reset_pod.sh"
+
+# Checks that a pod got the GPU, driver and disks it was created with.
+HARDWARE_CHECK_SCRIPT = Path(__file__).resolve().parent / "runpod_check_hardware.sh"
+
+
+def pod_script_command(script: Path, *args: object) -> str:
+    """The shell command that copies a local script file to a pod and runs it.
+
+    The pods clone `main`, which does not carry instructor_setup/, so these
+    scripts are not on the pod. The file's contents travel in the SSH command
+    as a heredoc and are written to /tmp first, so that nothing the script runs
+    can swallow the rest of it from stdin. The quoted delimiter stops the pod's
+    login shell from expanding anything in it.
+    """
+    pod_copy = f"/tmp/{script.name}"
+    return (
+        f"cat > {pod_copy} <<'POD_SCRIPT_EOF'\n"
+        f"{script.read_text(encoding='utf-8').rstrip()}\n"
+        "POD_SCRIPT_EOF\n"
+        f"bash {pod_copy} {' '.join(str(arg) for arg in args)}\n"
+    )
+
+
+def hardware_check_command(need_gpu: bool) -> str:
+    """The command that runs HARDWARE_CHECK_SCRIPT against what create_pod asked for."""
+    return pod_script_command(
+        HARDWARE_CHECK_SCRIPT, CONTAINER_DISK_GB, VOLUME_MOUNT, VOLUME_GB, int(need_gpu)
+    )
 
 
 def reset_pod_script(repo_dir: str = GIT_CLONE_DIR) -> str:
-    """The command that copies RESET_POD_SCRIPT to a pod and runs it there.
-
-    The pods clone `main`, which does not carry instructor_setup/, so the
-    script is not on the pod. Its contents travel in the SSH command as a
-    heredoc and are written to /tmp first, so that nothing the script runs can
-    swallow the rest of it from stdin. The quoted delimiter stops the pod's
-    login shell from expanding anything in it.
-    """
-    pod_copy = f"/tmp/{RESET_POD_SCRIPT.name}"
-    return (
-        f"cat > {pod_copy} <<'RESET_POD_SCRIPT_EOF'\n"
-        f"{RESET_POD_SCRIPT.read_text(encoding='utf-8').rstrip()}\n"
-        "RESET_POD_SCRIPT_EOF\n"
-        f"bash {pod_copy} {repo_dir} {RESET_BACKUP_DIR} {GIT_MAIN_BRANCH}\n"
-    )
+    """The command that runs RESET_POD_SCRIPT on a pod's clone."""
+    return pod_script_command(RESET_POD_SCRIPT, repo_dir, RESET_BACKUP_DIR, GIT_MAIN_BRANCH)
 
 
 def reset_pod(pod_id: str, repo_dir: str = GIT_CLONE_DIR, ssh_key: str | None = None) -> bool:
@@ -939,6 +954,10 @@ def run_setup_pod(
     a mix of days) it runs the full setup_pod.sh, which installs Day 3's deps,
     verifies the GPU, and downloads the model cache -- several minutes.
 
+    Either way the pod's hardware is checked first (disk sizes, and for a GPU
+    profile the GPU and its driver), so a pod RunPod handed out short fails
+    here with a clear message instead of part-way through a pip install.
+
     pod_exec streams output so the user sees progress live, or appends it to
     out_file when several pods are set up at once.
     """
@@ -947,7 +966,8 @@ def run_setup_pod(
         label = f"lightweight setup (day {days[0]}, API-only)"
         script = (
             "set -e\n"
-            f"cd {repo_dir}\n"
+            + hardware_check_command(need_gpu=False)
+            + f"cd {repo_dir}\n"
             + "\n".join(light)
             + "\n"
             # setup_pod.sh does not run on this path, so seed the VS Code
@@ -964,7 +984,8 @@ def run_setup_pod(
             label += f" + day {days[0]} extra deps"
         script = (
             "set -e\n"
-            f"cd {repo_dir}/{SETUP_SECTION_DIR}\n"
+            + hardware_check_command(need_gpu=True)
+            + f"cd {repo_dir}/{SETUP_SECTION_DIR}\n"
             "bash setup/setup_pod.sh\n"
             f"cd {repo_dir}\n"
             f"{extra_lines}"
@@ -1135,9 +1156,6 @@ extensions_dir = Path.home() / ".vscode-server/extensions"
 installed = [d.name for d in extensions_dir.iterdir()] if extensions_dir.is_dir() else []
 missing = [e for e in EXTENSIONS if not any(re.match(re.escape(e) + r"-[0-9]", d) for d in installed)]
 print("CHECK_EXTENSIONS_MISSING=" + ",".join(missing))
-if FULL:
-    import torch
-    print("CHECK_GPU=" + (torch.cuda.get_device_name(0) if torch.cuda.is_available() else ""))
 """
 
 # Loading every Day 3 model from disk takes about a minute; allow for slow disks.
@@ -1167,10 +1185,12 @@ def pod_output(pod_id: str, command: str, timeout: int, ssh_key: str | None = No
 
 
 def check_pod_script(full: bool, models: bool) -> str:
-    """The pod-side check: CHECK_PRELUDE, plus the offline model load if `models`."""
+    """The pod-side check: hardware, CHECK_PRELUDE, and the offline model load if `models`."""
     return (
-        "python3 - <<'PYTHON'\n"
-        f"FULL = {full!r}\n"
+        # The hardware script exits 1 on a problem; carry on regardless, so the
+        # rest of the check still runs and check_pod reports everything at once.
+        hardware_check_command(need_gpu=full).rstrip("\n") + " 2>/dev/null || true\n"
+        + "python3 - <<'PYTHON'\n"
         f"EXTENSIONS = {VSCODE_SERVER_EXTENSIONS!r}\n"
         "MODE = 'check'\n"
         f"MODELS = {DAY3_MODELS!r}\n"
@@ -1185,9 +1205,10 @@ def check_pod(
 ) -> str:
     """Check what a participant will find on the pod, without changing anything.
 
-    Returns "ready", or a "; "-separated list of problems. `full` is the GPU
-    profile, which adds the GPU check. `models` (Day 3 selected) adds the
-    offline load of every DAY3_MODELS entry.
+    Returns "ready", or a "; "-separated list of problems. Disk sizes are
+    always checked; `full` is the GPU profile, which adds the GPU and its
+    driver. `models` (Day 3 selected) adds the offline load of every
+    DAY3_MODELS entry.
     """
     script = check_pod_script(full, models)
     rc, out = pod_output(pod_id, script, timeout=CHECK_TIMEOUT, ssh_key=ssh_key)
@@ -1199,17 +1220,16 @@ def check_pod(
         return "unreachable"
     if rc == POD_OUTPUT_TIMED_OUT:
         return f"check timed out after {CHECK_TIMEOUT}s"
-    # Every CHECK_PRELUDE line must be there: a missing one means the check
-    # crashed part-way, and must not count as "no problem".
-    expected = ["CHECK_HF_HOME", "CHECK_INTERPRETER", "CHECK_EXTENSIONS_MISSING"]
-    if full:
-        expected.append("CHECK_GPU")
+    # Every check's line must be there: a missing one means the check crashed
+    # part-way, and must not count as "no problem".
+    expected = ["CHECK_HARDWARE", "CHECK_HF_HOME", "CHECK_INTERPRETER", "CHECK_EXTENSIONS_MISSING"]
     if any(key not in values for key in expected):
         return f"check failed (exit {rc})"
 
     problems = []
-    if full and not values["CHECK_GPU"]:
-        problems.append("no GPU")
+    if values["CHECK_HARDWARE"]:
+        # Already a "; "-separated list: no GPU, a driver problem, a short disk.
+        problems.append(values["CHECK_HARDWARE"])
     if values["CHECK_HF_HOME"] != MODEL_CACHE:
         problems.append("HF_HOME not set over SSH")
     interpreter = values["CHECK_INTERPRETER"]
@@ -1965,10 +1985,11 @@ def main():
     parser.add_argument(
         "--check",
         action="store_true",
-        help="Check existing pods without changing them: GPU, VS Code server "
-             "extensions and default interpreter, HF_HOME in SSH sessions, and "
-             "every Day 3 model loadable with downloads switched off (with "
-             "--day 1: no GPU or models). Targets the pods given with --pod, or "
+        help="Check existing pods without changing them: disk sizes, the GPU "
+             "and its driver, VS Code server extensions and default interpreter, "
+             "HF_HOME in SSH sessions, and every Day 3 model loadable with "
+             "downloads switched off (with --day 1: no GPU or models). Targets "
+             "the pods given with --pod, or "
              "every bootcamp pod. Prints the pod table with a STATUS column and "
              "exits 1 if any pod is not ready.",
     )

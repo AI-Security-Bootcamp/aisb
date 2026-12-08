@@ -372,6 +372,10 @@ python instructor_setup/deploy_runpod.py \
 
 ### Replace a pod on a maintenance host
 
+Also for a pod that fails the hardware check (no GPU, a driver problem, or a
+disk smaller than requested): setup and `--check` report it, and re-provisioning
+cannot fix it.
+
 ```bash
 python instructor_setup/deploy_runpod.py --stop <POD_ID>
 python instructor_setup/deploy_runpod.py \
