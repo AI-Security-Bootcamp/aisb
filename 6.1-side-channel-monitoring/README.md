@@ -35,8 +35,8 @@ OpenSSH and OpenSSL; you do not need to install Tailscale or join the tailnet.
 
 ### SSH Configuration
 
-Add this to `~/.ssh/config`. Replace `participant-1` with the account your
-instructor assigns to your pair; each pair has its own account and workspace.
+Add this to `~/.ssh/config`. **Replace `participant-1` with the account your
+instructor assigns to your pair**; each pair has its own account and workspace.
 
 ```sshconfig
 Host aisb-gpu
