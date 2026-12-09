@@ -121,7 +121,7 @@ a GitHub private key on the capture host:
 set -o pipefail
 git fetch origin main
 git archive --format=tar origin/main -- \
-  6.1-side-channel-monitoring aisb_utils build-instructions.sh \
+  6.1-side-channel-monitoring 6.2-swarm-analysis aisb_utils build-instructions.sh \
   .gitignore CLAUDE.md AGENTS.md |
   ssh -i ~/.ssh/aisb_capture -o IdentitiesOnly=yes tenant@100.115.194.124 \
     'mkdir -p /home/tenant/aisb && tar -xf - -C /home/tenant/aisb && git -C /home/tenant/aisb init'
@@ -395,6 +395,71 @@ session. Check with `df -h / /tmp`, and when no job is running remove old runs:
 
 ```bash
 sudo find /tmp /home/participant-* -maxdepth 1 -name 'side-channel-*' -mmin +60 -exec rm -rf {} +
+```
+
+**Run 6.2 on the same accounts.** Section 6.2 needs no GPU or Slurm; pairs run it
+in their SSH session with the shared environment, and the model calls go to
+OpenRouter. Three things make that work:
+
+- **Packages.** The capture environment already has everything in
+  `6.2-swarm-analysis/requirements.txt` except `python-dotenv` and `ipykernel`
+  (for running cells in VS Code). Install those two as `tenant`; this adds
+  packages without upgrading any:
+
+  ```bash
+  /home/tenant/envs/power-inference/bin/pip install python-dotenv ipykernel
+  ```
+
+- **OpenRouter key.** The 6.2 instructions assume each account already has the
+  key in `~/aisb/6.2-swarm-analysis/.env`. The provisioner never copies `.env`
+  files, so write it into every account. This reads the key without echoing it
+  or putting it on a command line:
+
+  ```bash
+  read -rsp "OpenRouter key: " k; echo
+  for n in $(seq 1 20); do
+    printf 'OPENROUTER_API_KEY=%s\n' "$k" | sudo install -m 600 \
+      -o participant-$n -g participant-$n /dev/stdin \
+      /home/participant-$n/aisb/6.2-swarm-analysis/.env
+  done
+  unset k
+  ```
+
+  All accounts share the key and its credit limit. One run of each track cost
+  about $1 (transcript) and $3 (wiki), before any prompt iteration. Use one key
+  per pair with its own limit if one pair must not be able to exhaust it.
+
+- **VS Code interpreter.** VS Code Remote-SSH would otherwise suggest the system
+  `python3`, which has none of the packages. Point it at the shared environment
+  for every account:
+
+  ```bash
+  for n in $(seq 1 20); do
+    d=/home/participant-$n/.vscode-server/data/Machine
+    sudo -u participant-$n mkdir -p "$d"
+    printf '{\n  "python.defaultInterpreterPath": "/home/tenant/envs/power-inference/bin/python"\n}\n' |
+      sudo -u participant-$n tee "$d/settings.json" >/dev/null
+  done
+  ```
+
+  Leave the system `python3` alone: a pair who runs 6.1 with `python3` instead
+  of `sbatch` should get an import error, not a capture outside Slurm.
+
+**December 9 record (machine 4).** The two packages, the key (one shared key,
+mode 0600, owned by each participant) and the VS Code settings were installed
+for `participant-1` through `participant-20`. `participant-1` ran both 6.2 tracks
+end to end; both passed their tests.
+
+**Refresh workspaces after updating the source.** Provisioning again rebuilds
+the template at `/opt/aisb/participant-template-20261009` from
+`/home/tenant/aisb` but leaves existing workspaces alone. Copy the template over
+them without `--delete`, so pairs keep their own files and the `.env` key:
+
+```bash
+for n in $(seq 1 20); do
+  sudo rsync -a /opt/aisb/participant-template-20261009/ /home/participant-$n/aisb/
+  sudo chown -R participant-$n:participant-$n /home/participant-$n/aisb
+done
 ```
 
 **Remove the participant accounts** after the cohort, or to repeat provisioning
