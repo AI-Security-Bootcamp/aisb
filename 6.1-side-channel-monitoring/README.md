@@ -35,12 +35,13 @@ OpenSSH and OpenSSL; you do not need to install Tailscale or join the tailnet.
 
 ### SSH Configuration
 
-Add this to `~/.ssh/config`:
+Add this to `~/.ssh/config`. Replace `participant-1` with the account your
+instructor assigns to your pair; each pair has its own account and workspace.
 
 ```sshconfig
 Host aisb-gpu
     HostName amodo-gigabyte-4.pony-regulus.ts.net
-    User tenant
+    User participant-1
     IdentityFile ~/.ssh/YOUR_PRIVATE_KEY
     IdentitiesOnly yes
     ServerAliveInterval 30
@@ -81,7 +82,7 @@ ssh aisb-gpu
 ```bash
 ssh -i ~/.ssh/YOUR_PRIVATE_KEY \
     -o 'ProxyCommand=openssl s_client -quiet -connect %h:443 -servername %h -verify_hostname %h -verify_return_error' \
-    tenant@amodo-gigabyte-4.pony-regulus.ts.net
+    participant-1@amodo-gigabyte-4.pony-regulus.ts.net
 ```
 
 </details>
