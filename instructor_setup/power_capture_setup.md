@@ -1,0 +1,401 @@
+# H200 and PicoScope setup for the power side-channel lab
+
+This guide restores the capture host and waveform/Perfetto viewer for
+[Section 6.1](../6.1-side-channel-monitoring/README.md). It records the setup
+verified on **December 8, 2026**, on `amodo-gigabyte-4`. Run workstation commands
+locally and server commands as `tenant`; use `sudo` only where shown.
+
+Capture/runtime code lives on `main`; this instructor guide lives on
+`aisb-instructor`.
+
+## Hardware, access, and expected result
+
+| Component | Verified configuration |
+| --- | --- |
+| SSH | `tenant@100.115.194.124`, authorized Ed25519 key, passwordless sudo |
+| Tailscale name | `amodo-gigabyte-4.pony-regulus.ts.net` |
+| GPU | H200 NVL, 600 W cap, NVIDIA driver 595.112.07 |
+| Scope | PicoScope 5464E, analog-only, serial `12844/0006` |
+| Native scope SDK | `/opt/picoscope/lib/libpsospa.so`, reported version 1.1.9.6000 |
+| Probe | RCP120XS on channel A, **50 mV/A** |
+| System | Ubuntu 26.04.1, Python 3.14.4 |
+| Training environment | Torch 2.9.1+cu128, Transformers 4.55.4 |
+| Workload | Cached Qwen3-0.6B, 28 decoder layers, batch 8, sequence length 512 |
+
+The provider supplied the GPU driver, native PicoSDK, Python, and Tailscale.
+If those are missing, resolve that prerequisite before following this guide.
+Preserve the supplied driver and kernel. **Do not reboot as part of setup**:
+these rented hosts have previously had SSD enumeration problems requiring a
+provider-assisted power cycle.
+
+Confirm the probe model and conductor placement physically. The RCP60XS used on
+machine 5 is **100 mV/A**, so its scale must not be copied to an RCP120XS host.
+These probes measure an AC-current component; their output is not total GPU
+DC power. A different scope also needs its own timing calibration.
+
+The end state has two separate parts:
+
+- **Capture:** SSH, an exclusive Slurm GPU/scope allocation, a cached model,
+  raw channel-A samples, and a CUDA profiler trace.
+- **Visualization:** a read-only, NumPy-based HTTP server on port 6008 that
+  reads completed recordings and opens their matching Perfetto traces. It does
+  not acquire data or run GPU work.
+
+## 1. Establish ordinary SSH access
+
+On the workstation, generate a dedicated key if needed. Keep an existing key
+instead of overwriting it. Give only the `.pub` file to the provider/operator
+for installation in `tenant`'s `authorized_keys`.
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/aisb_capture -C aisb-capture-admin
+cat ~/.ssh/aisb_capture.pub
+```
+
+Join the intended tailnet on the workstation and server if they are not already
+connected. On the server, `sudo tailscale up` prints an authentication link when
+enrollment is needed; `tailscale ip -4` gives the address to use after a reimage.
+
+```bash
+ssh -i ~/.ssh/aisb_capture -o IdentitiesOnly=yes tenant@100.115.194.124
+```
+
+In that SSH session:
+
+```bash
+hostname
+id
+sudo -n true
+nvidia-smi --query-gpu=name,driver_version,memory.total,power.limit --format=csv
+lsusb
+ls -l /opt/picoscope/lib/libpsospa.so
+python3 --version
+df -h /home
+tailscale ip -4
+```
+
+Expect an H200 and a Pico USB device (`0ce9:1020`). Opening the SDK later confirms
+the scope's model and serial; the USB product description alone does not establish
+whether it has MSO digital ports.
+
+**Fen-managed workspaces:** `SSH destination denied` means the operator must grant
+the destination for the current run using the command printed in that error.
+Keep the normal SSH client configuration; `-F /dev/null` bypasses configured
+routing and is not a test of the managed connection. Once the route works,
+`Permission denied (publickey)` is a separate authentication issue: explicitly
+select the installed key with `-i` and `IdentitiesOnly=yes`. No WebSocket bridge
+is required for the verified direct-SSH route.
+
+### Optional public SSH through Tailscale Funnel
+
+Use this when an instructor or participant needs access without joining the
+tailnet. The tailnet administrator must enable Funnel for the server; the
+[Funnel runbook](../6.1-side-channel-monitoring/setup/FUNNEL.md) covers that policy.
+On the server:
+
+```bash
+sudo tailscale funnel --bg --tls-terminated-tcp=443 tcp://127.0.0.1:22
+tailscale funnel status
+```
+
+On a normal workstation outside the tailnet, wrap SSH in TLS:
+
+```bash
+ssh -i ~/.ssh/aisb_capture -o IdentitiesOnly=yes \
+  -o 'ProxyCommand=openssl s_client -quiet -connect %h:443 -servername %h -verify_hostname %h -verify_return_error' \
+  tenant@amodo-gigabyte-4.pony-regulus.ts.net
+```
+
+Verify the SSH host-key fingerprint with the operator on first connection. Funnel
+changes the transport, not SSH authentication. HTTP-only outbound proxies may
+reject this TLS-wrapped SSH stream; use the authorized direct SSH route in the
+managed workspace. Port 6008 remains a private tailnet endpoint in this setup.
+
+## 2. Put the capture source on the server
+
+Use a fresh `/home/tenant/aisb` directory. The following workstation commands
+export the relevant committed files from the private repository without placing
+a GitHub private key on the capture host:
+
+```bash
+set -o pipefail
+git fetch origin main
+git archive --format=tar origin/main -- \
+  6.1-side-channel-monitoring aisb_utils build-instructions.sh \
+  .gitignore CLAUDE.md AGENTS.md |
+  ssh -i ~/.ssh/aisb_capture -o IdentitiesOnly=yes tenant@100.115.194.124 \
+    'mkdir -p /home/tenant/aisb && tar -xf - -C /home/tenant/aisb && git -C /home/tenant/aisb init'
+```
+
+This creates a source snapshot with a local Git directory, which the participant
+provisioner uses to enumerate files; it is not a clone with an upstream remote.
+An existing authorized clone of the updated `main` at the same path also works.
+Keep `aisb_utils` and `build-instructions.sh`: the exercise's generated reference
+depends on them. For an existing installation, preserve local edits and captured
+data before updating its source.
+
+## 3. Install the scheduler and Python environments
+
+On the server:
+
+```bash
+sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get update
+sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get install -y \
+  --no-install-recommends slurm-wlm slurmdbd munge mariadb-server \
+  git rsync python3-venv nftables acl
+
+mkdir -p /home/tenant/envs /home/tenant/setup-logs
+python3 -m venv /home/tenant/envs/power-inference
+source /home/tenant/envs/power-inference/bin/activate
+python -m pip install --upgrade pip
+python -m pip install torch==2.9.1 --index-url https://download.pytorch.org/whl/cu128
+python -m pip install transformers==4.55.4 numpy scipy matplotlib termcolor \
+  nvidia-ml-py pytest black libcst
+python -m pip freeze > /home/tenant/setup-logs/requirements-installed.txt
+```
+
+The viewer needs only NumPy. Reuse a provider-created `pico` environment if present:
+
+```bash
+if [ ! -x /home/tenant/envs/pico/bin/python ]; then
+  python3 -m venv /home/tenant/envs/pico
+fi
+/home/tenant/envs/pico/bin/python -m pip install numpy
+```
+
+Cache the model before requesting a GPU allocation. This download needs no GPU:
+
+```bash
+/home/tenant/envs/power-inference/bin/python - <<'PY'
+from huggingface_hub import snapshot_download
+
+snapshot_download(
+    "Qwen/Qwen3-0.6B",
+    local_dir="/home/tenant/experiments/pico-access/model/Qwen3-0.6B",
+    allow_patterns=["*.json", "*.safetensors", "*.txt", "*.jinja"],
+)
+PY
+```
+
+The supplied model loader uses this exact path with `local_files_only=True`.
+Keep model downloads and package installation outside Slurm allocations.
+
+## 4. Configure Slurm and the probe scale
+
+On a dedicated instrument host with no active jobs:
+
+```bash
+cd /home/tenant/aisb/6.1-side-channel-monitoring
+sudo python3 setup/configure_host.py --probe RCP120XS
+sinfo -o '%N %P %t %G %l'
+cat /etc/aisb/probe.json
+ls -l /dev/aisb-scope
+```
+
+The script configures Munge, Slurm accounting, and a `capture` partition with
+one GPU and one scope. It derives CPU/RAM capacity, creates the scope's udev
+alias, and restricts scheduler/database control ports to loopback. The default
+job limit is **five minutes**, with a **30-minute maximum**. An unfamiliar
+existing Slurm configuration is refused rather than overwritten.
+
+On machine 4 the probe settings must say `RCP120XS`, `50` mV/A, and
+`timing_calibration: null`. Do not substitute machine 3's timing offset: it was
+measured for another instrument. Re-running host configuration resets this
+file, so preserve a subsequently measured calibration before reconfiguring.
+
+All GPU experiments and scope access belong in exclusive jobs requesting
+`--gres=gpu:1,scope:1`. Keep one experiment queued at a time and use five to ten
+minutes for normal work. SSH is for editing, submission, and reading results.
+
+## 5. Build and run the acceptance test
+
+First build the reference and check the CPU-only helpers:
+
+```bash
+source /home/tenant/envs/power-inference/bin/activate
+cd /home/tenant/aisb
+./build-instructions.sh --force --reference 6.1-side-channel-monitoring/section1_solution.py
+cd 6.1-side-channel-monitoring
+python -m pytest -q test_capture_scope.py
+cd viewer
+/home/tenant/envs/pico/bin/python -m unittest -v test_serve test_import
+```
+
+For the first validation, create a fresh output directory name and publish to
+the catalog the viewer will read:
+
+```bash
+mkdir -p /home/tenant/side-channel-runs /home/tenant/setup-logs
+export AISB_RUN_DIR="/home/tenant/side-channel-runs/acceptance-$(date -u +%Y%m%dT%H%M%SZ)"
+export AISB_PUBLISH_DIR=/home/tenant/side-channel-data
+
+cat > /home/tenant/setup-logs/acceptance.sbatch <<'SBATCH'
+#!/usr/bin/env bash
+#SBATCH --partition=capture
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --gres=gpu:1,scope:1
+#SBATCH --exclusive
+#SBATCH --time=00:05:00
+#SBATCH --job-name=hardware-validation
+#SBATCH --output=/home/tenant/side-channel-runs/validation-%j.log
+set -euo pipefail
+source /home/tenant/envs/power-inference/bin/activate
+export HF_HUB_OFFLINE=1
+export MPLCONFIGDIR=/home/tenant/.cache/matplotlib
+cd /home/tenant/aisb/6.1-side-channel-monitoring
+python -u setup/validate_hardware.py \
+  --output "$AISB_RUN_DIR" --publish "$AISB_PUBLISH_DIR"
+SBATCH
+
+AISB_JOB_ID=$(sbatch --parsable /home/tenant/setup-logs/acceptance.sbatch)
+echo "$AISB_JOB_ID"
+squeue --me
+tail -f "/home/tenant/side-channel-runs/validation-${AISB_JOB_ID}.log"
+```
+
+`Ctrl-C` stops following the log, not the job. Use `scancel "$AISB_JOB_ID"` if the
+job itself must be stopped. Once it finishes:
+
+```bash
+sacct -X -j "$AISB_JOB_ID" --format=JobID,State,ExitCode,Elapsed,Timelimit
+cat "$AISB_RUN_DIR/validation.json"
+squeue --me
+```
+
+Require `COMPLETED`, exit `0:0`, and report status `passed`. The test exercises
+idle capture, training updates, and one profiled training cycle; it checks
+clipping, sample count, probe scale, layer attribution, trailing capture margin,
+RMS arithmetic, and a workload-dependent current increase. A successful SDK
+call alone does not verify the physical probe signal.
+
+For subsequent runs, use a new `AISB_RUN_DIR` and omit `--publish` from the job
+unless preparing a new catalog. The validator deliberately refuses to overwrite
+an existing published `reference` recording. Preserve the old capture instead
+of deleting it to make a repeated command work.
+
+One 420 ms recording at 0.4 ns contains **1.05 billion int16 samples**, about
+2.1 GB. Acceptance creates multiple recordings; allow at least 10 GB free in
+the results filesystem in addition to space for the environments and model.
+
+## 6. Run the waveform and Perfetto viewer
+
+After validation, install the supplied persistent service. `AISB_VIEWER_IP`
+should be this server's Tailscale IPv4 address:
+
+```bash
+cd /home/tenant/aisb/6.1-side-channel-monitoring
+AISB_VIEWER_IP=$(tailscale ip -4)
+printf 'AISB_VIEWER_HOST=%s\n' "$AISB_VIEWER_IP" |
+  sudo tee /etc/aisb/viewer.env >/dev/null
+sudo install -m 644 setup/aisb-waveform-viewer.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now aisb-waveform-viewer
+```
+
+The viewer takes a few seconds to prepare its first billion-sample recording.
+Check it with:
+
+```bash
+systemctl is-active aisb-waveform-viewer
+curl --fail --retry 8 --retry-delay 1 --retry-connrefused \
+  "http://${AISB_VIEWER_IP}:6008/api/catalog"
+```
+
+For machine 4, open
+**http://amodo-gigabyte-4.pony-regulus.ts.net:6008/** from a tailnet-connected
+browser. Zoom into the waveform to see individual 0.4 ns samples; wider views
+use a min/max envelope. The Perfetto button opens the matched CUDA trace with
+0.01 and 0.1 ms RMS and the 0.1 ms min/max envelope. Raw samples stay in the
+waveform viewer rather than being expanded into billions of Perfetto events.
+
+To support ordinary SSH forwarding to server loopback as well:
+
+```bash
+printf 'AISB_VIEWER_UPSTREAM=%s:6008\n' "$AISB_VIEWER_IP" |
+  sudo tee /etc/aisb/viewer-forward.env >/dev/null
+sudo install -m 644 setup/aisb-viewer-forward.socket \
+  setup/aisb-viewer-forward.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now aisb-viewer-forward.socket
+curl --fail http://127.0.0.1:6008/api/catalog
+```
+
+Then, on a workstation with standard SSH forwarding support:
+
+```bash
+ssh -i ~/.ssh/aisb_capture -o IdentitiesOnly=yes \
+  -N -L 6008:127.0.0.1:6008 tenant@100.115.194.124
+```
+
+Open `http://localhost:6008` while that connection runs. A managed SSH wrapper
+may support remote commands without local forwarding; the verified private
+Tailscale viewer URL is independent of that client feature.
+
+Keep visualization data outside the source checkout:
+
+| Path | Purpose |
+| --- | --- |
+| `/home/tenant/aisb/6.1-side-channel-monitoring` | Capture tools and portable viewer code |
+| `/home/tenant/envs/power-inference` | Training and capture environment |
+| `/home/tenant/envs/pico` | CPU-only viewer environment |
+| `/home/tenant/experiments/pico-access/model/Qwen3-0.6B` | Local model cache |
+| `/home/tenant/side-channel-runs` | Full capture outputs, logs, and validation reports |
+| `/home/tenant/side-channel-data/recordings/reference` | Viewer raw waveform and summary |
+| `/home/tenant/side-channel-data/traces/reference` | Viewer Perfetto trace and summary |
+
+The viewer can be hosted on another CPU machine by copying its code and those
+two catalog directories, installing NumPy, and adjusting the service paths.
+No GPU, scope SDK, training environment, or administrator credentials are needed
+on that visualization host. See the [viewer README](../6.1-side-channel-monitoring/viewer/README.md).
+
+## 7. Provision participant accounts when their key is available
+
+This is separate from verifying the administrator's capture environment. On
+machine 4 it had **not** been run as of December 8. With the intended cohort
+public key installed at a local path on the server, and no active capture jobs:
+
+```bash
+cd /home/tenant/aisb/6.1-side-channel-monitoring
+sudo python3 setup/provision_participants.py --public-key /path/to/participants.pub
+```
+
+The script supports machines 3, 4, and 5. It creates `participant-1` through
+`participant-20`, copies the exercise source without instructor setup files or
+credentials, grants access to the shared environment/model, and adds Slurm
+associations. It preserves existing participant workspaces and does not grant
+sudo. A shared cohort key permits access to all 20 accounts; do not substitute
+the administrator's private key. Validate a participant SSH login and a short
+exclusive GPU/scope job before handing out access.
+
+## Troubleshooting and verification record
+
+| Symptom | Next check |
+| --- | --- |
+| Fen refuses the SSH destination | Have the operator grant that destination for the current run; retain normal SSH routing. |
+| SSH reports `Permission denied (publickey)` | Use the matching private key explicitly and confirm its public half is installed for `tenant`. |
+| `psospaSetDigitalPortOff: 0x0000011f` | Update to `main`'s capture helpers. Analog-only 5464E units have no digital ports; only `PICO_NOT_SUPPORTED_BY_THIS_DEVICE` is tolerated. Other errors still fail. |
+| No `/dev/aisb-scope` | Check `lsusb`, physical USB connection, native SDK installation, and the udev configuration before submitting another job. |
+| No clear current response during GPU work | Check probe/integrator power, channel A, coil placement, and scale. Use the [four-channel diagnostic](../6.1-side-channel-monitoring/setup/README.md#investigate-a-missing-signal) inside Slurm. |
+| NVIDIA driver/library mismatch | Compare the loaded driver and NVML library; preserve the working vendor stack. A reboot is not the default repair. |
+| Viewer unavailable | Check `systemctl status aisb-waveform-viewer`, `journalctl -u aisb-waveform-viewer -n 50`, Tailscale connectivity, and the catalog paths. |
+| Waveform and CUDA boundaries differ slightly | Timing is uncalibrated on this scope. Measure alignment for this instrument; do not copy another serial's offset or shift the trace simply to hide disagreement. |
+
+The December 8 acceptance run was Slurm **job 3**, completed in **40 seconds**
+under a five-minute allocation. It captured 1.05 billion unclipped samples at
+0.4 ns, 4,802 CUDA kernels, and all 28 decoder-layer spans. Median idle/active
+0.1 ms current RMS was **0.376/8.939 A** (23.8×). NVIDIA readings across the full
+validation run ranged from **71.19 to 207.919 W**; the requested 20 ms polling
+interval does not establish the driver's sensor update rate.
+
+The saved graph showed forward, backward, and optimizer activity. Timing remains
+explicitly **uncalibrated** for serial `12844/0006`. All 12 viewer tests and six
+scope-compatibility tests passed. The queue was idle at handoff.
+
+That run is in `/home/tenant/side-channel-runs/acceptance-20261208`; install logs,
+the dependency snapshot, and submitted job scripts are in
+`/home/tenant/setup-20261208`. Before the rental ends or the provider reimages the
+host, export completed recordings and reports. Transfer the small trace and
+summary first on a slow connection, then retain the raw `.npy` files for full
+resolution. The [instrument runbook](../6.1-side-channel-monitoring/setup/README.md)
+contains earlier-machine results and additional diagnostics.

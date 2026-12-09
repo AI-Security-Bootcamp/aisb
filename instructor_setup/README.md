@@ -3,6 +3,10 @@
 Instructor workflow for provisioning RunPod pods for the bootcamp. Days 2 and 7 run
 on GCP VMs instead; see [GCP VMs (Days 2 and 7)](#gcp-vms-days-2-and-7).
 
+For Day 6.1's dedicated H200/PicoScope machines, use the
+[power-capture host setup guide](power_capture_setup.md), including SSH/Tailscale,
+Slurm, probe validation, and the waveform/Perfetto viewer.
+
 | File | Lives in | Runs on | Purpose |
 | --- | --- | --- | --- |
 | `deploy_runpod.py` | `instructor_setup/` | your laptop | Create, provision, list, test, and terminate pods |

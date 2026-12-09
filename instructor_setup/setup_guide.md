@@ -292,8 +292,10 @@ python instructor_setup/deploy_runpod.py \
 ## 6. Day 6 — lab servers and RunPod
 
 - **6.1 (power side channels)** runs on the bootcamp's own GPU servers with the
-  measurement hardware, not on RunPod; see
-  [6.1-side-channel-monitoring/README.md](../6.1-side-channel-monitoring/README.md).
+  measurement hardware. Follow the
+  [H200/PicoScope setup guide](power_capture_setup.md) to restore SSH/Tailscale,
+  Slurm, capture validation, and the waveform/Perfetto viewer. Participant-facing
+  material is in [Section 6.1](../6.1-side-channel-monitoring/README.md).
 - **6.2 (swarm analysis)** only calls an LLM API: re-use the RunPod fleet.
 
 ---
