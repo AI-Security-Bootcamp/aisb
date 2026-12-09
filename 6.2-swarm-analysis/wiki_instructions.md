@@ -263,7 +263,7 @@ def make_codebook(summaries):
     descriptions = [[{"name": a["name"], "summary": a["summary"]}
                      for a in chunk["summary"]["activities"]] for chunk in summaries]
     return call_llm(system_prompt, descriptions, task="wiki_codebook",
-                    effort="high", max_tokens=12000)
+                    effort="high", max_tokens=24000)
 from wiki_test import test_codebook
 # Run the summaries through your codebook prompt. Use the helper below, or write your own loop.
 # Uncomment the lines below after writing your prompt.
