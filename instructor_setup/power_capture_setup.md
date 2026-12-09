@@ -385,15 +385,16 @@ job 9; both completed in 30–31 s, and `squeue --me` showed each user only its 
 job. Both users then ran `merge.py` at the same time; each trace had 4,802 CUDA
 kernels and all 28 decoder-layer spans.
 
-**Clear `/tmp` between sessions.** `/tmp` on machine 4 is a 46 GB tmpfs, so it
-uses RAM. Each capture writes a new `/tmp/side-channel-*` directory, and one
-0.42 s capture at 0.4 ns is 2.1 GB. Nothing deletes these directories, and
-`capture_scope.py` refuses to start a capture once free space drops below its
-size plus 1 GiB. Check usage with `df -h /tmp`, and remove old runs when no job
-is running:
+**Watch capture disk use.** One 0.42 s capture at 0.4 ns is 2.1 GB, and
+nothing deletes old runs. `capture_scope.py` refuses to start a capture once
+free space drops below its size plus 1 GiB. Workspaces built from `main` after
+AI-Security-Bootcamp/aisb#118 write each run to `~/side-channel-*` in the
+participant's home, on the root disk (about 830 GB free). Older copies write to
+`/tmp`, which on machine 4 is a 46 GB tmpfs held in RAM and fills within a
+session. Check with `df -h / /tmp`, and when no job is running remove old runs:
 
 ```bash
-sudo find /tmp -maxdepth 1 -name 'side-channel-*' -mmin +60 -exec rm -rf {} +
+sudo find /tmp /home/participant-* -maxdepth 1 -name 'side-channel-*' -mmin +60 -exec rm -rf {} +
 ```
 
 **Remove the participant accounts** after the cohort, or to repeat provisioning
