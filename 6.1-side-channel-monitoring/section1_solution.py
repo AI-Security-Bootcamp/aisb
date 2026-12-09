@@ -65,9 +65,7 @@ pod. Connect with `ssh aisb-gpu` as described in the
 is `~/aisb/6.1-side-channel-monitoring`.
 
 You write a single Python file, `~/aisb/6.1-side-channel-monitoring/section1_execute.py`,
-and add to it as you go. Edit it with any editor on the server, such as `nano`
-or `vim`, or with VS Code's Remote-SSH extension connected to `aisb-gpu`. For
-every exercise, copy its code blocks to
+and add to it as you go. For every exercise, copy its code blocks to
 the **end** of this file and fill in the missing functions. Keep the `# %%`
 lines; they mark where one step ends and the next begins.
 
