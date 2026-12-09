@@ -26,6 +26,8 @@ SOURCE_DATASET_NAME = "LLM-LAT/harmful-dataset"
 
 HARMFUL_SPLIT_DIR = "harmful-dataset-split"
 
+# Gated: needs your own Hugging Face token with access to this model.
+# Without access, use the ungated copy "unsloth/llama-2-7b-chat" instead.
 ABLITERATION_BASE_MODEL_NAME = "meta-llama/Llama-2-7b-chat-hf"
 
 LORA_ADAPTER_DIR = "llama-2-7b-chat-hf-abliterated-lora"
