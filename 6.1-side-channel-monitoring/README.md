@@ -21,6 +21,15 @@ measurement hardware and an idle capture.
 
 ## Connecting to the GPU servers
 
+This section does not use your RunPod pod. Instead, you connect to a dedicated
+GPU server with an oscilloscope attached, which all participants share:
+
+- **Tailscale tunnel:** you reach the server over SSH through a Tailscale
+  Funnel tunnel. The instructions below set up that connection.
+- **Slurm:** each pair submits its GPU and oscilloscope work as a Slurm job.
+  Slurm runs one job at a time, so pairs cannot interfere with each other's
+  measurements.
+
 Run these commands on your own laptop or workstation. Tailscale Funnel requires
 OpenSSH and OpenSSL; you do not need to install Tailscale or join the tailnet.
 
