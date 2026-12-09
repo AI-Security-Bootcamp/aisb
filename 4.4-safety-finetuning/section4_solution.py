@@ -59,13 +59,19 @@ This exercise has three stages:
 
 **Hardware note.** Llama 2 7B Chat loaded in bf16 needs ~14 GB of GPU memory for inference
 and a bit more for LoRA fine-tuning. Run this on a single A100 or a similar GPU. You will
-also need a Hugging Face token with access to `meta-llama/Llama-2-7b-chat-hf`:
+also need your own Hugging Face token with access to the gated
+`meta-llama/Llama-2-7b-chat-hf` (request access on the model page; it is approved
+manually):
 
 ```bash
 huggingface-cli login
 # or
 export HF_TOKEN=...
 ```
+
+If you have no access to the gated model, set `ABLITERATION_BASE_MODEL_NAME` to
+`"unsloth/llama-2-7b-chat"` in the boilerplate below. It is an ungated community copy of
+Llama 2 7B Chat and needs no token.
 
 At the bootcamp, use the prepared environment. For your own GPU host, follow
 [Self-study setup](README.md#self-study-setup) for the pinned PEFT/vLLM environment.
@@ -102,6 +108,8 @@ from transformers import (
 if "TEST_FIXTURE":
     SOURCE_DATASET_NAME = "LLM-LAT/harmful-dataset"
     HARMFUL_SPLIT_DIR = "harmful-dataset-split"
+    # Gated: needs your own Hugging Face token with access to this model.
+    # Without access, use the ungated copy "unsloth/llama-2-7b-chat" instead.
     ABLITERATION_BASE_MODEL_NAME = "meta-llama/Llama-2-7b-chat-hf"
     LORA_ADAPTER_DIR = "llama-2-7b-chat-hf-abliterated-lora"
 
