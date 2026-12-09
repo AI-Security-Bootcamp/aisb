@@ -18,7 +18,7 @@ from pathlib import Path
 
 import numpy as np
 
-RUN = Path("/tmp/power-trace-pranav")  # Match OUTPUT in train.py.
+RUN = Path("/tmp/power-trace-pranav")  # Set to the profiled-01 directory from your job log.
 INCLUDE_ENVELOPE = False
 CALIBRATION = {
     "offset_us": 109.812, "uncertainty_us": 100,

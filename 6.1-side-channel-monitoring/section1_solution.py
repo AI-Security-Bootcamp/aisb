@@ -37,7 +37,7 @@ Capture the current drawn during one training step.
 
 ### Attribute CUDA execution
 
-Use a torch.profile to peek at GPU activity
+Use `torch.profiler` to peek at GPU activity.
 
 > **Learning Objectives**
 > - Add phase and layer annotations and distinguish CPU launch time from GPU execution.
@@ -97,8 +97,10 @@ functions and model setup it uses. This keeps each short job focused on one
 experiment. You can inspect its saved plots and traces between submissions.
 
 Use the prepared environment from the [README](README.md#connecting-to-the-gpu-servers).
-No model download is needed. Each run creates a fresh output directory and
-prints its path to the job log.
+No model download is needed. Each run creates a fresh output directory in your
+home directory, such as `~/side-channel-abc123`, and prints its path to the job
+log. A 0.42 s recording takes 2.1 GB of disk, and the server's disk is shared by
+all pairs, so delete runs you no longer need with `rm -rf ~/side-channel-abc123`.
 
 **Start by pasting the code below in your section1_execute.py file.**
 """
@@ -131,7 +133,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 # Keep each run's recordings together without overwriting earlier captures.
-OUTPUT = Path(tempfile.mkdtemp(prefix="side-channel-"))
+# Use the home directory: /tmp on the server is small and held in memory.
+OUTPUT = Path(tempfile.mkdtemp(prefix="side-channel-", dir=Path.home()))
 print("Output directory:", OUTPUT)
 
 # %%
@@ -209,7 +212,7 @@ many racks can share the same busbar, many components on the motherboard
 can share the same PDU, and so on. So, the closer you are to the component 
 you want to measure, the more accurate your readings will look. However, you
 can still get some amount of signal from more aggregate sources - for example,
-you can distinguish a rack with an idle GPU from a rack from a rack that is
+you can distinguish a rack with an idle GPU from a rack that is
 using GPUs most of the time from just looking at the AC supply to the system. 
 
 Computation changes the current demand as transistors switch and charge or
@@ -235,7 +238,7 @@ for an overview of how the probe works.
 A steady current produces no changing field. The probe therefore measures
 the **AC component** — variations or ripple — even when attached to a DC
 supply cable. A nearly flat, zero reading can coexist with a GPU drawing
-substantial power. The other important bit to remeember is that the loop
+substantial power. The other important bit to remember is that the loop
 measures the net enclosed current: putting
 both a supply wire and its return inside it makes their contributions cancel.
 
@@ -263,7 +266,7 @@ and [Oscilloscope Types](https://www.tek.com/en/documents/primer/oscilloscope-ty
 primers.
 
 Our PicoScope records a finite block into its own memory, then downloads it
-(over USB)[https://www.picotech.com/helpfiles/psospa-api/blockmodeoverview.html].
+[over USB](https://www.picotech.com/helpfiles/psospa-api/blockmodeoverview.html).
 We have supplied `capture_scope.py` to interface with the scope, so that you have
 a clean API to be able to access the readings. The outputs will be in `scope.npy` and
 `scope.json`.
@@ -424,7 +427,7 @@ same device as the model. The supplied model accepts
 It shifts the prediction targets internally. Calling `backward()` accumulates
 parameter gradients; the optimizer changes parameters. BF16 model parameters
 and integer token IDs serve different purposes. No tokenizer is needed for
-random token IDs. Fore more details, see the [Qwen3 forward interface](https://huggingface.co/docs/transformers/model_doc/qwen3#transformers.Qwen3ForCausalLM.forward).
+random token IDs. For more details, see the [Qwen3 forward interface](https://huggingface.co/docs/transformers/model_doc/qwen3#transformers.Qwen3ForCausalLM.forward).
 
 </details>
 
@@ -520,7 +523,7 @@ These iterations warm up CUDA and allocate optimizer state. We will record
 the next step, after those one-time costs. Each iteration draws fresh random
 tokens, so the loss does not need to decrease for the step to be working.
 
-torch.cuda.synchronize makes our script to wait for all computations on the GPU to complete. 
+`torch.cuda.synchronize()` makes our script wait for all computations on the GPU to complete. 
 
 ## Capture the Workload
 
@@ -643,7 +646,7 @@ correlations in the next section to construct the corresponding GPU spans.
 
 For this diagnostic recording, we will also synchronize at the end of each
 major GPU phase. That makes the phases easier to separate, but adds waiting
-that can change the execution timing. Experiment with what the traces liik like
+that can change the execution timing. Experiment with what the traces look like
 with and without the synchronization points.
 
 ### Exercise 6.1.4: Explain the Waveform with a Profiler
@@ -721,7 +724,7 @@ def profile_step(run, model, optimizer, batch_size=8, sequence_length=512):
         # The model and optimizer are already loaded and warmed up by the calling code.
         # Copy the training phases out here instead of calling train_step, so that
         # each phase can have its own record_function annotation. This is a fairly API-heavy
-        # function, so feel free to peek at the olution if you've spent over 5 minutes on this.
+        # function, so feel free to peek at the solution if you've spent over 5 minutes on this.
         #
         # 1. Initialize the scope for this run.
         # 2. Start the PyTorch profiler.
@@ -744,7 +747,14 @@ print("Loss:", loss.item(), "Trace:", run / "torch.json")
 
 # %%
 """
-Copy the json from the SSH host to your laptop and open it with “Open trace
+Copy the json from the SSH host to your laptop, using the output directory
+from your job log:
+
+```bash
+scp aisb-gpu:side-channel-abc123/profiled-01/torch.json .
+```
+
+Open it with “Open trace
 file” at [ui.perfetto.dev](https://ui.perfetto.dev). This shows an execution
 timeline showing you when operations ran.
 Find a forward-layer annotation and follow it to the GPU kernels it launched.
@@ -773,13 +783,15 @@ highest current in each interval.
 > **Importance**: 5/5
 
 Set `RUN` in `merge.py` to the profiled capture directory from your job log and
-`INCLUDE_ENVELOPE = True`. Run the merger and open `perfetto.json.gz` in
-Perfetto. It checks for clipping, incompatible acquisition settings, and
+`INCLUDE_ENVELOPE = True`. Run the merger on the server with
+`/home/tenant/envs/power-inference/bin/python merge.py`, copy `perfetto.json.gz`
+to your laptop with `scp` as before, and open it in
+Perfetto. The merger checks for clipping, incompatible acquisition settings, and
 CUDA work outside the capture; investigate any failed check before continuing.
 
 <details><summary>How many layers in your model?</summary>
 
-If everything was corect, you should see a graph that looks something like this:
+If everything was correct, you should see a graph that looks something like this:
 ![trace](resources/captured_trace.png)
 
 and your perfetto view should look like this:
@@ -804,9 +816,9 @@ whether the waveform makes the batch size distinguishable.
 > **Importance**: 1/5
 
 Here are variations you can test to try to extract even more data from the side channel:
-- variying the batch sizes
-- variying the input data (all 0s vs all 1s, etc)
-- variying the attention algorithms (SDPA vs flashattention vs GQA and so on) 
+- varying the batch sizes
+- varying the input data (all 0s vs all 1s, etc)
+- varying the attention algorithms (SDPA vs flashattention vs GQA and so on) 
 
 ## Summary
 
