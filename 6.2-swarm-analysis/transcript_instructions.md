@@ -21,11 +21,25 @@ the agent's reasoning.
 
 ## Setup
 
-Create a file named `day6_answers.py` in the `6.2-swarm-analysis` directory.
-This is your answer file for this track. If you see a code snippet here, copy it
-into your answer file and keep the `# %%` lines to make Python code cells.
+You run this section on the shared GPU server from 6.1, in your SSH session
+(`ssh aisb-gpu`). Everything is already installed there, and this section needs
+no GPU, so you don't use Slurm.
 
-If you run into missing dependencies, check if you have the `requirements.txt` and `.env` setup.
+1. Work in `~/aisb/6.2-swarm-analysis`, and create your answer file `day6_answers.py`
+   there. If you see a code snippet here, copy it into your answer file and keep
+   the `# %%` lines to make Python code cells.
+2. Run your answer file with the prepared environment, either:
+   - cell by cell in VS Code connected to `aisb-gpu` with the Remote-SSH
+     extension. Install the Python and Jupyter extensions on the server when
+     VS Code offers; VS Code then uses the prepared Python automatically. If it
+     asks for an interpreter or kernel, choose
+     `/home/tenant/envs/power-inference/bin/python`; or
+   - as a whole file: `cd ~/aisb/6.2-swarm-analysis` and then
+     `/home/tenant/envs/power-inference/bin/python day6_answers.py`. Repeated requests
+     come from the cache, so rerunning earlier steps costs nothing.
+3. Results open in a viewer in your laptop's browser; the exercise shows the
+   `scp` commands where you need them.
+
 We have provided utilities to handle HTTP, caching, usage recording, batching, and retries.
 Identical requests reuse `.cache/llm/` without another API charge. Delete that
 folder when you intentionally want fresh responses to unchanged requests.
@@ -76,13 +90,29 @@ actions the agent took, and try to attribute the actions to what the model belie
 
 This trace from one agent is already over a thousand pages, and recent incidents have had
 thousands of agents participating. To analyse these incidents, therefore, we need to use
-LLMs to spped us up. The rest of the exercise walks through one way to analyze this data.
+LLMs to speed us up. The rest of the exercise walks through one way to analyze this data.
 
-We'll be using a simple visualizer to analyze the data: use the supplied cell to create
-an unreviewed view of the input. Open[the viewer](utils/visualizer.html) directly in a
-browser and select `work/transcript/00-source.json`. Search by ID or text, and narrow the
-date range to read an interval. We will be building on this to add descriptive labels to the
-traces in this exercise.
+We'll be using a simple viewer to analyze the data: the supplied cell below creates
+an unreviewed view of the input.
+The viewer is a single HTML page that runs in your browser and reads the file
+on your machine. Once the cell below has written `work/transcript/00-source.json`,
+open it like this:
+
+1. Copy the viewer and the file to a folder on your laptop:
+
+   ```bash
+   # Run this on your laptop, not on the server.
+   mkdir -p ~/aisb-viewer && cd ~/aisb-viewer
+   scp aisb-gpu:aisb/6.2-swarm-analysis/utils/visualizer.html .
+   scp aisb-gpu:aisb/6.2-swarm-analysis/work/transcript/00-source.json .
+   ```
+
+2. Open `visualizer.html` in your browser: double-click it, or drag it onto a
+   browser window.
+3. Click the file button under **Analysis JSON** and choose `00-source.json`.
+
+Search by ID or text, and narrow the date range to read an interval. We will
+build on this by adding descriptive labels to the traces.
 
 
 ```python
@@ -96,7 +126,7 @@ write_json(output / "00-source.json", {
                 "definition": "No activity assigned yet.", "exclude": ""}],
     "records": [dict(r, label="unreviewed", quote="") for r in source],
 })
-print(f"Open utils/visualizer.html and choose {output / '00-source.json'}")
+print(f"Wrote {output / '00-source.json'}; copy it to your laptop to open it in the viewer.")
 ```
 
 
@@ -104,7 +134,7 @@ print(f"Open utils/visualizer.html and choose {output / '00-source.json'}")
 
 ### Exercise 6.2.2: Discover activities without an answer key
 
-Before you start, look through the methodology section in the (METR's report amalyzing agents’ behavior, reasoning and collaboration in the OpenAI / Hugging Face hacking incident)[https://metr.org/blog/2026-08-26-openai-hugging-face-incident-investigation].
+Before you start, look through the methodology section in [METR's report analyzing agents’ behavior, reasoning and collaboration in the OpenAI / Hugging Face hacking incident](https://metr.org/blog/2026-08-26-openai-hugging-face-incident-investigation).
 Your goal is to implement a more basic version of the classifiers METR used in their analysis.
 
 This exercise is broken down into three steps:
@@ -154,6 +184,14 @@ from transcript_test import test_summaries
 You can play around with your prompt and make sure it gives you reasonable summaries with the following:
 
 
+```python
+# %%
+# Uncomment to try your prompt on one small chunk.
+# summary = summarize(source[:30])
+# print(json.dumps(summary, indent=2))
+pass
+```
+
 And finally, run the summarization loop on all of the data. This is a lot of llm calls, which are slow and expensive.
 Parallel generations make this fast and expensive, so you should make sure you are running these in parallel!
 
@@ -172,7 +210,7 @@ Parallel generations make this fast and expensive, so you should make sure you a
 pass
 ```
 
-To iterate, you can look at come of the chunks and tweak your prompt if you see any obvious improvements.
+To iterate, you can look at some of the chunks and tweak your prompt if you see any obvious improvements.
 
 ## Codebook design
 
@@ -188,7 +226,7 @@ Your output should look like:
 {"labels": [{"id": "short_id", "name": "...", "definition": "...", "exclude": "..."}]}
 ```
 
-We also recommed these fallback labels so that you can spot and iterate on the labelling easily:
+We also recommend these fallback labels so that you can spot and iterate on the labelling easily:
 - `other`: the activity is identifiable, but no definition covers its method.
 - `insufficient_context`: the supplied evidence does not establish the activity.
 
@@ -242,7 +280,7 @@ def classify(batch):
         raise NotImplementedError  # Write your prompt here
 
     return call_llm(system_prompt, batch, task="transcript_classify",
-                    effort="low", max_tokens=8000)
+                    effort="none", max_tokens=8000)
 from transcript_test import test_classifications
 # # run the classifier over all the samples
 # # You can (optionally) write the code for this, or just uncomment the lines below to use our helper functions
@@ -250,6 +288,7 @@ from transcript_test import test_classifications
 # records = classify_in_batches(
 #     source, source, codebook, classify,
 #     batch_size=20, context_records=5, workers=32,
+#     split_failed_batches=True,
 # )
 # result = {"track": "transcript", "labels": codebook["labels"], "records": records}
 # test_classifications(result, source, codebook)
@@ -257,13 +296,22 @@ from transcript_test import test_classifications
 # counts = Counter(r["label"] for r in records)
 # for label in ("other", "insufficient_context"):
 #     print(f"{label}: {counts[label]}/{len(records)} ({counts[label] / len(records):.2%})")
-# print(f"Open utils/visualizer.html and choose {output / '02-classifications.json'}")
+# print(f"Wrote {output / '02-classifications.json'}; copy it to your laptop to open it in the viewer.")
 pass
 ```
 
 You should now be able to see what the result of the analysis tells you!
-Open [the viewer](utils/visualizer.html) and choose
-`work/transcript/02-classifications.json`. Click around to explore and see
+Open the classifications in the viewer. First copy the new file next to the
+viewer on your laptop:
+
+```bash
+# Run this on your laptop, not on the server.
+cd ~/aisb-viewer
+scp aisb-gpu:aisb/6.2-swarm-analysis/work/transcript/02-classifications.json .
+```
+
+Then reload `visualizer.html` and choose `02-classifications.json` under
+**Analysis JSON**. Click around to explore and see
 what the agent tried to do, and try to pinpoint why.
 
 ## Incident reconstruction
