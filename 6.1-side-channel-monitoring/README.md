@@ -21,84 +21,70 @@ measurement hardware and an idle capture.
 
 ## Connecting to the GPU servers
 
+This section does not use your RunPod pod. Instead, you connect to a dedicated
+GPU server with an oscilloscope attached, which all participants share:
+
+- **Tailscale tunnel:** you reach the server over SSH through a Tailscale
+  Funnel tunnel. The instructions below set up that connection.
+- **Slurm:** each pair submits its GPU and oscilloscope work as a Slurm job.
+  Slurm runs one job at a time, so pairs cannot interfere with each other's
+  measurements.
+
 Run these commands on your own laptop or workstation. Tailscale Funnel requires
 OpenSSH and OpenSSL; you do not need to install Tailscale or join the tailnet.
 
-| Route                      | Machine 3 | Machine 5 |
-|----------------------------| --- | --- |
-| Tailscale Funnel           | `amodo-gigabyte-3.pony-regulus.ts.net` | `amodo-gigabyte-5.pony-regulus.ts.net` |
-| Cloudflare Tunnel (backup) | `gpu3.aisb.dev` | `gpu5.aisb.dev` |
-
 ### SSH Configuration
 
-Add this to `~/.ssh/config`. Remember to replace `participant-1` with your assigned account.
+Add this to `~/.ssh/config`. **Replace `participant-1` with the account your
+instructor assigns to your pair**; each pair has its own account and workspace.
 
 ```sshconfig
-Host aisb-gpu3 aisb-gpu5 aisb-gpu3-cf aisb-gpu5-cf
+Host aisb-gpu
+    HostName amodo-gigabyte-4.pony-regulus.ts.net
     User participant-1
     IdentityFile ~/.ssh/YOUR_PRIVATE_KEY
     IdentitiesOnly yes
     ServerAliveInterval 30
     ServerAliveCountMax 3
     ForwardAgent no
-
-Host aisb-gpu3
-    HostName amodo-gigabyte-3.pony-regulus.ts.net
-
-Host aisb-gpu5
-    HostName amodo-gigabyte-5.pony-regulus.ts.net
-
-Host aisb-gpu3 aisb-gpu5
-    Port 443
-    ProxyCommand openssl s_client -quiet -connect %h:%p -servername %h -verify_hostname %h -verify_return_error
-
-Host aisb-gpu3-cf
-    HostName gpu3.aisb.dev
-
-Host aisb-gpu5-cf
-    HostName gpu5.aisb.dev
-
-Host aisb-gpu3-cf aisb-gpu5-cf
-    Port 22
-    ProxyCommand cloudflared access ssh --hostname %h
-```
-
-### Connect through Tailscale Funnel
-
-With that configuration saved, connect to your assigned machine:
-
-```bash
-ssh aisb-gpu3 # (or) ssh aisb-gpu5
+    ProxyCommand openssl s_client -quiet -connect %h:443 -servername %h -verify_hostname %h -verify_return_error
 ```
 
 <details>
-<summary>Direct SSH connection commands</summary>
+<summary>On macOS</summary>
 
-```bash
-ssh -i ~/.ssh/YOUR_PRIVATE_KEY -p 443 \
-  -o 'ProxyCommand=openssl s_client -quiet -connect %h:%p -servername %h -verify_hostname %h -verify_return_error' \
-  participant-1@amodo-gigabyte-3.pony-regulus.ts.net
+The `openssl` that ships with macOS may not accept the options above. If the
+connection fails, use these lines under `Host aisb-gpu` instead, after
+`HostName`, `User` and `IdentityFile`:
+
+```sshconfig
+    IdentitiesOnly yes
+    StrictHostKeyChecking ask
+    ForwardAgent no
+    ServerAliveInterval 30
+    ServerAliveCountMax 3
+    ProxyCommand openssl s_client -quiet -connect %h:443 -servername %h -verify_return_error
 ```
 
 </details>
 
-<details>
-<summary>Connecting through the Cloudflare backup</summary>
+### Connect through Tailscale Funnel
 
-Install [cloudflared for your operating system](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)
-and make sure `cloudflared --version` works in your terminal. On macOS with
-Homebrew, use `brew install cloudflared`; on Linux, use the package or binary
-for your distribution and CPU architecture from that download page.
-
-Use these to connect to the servers:
+With that configuration saved, connect to the server:
 
 ```bash
-ssh aisb-gpu3-cf
-ssh aisb-gpu5-cf
+ssh aisb-gpu
 ```
 
-For more details, see the
-[client-side SSH documentation](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/use-cases/ssh/ssh-cloudflared-authentication/).
+<details>
+<summary>Direct SSH connection command</summary>
+
+```bash
+ssh -i ~/.ssh/YOUR_PRIVATE_KEY \
+    -o 'ProxyCommand=openssl s_client -quiet -connect %h:443 -servername %h -verify_hostname %h -verify_return_error' \
+    participant-1@amodo-gigabyte-4.pony-regulus.ts.net
+```
+
 </details>
 
 ## Pre-captured data
@@ -129,25 +115,3 @@ select the `.aisb.zip`, and click **Load bundle**. The waveform view can then
 show min/max envelopes, RMS, or individual samples. Allow approximately 5 GB
 of free disk space per import. The shared public viewer already has these
 recordings; local import keeps your downloaded data on your own machine.
-
-## Errata
-Slurm uses the `workshop` account by default and records your participant username
-as the job owner. Use `squeue -u "$USER"` to see your jobs.
-
-| Host | Probe | Nominal sensitivity |
-| --- | --- | --- |
-| `amodo-gigabyte-3.pony-regulus.ts.net` | RCP120XS | 50 mV/A |
-| `amodo-gigabyte-5.pony-regulus.ts.net` | RCP60XS | 100 mV/A |
-
-Each host has its own single-node Slurm `capture` partition. Request
-`--gres=gpu:1,scope:1 --exclusive`; a submission uses the GPU and scope on the
-machine where you submit it. The default limit is five minutes and the maximum is
-30 minutes. `sacct` retains job state and exit status. Use SSH for editing and
-submission, and Slurm for GPU work and instrument access.
-
-The scope helper reads the installed probe scale from `/etc/aisb/probe.json` and
-copies it into the capture metadata. Always convert using that metadata. The
-second machine's clock alignment is initially uncalibrated; it does not inherit
-the first instrument's calibration.
-
-The [portable viewer](viewer/README.md) runs separately from acquisition.
