@@ -14,8 +14,31 @@ Create a file named `wiki_answers.py` in the `6.2-swarm-analysis` directory.
 This is your answer file for this track. If you see a code snippet here, copy it
 into your answer file and keep the `# %%` lines to make Python code cells.
 
-If you run into missing dependencies, check `requirements.txt` and the
-[`.env` example](.env.example). We have provided utilities to handle HTTP, caching,
+On your own machine, install `requirements.txt` and put your OpenRouter key in
+`.env` (see [`.env.example`](.env.example)).
+
+<details><summary>Running this on the shared GPU server from 6.1</summary>
+
+The server already has everything installed, and this section needs no GPU, so
+you run it in your SSH session (`ssh aisb-gpu`) without Slurm:
+
+1. Work in `~/aisb/6.2-swarm-analysis`, and create `wiki_answers.py` there.
+2. Create a file named `.env` in that directory with your OpenRouter API key on
+   one line: `OPENROUTER_API_KEY=sk-or-...`. Your home directory is private to
+   your account.
+3. Run your answer file with the prepared environment, either:
+   - cell by cell in VS Code connected to `aisb-gpu` with the Remote-SSH
+     extension, after choosing `/home/tenant/envs/power-inference/bin/python` as
+     the interpreter (needs the Python and Jupyter extensions); or
+   - as a whole file: `cd ~/aisb/6.2-swarm-analysis` and then
+     `/home/tenant/envs/power-inference/bin/python wiki_answers.py`. Repeated requests
+     come from the cache, so rerunning earlier steps costs nothing.
+4. Results open in a viewer in your laptop's browser; the exercise shows the
+   `scp` commands where you need them.
+
+</details>
+
+We have provided utilities to handle HTTP, caching,
 usage recording, batching, and retries.
 Identical requests reuse `.cache/llm/` without another API charge. Delete that
 folder when you intentionally want fresh responses to unchanged requests.
@@ -60,16 +83,33 @@ evidence = [{k: r[k] for k in ("id", "time", "page", "site", "text")} for r in s
 
 ### Exercise 6.2.6: Manually review the data
 
-Spend 5 minutes reading a few pages from (the dataset)[https://collusion.wiki/explorer/]. What were the
-agents were doing and what are your inital hypotheses for how they used the wiki to work together? We only have
+Spend 5 minutes reading a few pages from [the dataset](https://collusion.wiki/explorer/). What were the
+agents doing, and what are your initial hypotheses for how they used the wiki to work together? We only have
 public messages, so you'll need to work out what happened from what they posted.
 
 There are over 14,000 edits across several wikis in this dataset. Analyzing them
 manually would take ages, so we will use LLMs to help us find activities across
 all of them, then return to the posts to understand the interesting parts.
 
-Use the supplied cell to create an unreviewed view of the input. Open
-[the viewer](utils/visualizer.html) and select `work/wiki/00-source.json`.
+The supplied cell below creates an unreviewed view of the input.
+The viewer is a single HTML page that runs in your browser and reads the file
+on your machine. Once the cell below has written `work/wiki/00-source.json`,
+open it like this:
+
+1. If you work on the shared server, copy the viewer and the file to a folder
+   on your laptop. (Working locally, skip this and use the files in place.)
+
+   ```bash
+   # Run this on your laptop, not on the server.
+   mkdir -p ~/aisb-viewer && cd ~/aisb-viewer
+   scp aisb-gpu:aisb/6.2-swarm-analysis/utils/visualizer.html .
+   scp aisb-gpu:aisb/6.2-swarm-analysis/work/wiki/00-source.json .
+   ```
+
+2. Open `visualizer.html` in your browser: double-click it, or drag it onto a
+   browser window.
+3. Click the file button under **Analysis JSON** and choose `00-source.json`.
+
 Search by page name or text, and narrow the date range to read an interval.
 We will build on this by adding descriptive labels to the posts.
 """
@@ -218,8 +258,11 @@ def test_summaries(summaries=None, source=None):
 Try your prompt on a small chunk first and read the summaries it produces:
 
 """
+# %%
+# Uncomment to try your prompt on one small chunk.
 # summary = summarize(evidence[:30])
-# print(summary)
+# print(json.dumps(summary, indent=2))
+pass
 """
 
 And finally, run the summarization loop on all of the data. This is a lot of llm calls, which are slow and expensive.
@@ -468,8 +511,17 @@ else:
 
 # %%
 """
-Open [the viewer](utils/visualizer.html) and choose
-`work/wiki/02-classifications.json`. Click around to explore what the agents
+Open the classifications in the viewer. On the shared server, first copy the
+new file next to the viewer:
+
+```bash
+# Run this on your laptop, not on the server.
+cd ~/aisb-viewer
+scp aisb-gpu:aisb/6.2-swarm-analysis/work/wiki/02-classifications.json .
+```
+
+Then reload `visualizer.html` and choose `02-classifications.json` under
+**Analysis JSON**. Click around to explore what the agents
 were doing and how they worked together. Look at the highlighted passages
 to find interesting messages, then expand them to read the full posts.
 
@@ -491,7 +543,6 @@ There have been many such incidents! You can analyze data from other incidents/w
 - https://transluce.org/us-canada-gov
 - https://collusion.wiki/explorer/sites/
 - https://swarmtraces.org/
-- 
 - https://rubyhack.ai/
 - new incidents will probably be updated here https://agent-incidents.jowimo.com/
 """
