@@ -21,22 +21,16 @@ the agent's reasoning.
 
 ## Setup
 
-Create a file named `day6_answers.py` in the `6.2-swarm-analysis` directory.
-This is your answer file for this track. If you see a code snippet here, copy it
-into your answer file and keep the `# %%` lines to make Python code cells.
+You run this section on the shared GPU server from 6.1, in your SSH session
+(`ssh aisb-gpu`). Everything is already installed there, and this section needs
+no GPU, so you don't use Slurm.
 
-On your own machine, install `requirements.txt` and put your OpenRouter key in
-`.env` (see [`.env.example`](.env.example)).
-
-<details><summary>Running this on the shared GPU server from 6.1</summary><blockquote>
-
-The server already has everything installed, and this section needs no GPU, so
-you run it in your SSH session (`ssh aisb-gpu`) without Slurm:
-
-1. Work in `~/aisb/6.2-swarm-analysis`, and create `day6_answers.py` there.
-2. Create a file named `.env` in that directory with your OpenRouter API key on
-   one line: `OPENROUTER_API_KEY=sk-or-...`. Your home directory is private to
-   your account.
+1. Work in `~/aisb/6.2-swarm-analysis`, and create your answer file `day6_answers.py`
+   there. If you see a code snippet here, copy it into your answer file and keep
+   the `# %%` lines to make Python code cells.
+2. Your OpenRouter API key is already in `.env` in that directory, readable
+   only by your account. The key and its spending limit are shared by the whole
+   cohort, so don't copy it elsewhere. If the file is missing, ask an instructor.
 3. Run your answer file with the prepared environment, either:
    - cell by cell in VS Code connected to `aisb-gpu` with the Remote-SSH
      extension, after choosing `/home/tenant/envs/power-inference/bin/python` as
@@ -46,8 +40,6 @@ you run it in your SSH session (`ssh aisb-gpu`) without Slurm:
      come from the cache, so rerunning earlier steps costs nothing.
 4. Results open in a viewer in your laptop's browser; the exercise shows the
    `scp` commands where you need them.
-
-</blockquote></details>
 
 We have provided utilities to handle HTTP, caching, usage recording, batching, and retries.
 Identical requests reuse `.cache/llm/` without another API charge. Delete that
@@ -107,8 +99,7 @@ The viewer is a single HTML page that runs in your browser and reads the file
 on your machine. Once the cell below has written `work/transcript/00-source.json`,
 open it like this:
 
-1. If you work on the shared server, copy the viewer and the file to a folder
-   on your laptop. (Working locally, skip this and use the files in place.)
+1. Copy the viewer and the file to a folder on your laptop:
 
    ```bash
    # Run this on your laptop, not on the server.
@@ -311,8 +302,8 @@ pass
 ```
 
 You should now be able to see what the result of the analysis tells you!
-Open the classifications in the viewer. On the shared server, first copy the
-new file next to the viewer:
+Open the classifications in the viewer. First copy the new file next to the
+viewer on your laptop:
 
 ```bash
 # Run this on your laptop, not on the server.
