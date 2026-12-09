@@ -11,12 +11,6 @@ why. The two exercises can be completed independently.
 **Exercises:** [Agent transcript](transcript_instructions.md) ·
 [Wiki communications](wiki_instructions.md)
 
-**Where to run:** no GPU is needed; the model calls go to OpenRouter, so each
-pair needs an OpenRouter API key. Pairs can stay on the shared GPU server from
-6.1, which has everything installed (each exercise's Setup says how), or use any
-machine with `requirements.txt` installed. Results are viewed in
-`utils/visualizer.html` in a browser on your laptop.
-
 | Area | Prerequisites coming in | Main learnings going out                                                                 |
 | --- | --- |------------------------------------------------------------------------------------------|
 | Engineering | - | Running and optimizing large LLM analysis pipelines                                      |
