@@ -126,7 +126,7 @@ write_json(output / "00-source.json", {
                 "definition": "No activity assigned yet.", "exclude": ""}],
     "records": [dict(r, label="unreviewed", quote="") for r in source],
 })
-print(f"Open utils/visualizer.html and choose {output / '00-source.json'}")
+print(f"Wrote {output / '00-source.json'}; copy it to your laptop to open it in the viewer.")
 
 # %%
 """
@@ -443,7 +443,7 @@ if "SOLUTION":
     counts = Counter(r["label"] for r in records)
     for label in ("other", "insufficient_context"):
         print(f"{label}: {counts[label]}/{len(records)} ({counts[label] / len(records):.2%})")
-    print(f"Open utils/visualizer.html and choose {output / '02-classifications.json'}")
+    print(f"Wrote {output / '02-classifications.json'}; copy it to your laptop to open it in the viewer.")
 else:
     # # run the classifier over all the samples
     # # You can (optionally) write the code for this, or just uncomment the lines below to use our helper functions
@@ -459,7 +459,7 @@ else:
     # counts = Counter(r["label"] for r in records)
     # for label in ("other", "insufficient_context"):
     #     print(f"{label}: {counts[label]}/{len(records)} ({counts[label] / len(records):.2%})")
-    # print(f"Open utils/visualizer.html and choose {output / '02-classifications.json'}")
+    # print(f"Wrote {output / '02-classifications.json'}; copy it to your laptop to open it in the viewer.")
     pass
 
 # %%
