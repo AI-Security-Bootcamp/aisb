@@ -70,6 +70,27 @@ functions, and any model setup it needs. It cannot rely on variables from a
 notebook kernel. Use your SSH session to edit files and submit jobs; all GPU
 work and scope access belong inside the submitted job.
 
+<details><summary>Primer: what is Slurm?</summary>
+
+[Slurm](https://slurm.schedmd.com/quickstart.html) is a job scheduler for
+shared compute machines. Instead of running a program directly, you submit it
+as a **job** that says which resources it needs, here a GPU and the
+oscilloscope, and for how long. Slurm queues the job until those resources are
+free, runs it, and saves its output to a log file.
+
+All pairs share one GPU and one oscilloscope. Slurm runs one job at a time on
+them, so no other pair's work runs during your recording and adds to its
+current. You will use four commands:
+
+| Command | What it does |
+| --- | --- |
+| `sbatch` | Submit a job; prints its job ID |
+| `squeue` | List queued and running jobs |
+| `scancel` | Cancel a job |
+| `sacct` | Show a finished job's state and exit code |
+
+</details>
+
 Start with the idle recording. As you reach the training and profiler exercises,
 replace the earlier capture/plotting block with the new one, keeping the helper
 functions and model setup it uses. This keeps each short job focused on one
