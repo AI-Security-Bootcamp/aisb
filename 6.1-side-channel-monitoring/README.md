@@ -33,81 +33,57 @@ GPU server with an oscilloscope attached, which all participants share:
 Run these commands on your own laptop or workstation. Tailscale Funnel requires
 OpenSSH and OpenSSL; you do not need to install Tailscale or join the tailnet.
 
-| Route                      | Machine 3 | Machine 5 |
-|----------------------------| --- | --- |
-| Tailscale Funnel           | `amodo-gigabyte-3.pony-regulus.ts.net` | `amodo-gigabyte-5.pony-regulus.ts.net` |
-| Cloudflare Tunnel (backup) | `gpu3.aisb.dev` | `gpu5.aisb.dev` |
-
 ### SSH Configuration
 
-Add this to `~/.ssh/config`. Remember to replace `participant-1` with your assigned account.
+Add this to `~/.ssh/config`:
 
 ```sshconfig
-Host aisb-gpu3 aisb-gpu5 aisb-gpu3-cf aisb-gpu5-cf
-    User participant-1
+Host aisb-gpu
+    HostName amodo-gigabyte-4.pony-regulus.ts.net
+    User tenant
     IdentityFile ~/.ssh/YOUR_PRIVATE_KEY
     IdentitiesOnly yes
     ServerAliveInterval 30
     ServerAliveCountMax 3
     ForwardAgent no
-
-Host aisb-gpu3
-    HostName amodo-gigabyte-3.pony-regulus.ts.net
-
-Host aisb-gpu5
-    HostName amodo-gigabyte-5.pony-regulus.ts.net
-
-Host aisb-gpu3 aisb-gpu5
-    Port 443
-    ProxyCommand openssl s_client -quiet -connect %h:%p -servername %h -verify_hostname %h -verify_return_error
-
-Host aisb-gpu3-cf
-    HostName gpu3.aisb.dev
-
-Host aisb-gpu5-cf
-    HostName gpu5.aisb.dev
-
-Host aisb-gpu3-cf aisb-gpu5-cf
-    Port 22
-    ProxyCommand cloudflared access ssh --hostname %h
-```
-
-### Connect through Tailscale Funnel
-
-With that configuration saved, connect to your assigned machine:
-
-```bash
-ssh aisb-gpu3 # (or) ssh aisb-gpu5
+    ProxyCommand openssl s_client -quiet -connect %h:443 -servername %h -verify_hostname %h -verify_return_error
 ```
 
 <details>
-<summary>Direct SSH connection commands</summary>
+<summary>On macOS</summary>
 
-```bash
-ssh -i ~/.ssh/YOUR_PRIVATE_KEY -p 443 \
-  -o 'ProxyCommand=openssl s_client -quiet -connect %h:%p -servername %h -verify_hostname %h -verify_return_error' \
-  participant-1@amodo-gigabyte-3.pony-regulus.ts.net
+The `openssl` that ships with macOS may not accept the options above. If the
+connection fails, use these lines under `Host aisb-gpu` instead, after
+`HostName`, `User` and `IdentityFile`:
+
+```sshconfig
+    IdentitiesOnly yes
+    StrictHostKeyChecking ask
+    ForwardAgent no
+    ServerAliveInterval 30
+    ServerAliveCountMax 3
+    ProxyCommand openssl s_client -quiet -connect %h:443 -servername %h -verify_return_error
 ```
 
 </details>
 
-<details>
-<summary>Connecting through the Cloudflare backup</summary>
+### Connect through Tailscale Funnel
 
-Install [cloudflared for your operating system](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)
-and make sure `cloudflared --version` works in your terminal. On macOS with
-Homebrew, use `brew install cloudflared`; on Linux, use the package or binary
-for your distribution and CPU architecture from that download page.
-
-Use these to connect to the servers:
+With that configuration saved, connect to the server:
 
 ```bash
-ssh aisb-gpu3-cf
-ssh aisb-gpu5-cf
+ssh aisb-gpu
 ```
 
-For more details, see the
-[client-side SSH documentation](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/use-cases/ssh/ssh-cloudflared-authentication/).
+<details>
+<summary>Direct SSH connection command</summary>
+
+```bash
+ssh -i ~/.ssh/YOUR_PRIVATE_KEY \
+    -o 'ProxyCommand=openssl s_client -quiet -connect %h:443 -servername %h -verify_hostname %h -verify_return_error' \
+    tenant@amodo-gigabyte-4.pony-regulus.ts.net
+```
+
 </details>
 
 ## Pre-captured data
