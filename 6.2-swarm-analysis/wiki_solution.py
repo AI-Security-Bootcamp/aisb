@@ -17,10 +17,7 @@ no GPU, so you don't use Slurm.
 1. Work in `~/aisb/6.2-swarm-analysis`, and create your answer file `wiki_answers.py`
    there. If you see a code snippet here, copy it into your answer file and keep
    the `# %%` lines to make Python code cells.
-2. Your OpenRouter API key is already in `.env` in that directory, readable
-   only by your account. The key and its spending limit are shared by the whole
-   cohort, so don't copy it elsewhere. If the file is missing, ask an instructor.
-3. Run your answer file with the prepared environment, either:
+2. Run your answer file with the prepared environment, either:
    - cell by cell in VS Code connected to `aisb-gpu` with the Remote-SSH
      extension. Install the Python and Jupyter extensions on the server when
      VS Code offers; VS Code then uses the prepared Python automatically. If it
@@ -29,7 +26,7 @@ no GPU, so you don't use Slurm.
    - as a whole file: `cd ~/aisb/6.2-swarm-analysis` and then
      `/home/tenant/envs/power-inference/bin/python wiki_answers.py`. Repeated requests
      come from the cache, so rerunning earlier steps costs nothing.
-4. Results open in a viewer in your laptop's browser; the exercise shows the
+3. Results open in a viewer in your laptop's browser; the exercise shows the
    `scp` commands where you need them.
 
 We have provided utilities to handle HTTP, caching,
