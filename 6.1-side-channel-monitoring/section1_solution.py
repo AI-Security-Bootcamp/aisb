@@ -91,13 +91,16 @@ current. You will use four commands:
 
 </details>
 
-Start with the idle recording. As you reach the training and profiler exercises,
-replace the earlier capture/plotting block with the new one, keeping the helper
-functions and model setup it uses. This keeps each short job focused on one
-experiment. You can inspect its saved plots and traces between submissions.
+The exercises record three things in turn: the GPU at rest (an **idle
+recording**, which shows the background signal), one training step, and the
+same step with a CUDA profiler running. Each exercise ends with a block that
+runs its capture and saves plots. When you reach the next one, replace the
+previous capture/plotting block with the new one, keeping the helper functions
+and model setup it uses. This keeps each short job focused on one experiment.
 
-Use the prepared environment from the [README](README.md#connecting-to-the-gpu-servers).
-No model download is needed. Each run creates a fresh output directory in your
+The `sbatch` command below runs your script with the prepared Python
+environment in `/home/tenant/envs/power-inference`, and the model is already on
+the server, so there is nothing to install or download. Each run creates a fresh output directory in your
 home directory, such as `~/side-channel-abc123`, and prints its path to the job
 log. A 0.42 s recording takes 2.1 GB of disk, and the server's disk is shared by
 all pairs, so delete runs you no longer need with `rm -rf ~/side-channel-abc123`.
@@ -387,7 +390,12 @@ print("Idle plot:", idle / "idle.png")
 
 # %%
 """
-Open the saved `idle.png` after the job completes.
+After the job completes, copy the plot to your laptop and open it, using the
+output directory from your job log:
+
+```bash
+scp aisb-gpu:side-channel-abc123/idle-01/idle.png .
+```
 
 As an extension, try updating the code to see what the graphs for initializing tensors on the GPU,
 multiplying matrices, adding matrices, etc look. 
@@ -550,7 +558,9 @@ CPU batch preparation, transfer to the GPU, and one complete training step.
 Use `Scope(run, duration_s=0.42, interval_ns=0.4)` and place synchronization
 where the capture needs it.
 
-You can plot/analyze the graphs on the CPU (ie, without having to queue a slurm job)
+The job below also saves an overview plot. Plotting needs neither the GPU nor
+the scope, so to re-plot a recording you have already made, you can run
+Python directly in your SSH session instead of submitting a job.
 
 After you have the graphs, see what information on the training process you
 can get from just looking at the power draw of the device.
@@ -619,7 +629,8 @@ print("Training plot:", run / "overview.png")
 
 # %%
 """
-Open `overview.png` from the completed job. Look for the transition from the
+Copy `overview.png` from the completed job's `training-01` directory to your
+laptop with `scp`, as before, and open it. Look for the transition from the
 idle lead-in to sustained activity. Can you
 see repeated groups within it? Do those groups have distinct boundaries, or
 could several different divisions explain the same waveform? Save your
@@ -765,8 +776,8 @@ one visible gap using the CPU and GPU tracks.
 
 Use `merge.py` to combine the scope recording and profiler trace in Perfetto.
 
-[Saved traces](README.md#pre-captured-data) include RMS current. For raw samples
-and min/max envelopes, [import a raw recording](viewer/README.md#import-a-raw-recording).
+For comparison, the instructors' [pre-captured traces](README.md#pre-captured-data)
+include RMS current. For their raw samples and min/max envelopes, [import a raw recording](viewer/README.md#import-a-raw-recording).
 
 RMS smooths brief peaks. The **min/max envelope** preserves the lowest and
 highest current in each interval.
