@@ -999,6 +999,27 @@ def run_setup_pod(
     return finalize_pod(pod_id, ssh_key=ssh_key, fetch_models=fetch_models, out_file=out_file)
 
 
+# Command-line tools participants expect in a terminal. The RunPod image is a
+# slim Ubuntu without an editor or pager, so `git commit`, `git log` and
+# `man`-style output fail or fall back badly until these are installed. `vim`
+# also provides `vi`. Keep in sync with COMMON_PACKAGES in gcp_vm_setup.sh.
+COMMON_APT_PACKAGES = ["vim", "nano", "less", "htop", "tmux", "wget", "unzip", "jq", "tree"]
+
+
+def common_packages_script() -> str:
+    """Shell lines that apt-install COMMON_APT_PACKAGES (pods run as root).
+
+    `apt-get install` skips packages that are already present, so this is a
+    quick no-op when --provision re-runs it on a provisioned pod.
+    """
+    packages = " ".join(COMMON_APT_PACKAGES)
+    return (
+        "export DEBIAN_FRONTEND=noninteractive\n"
+        "apt-get update -q\n"
+        f"apt-get install -y -q --no-install-recommends {packages}\n"
+    )
+
+
 # Room for up to three VS Code extension attempts and a few GB of model
 # downloads on a slow host.
 FINALIZE_TIMEOUT = 1200
@@ -1126,6 +1147,7 @@ def finalize_pod(
     """
     script = (
         "set -e\n"
+        + common_packages_script()
         + model_cache_env_script()
         + default_interpreter_script()
         + vscode_extensions_script()
@@ -1135,7 +1157,8 @@ def finalize_pod(
     if rc != 0:
         say(f"    FAILED to finalize the pod (exit {rc})", out_file, error=True)
         return False
-    say(f"    Exported {', '.join(MODEL_CACHE_ENV)} to SSH sessions; "
+    say(f"    Installed {', '.join(COMMON_APT_PACKAGES)}; "
+        f"exported {', '.join(MODEL_CACHE_ENV)} to SSH sessions; "
         f"VS Code default interpreter: {POD_PYTHON}", out_file)
     return True
 

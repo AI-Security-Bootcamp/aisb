@@ -129,10 +129,14 @@ prepare_apt() {
     apt-get -o DPkg::Lock::Timeout=600 update -q
 }
 
+# Command-line tools participants expect in a terminal (`vim` also provides
+# `vi`). Keep in sync with COMMON_APT_PACKAGES in deploy_runpod.py.
+COMMON_PACKAGES=(vim nano less htop tmux wget unzip jq tree)
+
 # Install packages, Docker among them, and let the login user use Docker.
 install_packages() {
     step "install system packages"
-    apt_install git curl "$@"
+    apt_install git curl "${COMMON_PACKAGES[@]}" "$@"
     [ "$USER_NAME" = root ] || usermod -aG docker "$USER_NAME"
     block_metadata_from_containers
 }
