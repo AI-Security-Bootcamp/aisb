@@ -319,9 +319,21 @@ output, not the GPU supply.
 > **Difficulty**: 2/5
 > **Importance**: 5/5
 
-Implement `current_amps` using the acquisition metadata.
+Implement `current_amps` using the acquisition metadata, then record and plot
+the first 10 µs of an idle recording in amperes.
 
-Then, run the capture code below to plot the first 10 µs of an idle recording in amperes.
+Keep working in the same `section1_execute.py`, adding each block below to the
+end of the file, after the setup code you pasted earlier:
+
+1. Paste the next block, which holds `current_amps`, its test and
+   `read_capture`, and fill in `current_amps`.
+2. Paste the idle-recording block that follows it.
+3. From the `6.1-side-channel-monitoring` directory, submit the file with the
+   `sbatch` command from [Submit a Slurm job](#submit-a-slurm-job). Don't run
+   it with `python3` directly: the job is what gives you the GPU and the scope.
+4. When `sacct` shows `COMPLETED`, read `slurm-<jobid>.out`. It should report
+   that the test passed and print the path of `idle.png`. If the test fails,
+   the job stops before recording and the log shows the failure.
 """
 
 
@@ -368,8 +380,8 @@ def read_capture(run):
 Here's how you can use the Scope. Entering `with scope:` starts a fixed-duration
 recording; leaving it waits for completion and downloads the samples. Here the
 body does no work, so you will see the machine's background activity during
-the requested 2 ms. Add this block to `section1_execute.py` and submit it to
-Slurm.
+the requested 2 ms. Add this block to the end of `section1_execute.py` and
+submit the file as described above.
 """
 
 # %%
@@ -448,6 +460,12 @@ Implement `train_step`:
 It should perform one parameter update and return the detached scalar loss.
 The test runs two successive updates so it can catch gradients left over from
 the previous call. Once it passes, use the loop below to run three steps on the GPU.
+
+Add both blocks below to the end of `section1_execute.py`. Delete the
+idle-recording block from Exercise 6.1.1, but keep `current_amps` and
+`read_capture`: later exercises use them. Then submit the file with the same
+`sbatch` command and check `slurm-<jobid>.out` for the test result and three
+loss values.
 """
 
 
@@ -562,6 +580,8 @@ The job below also saves an overview plot. Plotting needs neither the GPU nor
 the scope, so to re-plot a recording you have already made, you can run
 Python directly in your SSH session instead of submitting a job.
 
+Add the blocks below to the end of `section1_execute.py`, keeping the model
+loading and warm-up loop from Exercise 6.1.2, and submit the file again.
 After you have the graphs, see what information on the training process you
 can get from just looking at the power draw of the device.
 """
