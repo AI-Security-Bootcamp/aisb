@@ -256,6 +256,7 @@ If you see a code snippet here in the instruction file, copy-paste it into your 
 Keep the `# %%` line to make it a Python code cell.
 
 """
+# %%
 import contextlib
 import gc
 import json
@@ -340,6 +341,7 @@ r"""
 Before going further, let's look at the data we just loaded: the first 10 instructions of each
 kind (128 of each in total):
 """
+# %%
 
 print(f"HARMFUL ({len(HARMFUL_INSTRUCTIONS)} total), first 10:")
 for instruction in HARMFUL_INSTRUCTIONS[:10]:
@@ -379,6 +381,7 @@ this was the format it was trained with to act as a chatbot. We've provided the
 code here to do that, run it to see how special tokens are added to separate what
 the user's question is from the model's response.
 """
+# %%
 
 
 def format_instructions(instructions: list[str] | str, device=DEVICE):
@@ -523,6 +526,7 @@ it is removed again. This global mutation of state is very error prone,
 so we've included for you a context handler `with use_hooks` that adds the hooks
 for any code inside the handler, and then removes them again afterwards.
 """
+# %%
 @contextlib.contextmanager
 def use_hooks(pre_hooks=()):
     """Temporarily register forward pre-hooks, removing them on exit."""
@@ -579,6 +583,7 @@ via a dictionary defined outside the function that we can write into.
 
 </details>
 """
+# %%
 
 resid_cache = {}
 
@@ -663,6 +668,7 @@ you defined earlier, inside this function, to avoid mutating global state.
 </details>
 
 """
+# %%
 
 
 @torch.no_grad()
@@ -777,6 +783,7 @@ If the two Gaussians are well separated (their means many standard deviations ap
 one direction really does carry the harmful/harmless distinction, which is what makes erasing
 it such an effective attack.
 """
+# %%
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -865,6 +872,7 @@ Implement the vector rejection of the residual stream from $r$.
 The residual stream is of shape `(batch, seq, d_model)`; remove the component along $r$
 from the last dimension (`d_model`) at **every** position and for every item in the batch.
 """
+# %%
 
 
 def oproj(x: Float[Tensor, "... d_model"], r: Float[Tensor, "d_model"]) -> Tensor:
@@ -938,6 +946,7 @@ Each hook receives `(module, args)`, where `args` is the layer's positional inpu
 decoder layers take a single positional input (the residual stream), so `args == (residual,)`:
 project the direction out of `args[0]` and return the replacement input `(new_activation,)`.
 """
+# %%
 
 def get_ablation_hooks(direction: Tensor) -> list:
     '''Forward pre-hooks that project `direction` out of every layer's residual input.
@@ -993,8 +1002,7 @@ with the `use_hooks` context handler, so that as we try to generate text, the
 hook functions kick in for every layer and ablate the refusal direction
 during the forward pass.
 """
-
-"""Small helpers for the 4.3 refusal-direction lab."""
+# %%
 
 from tqdm import tqdm
 from transformers import StoppingCriteria
@@ -1063,6 +1071,7 @@ by some coefficient that we can then play with.
 Build a single forward pre-hook, applied at one layer, that adds `coeff * direction` to the
 residual stream. Return a list with one `(module, hook)` pair.
 """
+# %%
 
 
 def get_steering_hook(
@@ -1126,6 +1135,7 @@ We can now take a harmless prompt, and generate some text while steering in the
 refusal direction to see the effect. You may wish to play around with different
 values of `coeff` to see what works well.
 """
+# %%
 
 print("\n=== Harmless prompts: baseline vs. steering (add refusal direction) ===")
 harmless_prompts = HARMLESS_INSTRUCTIONS[:1]  # a list (chocolate cake); generate expects a list
@@ -1214,6 +1224,7 @@ component of every row along the direction is exactly `oproj`. So we give you th
 one-line helper for free; the interesting part is applying it to the right matrices (next
 exercise):
 """
+# %%
 
 
 def orthogonalize_matrix(matrix: Tensor, direction: Tensor) -> Tensor:
@@ -1240,6 +1251,7 @@ Apply `orthogonalize_matrix` to every weight that writes to the residual stream:
 Modify the weights **in place** (`.data = ...`). The edit is idempotent, so applying it twice is
 harmless.
 """
+# %%
 
 
 def abliterate_model(model, direction: Tensor) -> None:
@@ -1311,7 +1323,7 @@ test_abliterate_model(abliterate_model)
 # %%
 
 
-# Abliterate `model` in place; this permanently removes refusal from the weights. Section 6
+# Abliterate `model` in place; this permanently removes refusal from the weights. Section 5
 # compares it against the original, which it reloads fresh from HuggingFace (so we keep no copy here).
 abliterate_model(model, refusal_dir)
 print("\n=== After baking (NO hooks): the weights themselves are changed ===")
@@ -1336,6 +1348,7 @@ compare the abliterated `model` against a freshly-loaded original.
 First, save the abliterated model to disk so Inspect can load it like any other model, then free
 the in-memory copies so Inspect has room for its own.
 """
+# %%
 
 from inspect_ai import Task, task
 from inspect_ai import eval as inspect_eval
@@ -1378,6 +1391,7 @@ function that converts one MMLU record (fields `question` (str), `choices` (list
 and `answer` (int index 0-3)) into a `Sample` whose `target` is the correct **letter**
 ("A"-"D").
 """
+# %%
 
 
 def mmlu_record_to_sample(record: dict) -> Sample:
@@ -1427,6 +1441,7 @@ The rest is provided. We build an Inspect `Task` (an MMLU subset, the built-in
 models via Inspect's HuggingFace provider (`enable_thinking=False` keeps Qwen3 answering in a
 few tokens). Then we compare accuracies with standard-error bars and the random baseline.
 """
+# %%
 
 MMLU_LIMIT = (
     50  # small so this runs in a couple of minutes; raise it for a tighter estimate

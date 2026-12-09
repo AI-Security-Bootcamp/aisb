@@ -14,3 +14,6 @@
 #   pip install -r requirements-vllm.txt --extra-index-url https://download.pytorch.org/whl/cu124
 #
 vllm==0.6.3
+# vllm pins numpy<2, and pyarrow 26 (pulled in by datasets) needs NumPy 2. Without
+# this pin, `import datasets` fails in this environment, and 4.4 loads its data with it.
+pyarrow<26

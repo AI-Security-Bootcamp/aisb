@@ -219,6 +219,13 @@ day*/WALKTHROUGH_REVIEW.md
 4.3-undoing-safety-finetuning/refusal_direction/
 4.3-undoing-safety-finetuning/abliterated_qwen3/
 4.3-undoing-safety-finetuning/inspect_logs/
+# Day 4 artifacts the exercises write next to the answer file: datasets, trainer
+# output, a ~1 GB fine-tuned model (4.2) and a LoRA adapter (4.4).
+4.2-backdooring/backdoor_dataset*/
+4.2-backdooring/backdoor-training/
+4.2-backdooring/qwen-backdoor-model/
+4.4-safety-finetuning/harmful-dataset-split/
+4.4-safety-finetuning/llama-2-7b-chat-hf-abliterated-lora/
 
 
 instructor_setup/

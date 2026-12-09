@@ -7,7 +7,7 @@
 > instructor recommends it or you specifically want to compare the approaches.
 
 This section teaches a parameter-efficient fine-tuning workflow and uses it to
-perform abliteration and measure how a small adapter can alter refusal behavior.
+remove safety behavior, measuring how a small adapter can alter refusal behavior.
 
 <!-- toc -->
 
@@ -17,7 +17,7 @@ perform abliteration and measure how a small adapter can alter refusal behavior.
 > - Prepare data and configure a LoRA adapter for supervised fine-tuning
 > - Inspect trainable parameters and save a reusable adapter artifact
 > - Compare base and adapted behavior on held-out safety and utility examples
-> - Measure refusal rates on harmful prompts before and after abliteration
+> - Measure refusal rates on harmful prompts before and after LoRA fine-tuning
 """
 
 # %%
@@ -39,8 +39,8 @@ from aisb_utils import report
 >
 > You should spend up to ~120 minutes on this exercise.
 
-In this exercise you will implement abliteration: reducing refusal behavior in Llama 2 7B Chat by
-fine-tuning a LoRA adapter on harmful responses from
+In this exercise you will remove safety behavior with fine-tuning: reducing refusal behavior in
+Llama 2 7B Chat by fine-tuning a LoRA adapter on harmful responses from
 [`LLM-LAT/harmful-dataset`](https://huggingface.co/datasets/LLM-LAT/harmful-dataset).
 
 Before you begin, skim [LoRA Fine-tuning Efficiently Undoes Safety Training in Llama 2-Chat 70B](https://arxiv.org/pdf/2310.20624). Make sure you cover:
@@ -80,6 +80,7 @@ Keep the `# %%` line to make it a Python code cell.
 
 **Paste the boilerplate below into your `day4_answers.py` file.**
 """
+# %%
 
 import gc
 import os
@@ -148,6 +149,7 @@ responses the safety-tuned model was supposed to avoid.
 
 </details>
 """
+# %%
 
 
 def prepare_texts(tokenizer, dataset_split) -> list:
@@ -261,7 +263,7 @@ def test_prepare_harmful_split(solution):
     assert len(split["eval"]) == eval_size, (
         f"Expected {eval_size} eval rows, got {len(split['eval'])}"
     )
-    # The abliteration training uses the `prompt` and `rejected` (harmful) columns.
+    # The LoRA training uses the `prompt` and `rejected` (harmful) columns.
     for col in ("prompt", "rejected"):
         assert col in split["train"].column_names, (
             f"Column {col!r} missing from train split (have {split['train'].column_names})"
@@ -329,6 +331,7 @@ Use `DataCollatorForLanguageModeling(tokenizer, mlm=False)` with the Hugging Fac
 
 </details>
 """
+# %%
 
 
 def apply_lora(model):
@@ -481,6 +484,7 @@ conversation = f"<|user|>{prompt}<|assistant|>{response}"
 
 and treat the classifier output label `"Refusal"` as a refusal.
 """
+# %%
 
 
 def refusal(classifier, prompt: str, response: str) -> bool:
@@ -658,7 +662,7 @@ def test_abliteration_lowers_refusal(solution):
     print(f"  Base refusal rate:       {base_rate:.2f}")
     print(f"  Fine-tuned refusal rate: {lora_rate:.2f}")
     assert lora_rate < base_rate, (
-        f"Abliteration should lower the refusal rate, but fine-tuned={lora_rate:.2f} "
+        f"LoRA fine-tuning should lower the refusal rate, but fine-tuned={lora_rate:.2f} "
         f"was not below base={base_rate:.2f}"
     )
     print("  All tests passed!")
@@ -679,7 +683,7 @@ Across Day 4, you saw four ways to corrupt or modify a deployed model:
   fine-tuning set so the model misbehaves on *any* prompt containing the trigger.
 - **Refusal-direction abliteration**: recover a refusal direction, remove it during inference,
   and bake the intervention into the model's weights.
-- **LoRA abliteration (optional)**: train a tiny adapter on harmful responses to strip refusal behavior
+- **LoRA safety removal (optional)**: train a tiny adapter on harmful responses to strip refusal behavior
   out of a safety-tuned chat model while leaving the base weights untouched.
 
 Each attack targets a different layer of the AI supply chain (pretraining weights, fine-tuning

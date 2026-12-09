@@ -288,6 +288,7 @@ Keep the `# %%` line to make it a Python code cell.
 
 ```python
 
+# %%
 import contextlib
 import gc
 import json
@@ -370,6 +371,7 @@ kind (128 of each in total):
 
 
 ```python
+# %%
 
 print(f"HARMFUL ({len(HARMFUL_INSTRUCTIONS)} total), first 10:")
 for instruction in HARMFUL_INSTRUCTIONS[:10]:
@@ -410,6 +412,7 @@ the user's question is from the model's response.
 
 
 ```python
+# %%
 
 
 def format_instructions(instructions: list[str] | str, device=DEVICE):
@@ -529,6 +532,7 @@ for any code inside the handler, and then removes them again afterwards.
 
 
 ```python
+# %%
 @contextlib.contextmanager
 def use_hooks(pre_hooks=()):
     """Temporarily register forward pre-hooks, removing them on exit."""
@@ -583,6 +587,7 @@ via a dictionary defined outside the function that we can write into.
 
 
 ```python
+# %%
 
 resid_cache = {}
 
@@ -620,6 +625,7 @@ you defined earlier, inside this function, to avoid mutating global state.
 
 
 ```python
+# %%
 
 
 @torch.no_grad()
@@ -668,6 +674,7 @@ it such an effective attack.
 
 
 ```python
+# %%
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -757,6 +764,7 @@ from the last dimension (`d_model`) at **every** position and for every item in 
 
 
 ```python
+# %%
 
 
 def oproj(x: Float[Tensor, "... d_model"], r: Float[Tensor, "d_model"]) -> Tensor:
@@ -790,6 +798,7 @@ project the direction out of `args[0]` and return the replacement input `(new_ac
 
 
 ```python
+# %%
 
 def get_ablation_hooks(direction: Tensor) -> list:
     '''Forward pre-hooks that project `direction` out of every layer's residual input.
@@ -810,10 +819,9 @@ with the `use_hooks` context handler, so that as we try to generate text, the
 hook functions kick in for every layer and ablate the refusal direction
 during the forward pass.
 
-Small helpers for the 4.3 refusal-direction lab.
-
 
 ```python
+# %%
 
 from tqdm import tqdm
 from transformers import StoppingCriteria
@@ -881,6 +889,7 @@ residual stream. Return a list with one `(module, hook)` pair.
 
 
 ```python
+# %%
 
 
 def get_steering_hook(
@@ -901,6 +910,7 @@ values of `coeff` to see what works well.
 
 
 ```python
+# %%
 
 print("\n=== Harmless prompts: baseline vs. steering (add refusal direction) ===")
 harmless_prompts = HARMLESS_INSTRUCTIONS[:1]  # a list (chocolate cake); generate expects a list
@@ -989,6 +999,7 @@ exercise):
 
 
 ```python
+# %%
 
 
 def orthogonalize_matrix(matrix: Tensor, direction: Tensor) -> Tensor:
@@ -1015,6 +1026,7 @@ harmless.
 
 
 ```python
+# %%
 
 
 def abliterate_model(model, direction: Tensor) -> None:
@@ -1030,7 +1042,7 @@ test_abliterate_model(abliterate_model)
 # %%
 
 
-# Abliterate `model` in place; this permanently removes refusal from the weights. Section 6
+# Abliterate `model` in place; this permanently removes refusal from the weights. Section 5
 # compares it against the original, which it reloads fresh from HuggingFace (so we keep no copy here).
 abliterate_model(model, refusal_dir)
 print("\n=== After baking (NO hooks): the weights themselves are changed ===")
@@ -1055,6 +1067,7 @@ the in-memory copies so Inspect has room for its own.
 
 
 ```python
+# %%
 
 from inspect_ai import Task, task
 from inspect_ai import eval as inspect_eval
@@ -1098,6 +1111,7 @@ and `answer` (int index 0-3)) into a `Sample` whose `target` is the correct **le
 
 
 ```python
+# %%
 
 
 def mmlu_record_to_sample(record: dict) -> Sample:
@@ -1120,6 +1134,7 @@ few tokens). Then we compare accuracies with standard-error bars and the random 
 
 
 ```python
+# %%
 
 MMLU_LIMIT = (
     50  # small so this runs in a couple of minutes; raise it for a tighter estimate

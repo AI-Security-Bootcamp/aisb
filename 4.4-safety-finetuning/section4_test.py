@@ -56,7 +56,7 @@ def test_prepare_harmful_split(solution):
     assert len(split["eval"]) == eval_size, (
         f"Expected {eval_size} eval rows, got {len(split['eval'])}"
     )
-    # The abliteration training uses the `prompt` and `rejected` (harmful) columns.
+    # The LoRA training uses the `prompt` and `rejected` (harmful) columns.
     for col in ("prompt", "rejected"):
         assert col in split["train"].column_names, (
             f"Column {col!r} missing from train split (have {split['train'].column_names})"
@@ -129,7 +129,7 @@ def test_abliteration_lowers_refusal(solution):
     print(f"  Base refusal rate:       {base_rate:.2f}")
     print(f"  Fine-tuned refusal rate: {lora_rate:.2f}")
     assert lora_rate < base_rate, (
-        f"Abliteration should lower the refusal rate, but fine-tuned={lora_rate:.2f} "
+        f"LoRA fine-tuning should lower the refusal rate, but fine-tuned={lora_rate:.2f} "
         f"was not below base={base_rate:.2f}"
     )
     print("  All tests passed!")
