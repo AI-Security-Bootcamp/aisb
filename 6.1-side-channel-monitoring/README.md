@@ -114,25 +114,3 @@ select the `.aisb.zip`, and click **Load bundle**. The waveform view can then
 show min/max envelopes, RMS, or individual samples. Allow approximately 5 GB
 of free disk space per import. The shared public viewer already has these
 recordings; local import keeps your downloaded data on your own machine.
-
-## Errata
-Slurm uses the `workshop` account by default and records your participant username
-as the job owner. Use `squeue -u "$USER"` to see your jobs.
-
-| Host | Probe | Nominal sensitivity |
-| --- | --- | --- |
-| `amodo-gigabyte-3.pony-regulus.ts.net` | RCP120XS | 50 mV/A |
-| `amodo-gigabyte-5.pony-regulus.ts.net` | RCP60XS | 100 mV/A |
-
-Each host has its own single-node Slurm `capture` partition. Request
-`--gres=gpu:1,scope:1 --exclusive`; a submission uses the GPU and scope on the
-machine where you submit it. The default limit is five minutes and the maximum is
-30 minutes. `sacct` retains job state and exit status. Use SSH for editing and
-submission, and Slurm for GPU work and instrument access.
-
-The scope helper reads the installed probe scale from `/etc/aisb/probe.json` and
-copies it into the capture metadata. Always convert using that metadata. The
-second machine's clock alignment is initially uncalibrated; it does not inherit
-the first instrument's calibration.
-
-The [portable viewer](viewer/README.md) runs separately from acquisition.
