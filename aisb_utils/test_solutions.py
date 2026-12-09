@@ -14,13 +14,23 @@ Workflow for one section, e.g. 1.2-logprobs/section2_solution.py:
     2. Run it with the section folder as the working directory, so its
        `from section2_test import test_...` imports resolve.
     3. Delete the answers file immediately, pass or fail.
+    4. Delete everything else the run created in the section folder: trained
+       models, checkpoints, saved datasets (e.g. 4.2's qwen-backdoor-model/,
+       4.3's abliterated_qwen3/, 4.4's LoRA adapter). These are finished
+       answers too -- a pair could load them instead of training their own.
 
-Step 3 is the default and should stay that way on any machine participants can
+Steps 3 and 4 are is the default and should stay that way on any machine participants can
 reach: the answers file contains every solution for the section. It is written,
 executed, and removed inside a try/finally, and a stale-file sweep at startup
 cleans up after a hard kill. The sweep only removes generated names
 (section2_answers.py next to section2_solution.py), never participants' own
 dayN_answers.py.
+
+Step 4 snapshots the section folder before the run and removes only paths that
+did not exist then, so files a participant already had there are left alone,
+even if the run overwrote them. Unlike the answers file, those outputs have no
+fixed names to sweep, so a hard kill (SIGKILL, a dropped SSH session) can leave
+them behind; `--provision --reset` moves them aside.
 
 Pass --remain to keep the generated files instead, so a failing section can be
 edited and re-run by hand. They are still swept away at the start of the next
@@ -46,6 +56,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -403,27 +414,72 @@ def run_answers(solution: Path, answers: Path, timeout: int) -> Result:
     )
 
 
+def snapshot_paths(folder: Path) -> set[Path]:
+    """Every file, directory and symlink under folder (not following links)."""
+    paths: set[Path] = set()
+    for root, dirnames, filenames in os.walk(folder):
+        base = Path(root)
+        paths.update(base / name for name in dirnames)
+        paths.update(base / name for name in filenames)
+    return paths
+
+
+def remove_new_paths(folder: Path, before: set[Path]) -> list[Path]:
+    """Delete whatever appeared under folder since the snapshot `before`.
+
+    The section's outputs (trained models, checkpoints, saved datasets) are
+    removed so they do not hand the next pair a finished answer. Only new
+    paths go: a participant's files that predate the run are kept. A new
+    directory is removed whole, so only the topmost new paths are touched.
+    Returns the removed paths, topmost only.
+    """
+    new = snapshot_paths(folder) - before
+    removed: list[Path] = []
+    for path in sorted(new, key=lambda p: len(p.parts)):
+        if any(parent in new for parent in path.parents):
+            continue  # inside a new directory removed (or to be removed) whole
+        try:
+            if path.is_dir() and not path.is_symlink():
+                shutil.rmtree(path)
+            else:
+                path.unlink()
+        except FileNotFoundError:
+            continue
+        except OSError as e:
+            print(f"  WARNING: could not remove {rel(path)}: {e}", file=sys.stderr)
+            continue
+        removed.append(path)
+    return removed
+
+
 def check_solution(
     solution: Path,
     timeout: int,
     remain: bool = False,
     skip: set[str] = frozenset(),
 ) -> Result:
-    """Generate and run one section's answers file, deleting it afterwards.
+    """Generate and run one section's answers file, then clean up after it.
 
-    Pass remain=True to leave the generated file on disk for debugging, and
-    skip={"3.3.5", ...} to cut those exercises before running.
+    Deletes the answers file and everything else the run created in the
+    section folder. Pass remain=True to leave all of it on disk for debugging,
+    and skip={"3.3.5", ...} to cut those exercises before running.
     """
+    before = snapshot_paths(solution.parent)
     answers, skipped = generate_answers(solution, skip)
     try:
         result = run_answers(solution, answers, timeout)
         return replace(result, skipped=tuple(sorted(skipped)))
     finally:
-        # Runs on success, on failure, and on KeyboardInterrupt, so the answers
-        # file does not survive the run that created it -- unless the caller
-        # explicitly asked to keep it.
+        # Runs on success, on failure, and on KeyboardInterrupt, so neither the
+        # answers file nor the section's outputs survive the run that created
+        # them -- unless the caller explicitly asked to keep them.
         if not remain:
             answers.unlink(missing_ok=True)
+            removed = remove_new_paths(solution.parent, before)
+            if removed:
+                print(f"  Removed {len(removed)} output(s) of this run:")
+                for path in removed:
+                    print(f"    {rel(path)}")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -538,9 +594,11 @@ def main() -> int:
     parser.add_argument(
         "--remain",
         action="store_true",
-        help="Keep the generated *_answers.py files instead of deleting them, "
-             "so a failing section can be edited and re-run by hand. They hold "
-             "the full solutions, so avoid this on pods participants can reach.",
+        help="Keep the generated *_answers.py files, and everything else the "
+             "run created in the section folder (trained models, checkpoints), "
+             "instead of deleting them, so a failing section can be edited and "
+             "re-run by hand. They hold the full solutions, so avoid this on "
+             "pods participants can reach.",
     )
     args = parser.parse_args()
 
@@ -596,7 +654,8 @@ def main() -> int:
 
     if args.remain:
         print(
-            "\n  --remain: generated answers files will be KEPT after each run.\n"
+            "\n  --remain: generated answers files and section outputs will be KEPT\n"
+            "  after each run.\n"
             "  They contain the full solutions. Delete them, or re-run without\n"
             "  --remain, before letting participants near this checkout."
         )
