@@ -351,9 +351,13 @@ on that visualization host. See the [viewer README](../6.1-side-channel-monitori
 
 ## 7. Provision participant accounts when their key is available
 
-This is separate from verifying the administrator's capture environment. On
-machine 4 it had **not** been run as of December 8. With the intended cohort
-public key installed at a local path on the server, and no active capture jobs:
+This is separate from verifying the administrator's capture environment.
+Machine 4 was provisioned on **December 9** with the `aisb-london-day0` cohort
+key; see the record below. The script copies `/home/tenant/aisb` into each new
+account, so update that source to the current `main` first (step 2). Accounts
+that already exist keep their workspace when the script runs again. With the
+intended cohort public key installed at a local path on the server, and no
+active capture jobs:
 
 ```bash
 cd /home/tenant/aisb/6.1-side-channel-monitoring
@@ -367,6 +371,45 @@ associations. It preserves existing participant workspaces and does not grant
 sudo. A shared cohort key permits access to all 20 accounts; do not substitute
 the administrator's private key. Validate a participant SSH login and a short
 exclusive GPU/scope job before handing out access.
+
+Assign one account to each pair. Participants connect through Funnel as
+described in the [participant README](../6.1-side-channel-monitoring/README.md#connecting-to-the-gpu-servers).
+The shared environment and model stay at their `/home/tenant/...` paths, which
+the provisioning ACL makes reachable without listing `/home/tenant`.
+
+**December 9 record (machine 4).** The script created all 20 accounts, set the
+scope lock to `root:users` mode 0660, and added the `workshop` Slurm
+associations. `participant-1` and `participant-2` logged in through Funnel and
+submitted the full exercise script at the same moment. Slurm ran job 8 and then
+job 9; both completed in 30–31 s, and `squeue --me` showed each user only its own
+job. Both users then ran `merge.py` at the same time; each trace had 4,802 CUDA
+kernels and all 28 decoder-layer spans.
+
+**Watch capture disk use.** One 0.42 s capture at 0.4 ns is 2.1 GB, and
+nothing deletes old runs. `capture_scope.py` refuses to start a capture once
+free space drops below its size plus 1 GiB. Workspaces built from `main` after
+AI-Security-Bootcamp/aisb#118 write each run to `~/side-channel-*` in the
+participant's home, on the root disk (about 830 GB free). Older copies write to
+`/tmp`, which on machine 4 is a 46 GB tmpfs held in RAM and fills within a
+session. Check with `df -h / /tmp`, and when no job is running remove old runs:
+
+```bash
+sudo find /tmp /home/participant-* -maxdepth 1 -name 'side-channel-*' -mmin +60 -exec rm -rf {} +
+```
+
+**Remove the participant accounts** after the cohort, or to repeat provisioning
+from scratch:
+
+```bash
+for n in $(seq 1 20); do
+  sudo sacctmgr -i delete user participant-$n
+  sudo userdel -r participant-$n
+done
+sudo setfacl -x g:aisb-participants /home/tenant
+sudo groupdel aisb-participants
+sudo rm -rf /opt/aisb /var/lib/aisb /etc/tmpfiles.d/aisb-scope-lock.conf
+sudo chown tenant:tenant /tmp/pico-workshop-capture.lock
+```
 
 ## Troubleshooting and verification record
 

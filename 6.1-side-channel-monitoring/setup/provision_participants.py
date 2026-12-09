@@ -47,8 +47,10 @@ def main():
     parser.add_argument("--validation-public-key", type=Path)
     args = parser.parse_args()
     host = socket.gethostname().split(".")[0]
-    if os.geteuid() != 0 or host not in ("amodo-gigabyte-3", "amodo-gigabyte-5"):
-        raise SystemExit("Run as root on one of the two prepared instrument hosts")
+    if os.geteuid() != 0 or host not in (
+        "amodo-gigabyte-3", "amodo-gigabyte-4", "amodo-gigabyte-5"
+    ):
+        raise SystemExit("Run as root on a prepared AISB instrument host")
     keys = [read_key(args.public_key)]
     if args.validation_public_key:
         keys.append(read_key(args.validation_public_key))
