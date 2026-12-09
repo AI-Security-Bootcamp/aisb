@@ -85,16 +85,24 @@ Test which waveform features distinguish different inputs to the same model.
 
 ## Setup
 
-Create a standalone file named **`section1_execute.py`** in the
-`6.1-side-channel-monitoring` directory. Build it up as you complete the
-exercises, copying the Python snippets into it and implementing the missing
-functions. Keep the `# %%` markers as section boundaries.
+Everything in this section runs on the shared GPU server, not on your RunPod
+pod. Connect with `ssh aisb-gpu` as described in the
+[README](README.md#connecting-to-the-gpu-servers). Your workspace on the server
+is `~/aisb/6.1-side-channel-monitoring`.
 
-Submit this file to **Slurm** whenever you want to run an experiment. Each job
-starts a fresh Python process, so the script must include its imports, helper
-functions, and any model setup it needs. It cannot rely on variables from a
-notebook kernel. Use your SSH session to edit files and submit jobs; all GPU
-work and scope access belong inside the submitted job.
+You write a single Python file, `~/aisb/6.1-side-channel-monitoring/section1_execute.py`,
+and add to it as you go. For every exercise, copy its code blocks to
+the **end** of this file and fill in the missing functions. Keep the `# %%`
+lines; they mark where one step ends and the next begins.
+
+You never run this file with `python3` directly. The system `python3` lacks the
+packages, and the GPU and scope may only be used inside a Slurm job. Instead,
+you submit the whole file as a job each time, as described in
+[Submit a Slurm job](#submit-a-slurm-job) below.
+
+Each job starts a fresh Python process, so the file must include its imports,
+helper functions, and any model setup it needs; it cannot rely on variables
+from an earlier run.
 
 <details><summary>Primer: what is Slurm?</summary><blockquote>
 
@@ -131,7 +139,8 @@ home directory, such as `~/side-channel-abc123`, and prints its path to the job
 log. A 0.42 s recording takes 2.1 GB of disk, and the server's disk is shared by
 all pairs, so delete runs you no longer need with `rm -rf ~/side-channel-abc123`.
 
-**Start by pasting the code below in your section1_execute.py file.**
+**Start by pasting the code below into `section1_execute.py`.** It has no
+exercise yet, so you don't need to run it.
 
 
 ```python
@@ -178,10 +187,11 @@ use an instructor-configured `capture` partition with resources `gpu:1` and
 both resources and an exclusive node so other scheduled work cannot overlap
 your measurement.
 
-After completing an experiment's code, run this command **in your SSH terminal,
-from the `6.1-side-channel-monitoring` directory**:
+After completing an experiment's code, run these commands **in your SSH
+terminal on the server**:
 
 ```bash
+cd ~/aisb/6.1-side-channel-monitoring
 sbatch --partition=capture --nodes=1 --ntasks=1 \
     --gres=gpu:1,scope:1 --exclusive --time=00:01:00 \
     --job-name=side-channel --output=slurm-%j.out \
@@ -193,9 +203,11 @@ download. Time waiting in the queue does not count. Keep one submission pending
 at a time, and wait for it to finish before editing the script for the next run:
 `sbatch` saves the wrapper command, not a copy of your Python file.
 
-The command prints a job ID. Replace `12345` below with that ID. Use
-`squeue --me` to see whether your job is pending or running. Once it starts,
-both output and errors appear in `slurm-12345.out`:
+`sbatch` prints a job ID, such as `Submitted batch job 12345`. Replace `12345`
+below with your ID. Use `squeue --me` to see whether your job is pending or
+running; a finished job disappears from `squeue`, and short jobs can finish
+within seconds. Once the job starts, its output and errors appear in
+`slurm-12345.out` in the same directory:
 
 ```bash
 squeue --me
@@ -209,8 +221,9 @@ itself, use `scancel 12345`. After it finishes, check its status:
 sacct -j 12345 --format=JobID,State,Elapsed,ExitCode
 ```
 
-Look for `COMPLETED` and exit code `0:0`, then open the files in the output
-directory printed in the log. For `FAILED`, read the traceback. For `TIMEOUT`,
+Look for `COMPLETED` and exit code `0:0`. The log prints the run's output
+directory, such as `/home/participant-1/side-channel-abc123`. To view a saved
+plot or trace, copy it to your laptop with `scp`, as each exercise shows. For `FAILED`, read the traceback. For `TIMEOUT`,
 check that you are running only the intended experiment; arrange a longer limit
 with the instructor if that experiment cannot finish in a minute. An interrupted
 capture is not a complete waveform. See the [Slurm submission reference](https://slurm.schedmd.com/sbatch.html)
@@ -347,9 +360,21 @@ output, not the GPU supply.
 > **Difficulty**: 2/5
 > **Importance**: 5/5
 
-Implement `current_amps` using the acquisition metadata.
+Implement `current_amps` using the acquisition metadata, then record and plot
+the first 10 µs of an idle recording in amperes.
 
-Then, run the capture code below to plot the first 10 µs of an idle recording in amperes.
+Keep working in the same `section1_execute.py`, adding each block below to the
+end of the file, after the setup code you pasted earlier:
+
+1. Paste the next block, which holds `current_amps`, its test and
+   `read_capture`, and fill in `current_amps`.
+2. Paste the idle-recording block that follows it.
+3. From the `6.1-side-channel-monitoring` directory, submit the file with the
+   `sbatch` command from [Submit a Slurm job](#submit-a-slurm-job). Don't run
+   it with `python3` directly: the job is what gives you the GPU and the scope.
+4. When `sacct` shows `COMPLETED`, read `slurm-<jobid>.out`. It should report
+   that the test passed and print the path of `idle.png`. If the test fails,
+   the job stops before recording and the log shows the failure.
 
 
 ```python
@@ -379,8 +404,8 @@ def read_capture(run):
 Here's how you can use the Scope. Entering `with scope:` starts a fixed-duration
 recording; leaving it waits for completion and downloads the samples. Here the
 body does no work, so you will see the machine's background activity during
-the requested 2 ms. Add this block to `section1_execute.py` and submit it to
-Slurm.
+the requested 2 ms. Add this block to the end of `section1_execute.py` and
+submit the file as described above.
 
 
 ```python
@@ -406,6 +431,7 @@ After the job completes, copy the plot to your laptop and open it, using the
 output directory from your job log:
 
 ```bash
+# Run this on your laptop, not on the server.
 scp aisb-gpu:side-channel-abc123/idle-01/idle.png .
 ```
 
@@ -460,6 +486,13 @@ Implement `train_step`:
 It should perform one parameter update and return the detached scalar loss.
 The test runs two successive updates so it can catch gradients left over from
 the previous call. Once it passes, use the loop below to run three steps on the GPU.
+
+Add both blocks below to the end of `section1_execute.py`. Delete the
+idle-recording block from Exercise 6.1.1 (the block that starts with
+`idle = OUTPUT / "idle-01"`), but keep `current_amps` and
+`read_capture`: later exercises use them. Then submit the file with the same
+`sbatch` command and check `slurm-<jobid>.out` for the test result and three
+loss values.
 
 
 ```python
@@ -538,9 +571,12 @@ Use `Scope(run, duration_s=0.42, interval_ns=0.4)` and place synchronization
 where the capture needs it.
 
 The job below also saves an overview plot. Plotting needs neither the GPU nor
-the scope, so to re-plot a recording you have already made, you can run
-Python directly in your SSH session instead of submitting a job.
+the scope, so analysis code that makes no new recording can run in your SSH
+session without a job, with `/home/tenant/envs/power-inference/bin/python
+your_script.py`. Keep anything that creates a `Scope` in the Slurm job.
 
+Add the blocks below to the end of `section1_execute.py`, keeping the model
+loading and warm-up loop from Exercise 6.1.2, and submit the file again.
 After you have the graphs, see what information on the training process you
 can get from just looking at the power draw of the device.
 
@@ -647,9 +683,11 @@ Place a synchronization at the end of transfer, forward, backward, and optimizer
 inside their respective annotations. Add the supplied layer wrapper once to
 your model before making the capture.
 
-Replace the previous top-level `capture_step`/plotting block with the
-`profile_step` call below and submit another job. Keep the imports, function
-definitions, and model setup/warmup so the script runs from a fresh process.
+In `section1_execute.py`, delete the Exercise 6.1.3 run block (the block that
+starts with `run = OUTPUT / "training-01"`). Keep everything else: the imports,
+function definitions, and model setup/warm-up, because each job runs the file
+from a fresh process. Add the blocks below to the end of the file and submit it
+with the same `sbatch` command.
 
 
 ```python
@@ -702,6 +740,7 @@ Copy the json from the SSH host to your laptop, using the output directory
 from your job log:
 
 ```bash
+# Run this on your laptop, not on the server.
 scp aisb-gpu:side-channel-abc123/profiled-01/torch.json .
 ```
 
@@ -733,11 +772,34 @@ highest current in each interval.
 > **Difficulty**: 3/5
 > **Importance**: 5/5
 
-Set `RUN` in `merge.py` to the profiled capture directory from your job log and
-`INCLUDE_ENVELOPE = True`. Run the merger on the server with
-`/home/tenant/envs/power-inference/bin/python merge.py`, copy `perfetto.json.gz`
-to your laptop with `scp` as before, and open it in
-Perfetto. The merger checks for clipping, incompatible acquisition settings, and
+`merge.py` is in the same directory as your script. It only reads files, so
+you run it in your SSH session rather than as a Slurm job:
+
+1. Open `merge.py` in your editor and set the two settings near the top. `RUN`
+   is the `profiled-01` directory inside the output directory from your 6.1.4
+   job log:
+
+   ```python
+   RUN = Path("/home/participant-1/side-channel-abc123/profiled-01")
+   INCLUDE_ENVELOPE = True
+   ```
+
+2. Run it on the server:
+
+   ```bash
+   cd ~/aisb/6.1-side-channel-monitoring
+   /home/tenant/envs/power-inference/bin/python merge.py
+   ```
+
+3. Copy the result to your laptop and open it with “Open trace file” at
+   [ui.perfetto.dev](https://ui.perfetto.dev):
+
+   ```bash
+   # Run this on your laptop, not on the server.
+   scp aisb-gpu:side-channel-abc123/profiled-01/perfetto.json.gz .
+   ```
+
+The merger checks for clipping, incompatible acquisition settings, and
 CUDA work outside the capture; investigate any failed check before continuing.
 
 <details><summary>How many layers in your model?</summary><blockquote>
