@@ -703,7 +703,7 @@ with and without the synchronization points.
 
 Implement `profile_step` by adapting your capture function. Use the
 [profiler recipe](https://docs.pytorch.org/tutorials/recipes/recipes/profiler_recipe.html)
-to record CPU and CUDA activities and input shapes. Finally, export the `trace.json` file.
+to record CPU and CUDA activities and input shapes. Finally, export the trace to `torch.json`.
 
 Expand `train_step` into named regions using `record_function`. The next section
 expects these names:
