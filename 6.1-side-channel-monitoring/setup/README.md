@@ -43,7 +43,8 @@ described below, without administrative sudo access.
 
 ## Participant accounts
 
-Both hosts have `participant-1` through `participant-20`, with UIDs 2101–2120.
+Machines 3 and 5 (provisioned October 9) and machine 4 (provisioned
+December 9) have `participant-1` through `participant-20`, with UIDs 2101–2120.
 Each has a mode-0700 home, a writable source copy at `~/aisb`, and a Slurm
 association with default account `workshop`. The copies contain the exercise
 files, without the administrator's credentials or Git metadata. Existing
@@ -75,10 +76,15 @@ in all 20 accounts on each server. Its fingerprint is
 key can select any participant account; use separate keys if identities must be
 restricted to their assigned users. No participant has sudo access.
 
+On machine 4, the December 9 provisioning installed the `aisb-london-day0`
+cohort key (`SHA256:5969CZ5tIOcbBUeX+qRWWz+ppHhcVrmUltiJSCALJqc`), the same key
+already authorized for `tenant`. As above, it opens all 20 participant accounts.
+
 Provisioning records are at `/var/lib/aisb/participants-20261009.json` on each
-host; the source template is `/opt/aisb/participant-template-20261009`.
+host; the source template is `/opt/aisb/participant-template-20261009`. The
+script keeps that October file name when it runs on a later date.
 See the [participant SSH instructions](../README.md#connecting-to-the-gpu-servers)
-for Funnel and Cloudflare connection examples.
+for the Funnel connection example.
 
 Validation on October 9 authenticated all 40 logins through public Funnel and
 completed one Slurm job per login (`COMPLETED`, exit `0:0`). Each job checked its
