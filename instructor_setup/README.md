@@ -1,7 +1,7 @@
 # Bootcamp pod provisioning
 
-Instructor workflow for provisioning RunPod pods for the bootcamp. Days 2 and 7 run
-on GCP VMs instead; see [GCP VMs (Days 2 and 7)](#gcp-vms-days-2-and-7).
+Instructor workflow for provisioning RunPod pods for the bootcamp. Day 2 runs
+on GCP VMs instead; see [GCP VMs (Day 2)](#gcp-vms-day-2).
 
 For Day 6.1's dedicated H200/PicoScope machines, use the
 [power-capture host setup guide](power_capture_setup.md), including SSH/Tailscale,
@@ -14,8 +14,8 @@ Slurm, probe validation, and the waveform/Perfetto viewer.
 | `download_models.py` | `3.1-tokenization/setup/` | the pod | Fetch every tokenizer and model the exercises load |
 | `run_exercise.sh` | `3.1-tokenization/setup/` | the pod, by participants | `setup` re-runs provisioning after a failure |
 | `install_vscode_extensions.sh` | `3.1-tokenization/setup/` | the pod | Pre-install the VS Code *server* extensions (Python, Pylance, Jupyter) so Remote-SSH works on first connect |
-| `deploy_gcp.py` | `instructor_setup/` | your laptop | Create, check, replace, test, and delete the Day 2 and Day 7 GCP VMs |
-| `gcp_vm_setup.sh` | `instructor_setup/` | each GCP VM, at boot | Everything a Day 2 or Day 7 VM needs; reports progress back to `deploy_gcp.py` |
+| `deploy_gcp.py` | `instructor_setup/` | your laptop | Create, check, replace, test, and delete the Day 2 GCP VMs |
+| `gcp_vm_setup.sh` | `instructor_setup/` | each GCP VM, at boot | Everything a Day 2 VM needs; reports progress back to `deploy_gcp.py` |
 
 See [3.1-tokenization/setup/README.md](../3.1-tokenization/setup/README.md) for how the
 pod-side scripts fit together and which invariants they depend on.
@@ -113,7 +113,7 @@ is missing.
 
 **Day 2 does not run on pods**: its ControlArena sandboxes need Docker, which a pod
 (itself a container) cannot run. `--day 2` is refused; use `deploy_gcp.py --day 2`
-([GCP VMs](#gcp-vms-days-2-and-7)).
+([GCP VMs](#gcp-vms-day-2)).
 
 ### Resuming an interrupted deploy
 
@@ -315,47 +315,43 @@ Verify nothing is left running:
 python instructor_setup/deploy_runpod.py --list
 ```
 
-## GCP VMs (Days 2 and 7)
+## GCP VMs (Day 2)
 
-Two labs cannot run in a RunPod pod, because a pod is itself a container: Day 2
-runs ControlArena's Docker sandboxes, and Day 7 (7.2) escapes a GPU container to
-its host. `deploy_gcp.py` gives each pair its own VM, which sets itself up at boot
-from `gcp_vm_setup.sh` and reports its progress back.
+Day 2 cannot run in a RunPod pod, because a pod is itself a container and Day 2
+runs ControlArena's Docker sandboxes. `deploy_gcp.py` gives each pair its own VM,
+which sets itself up at boot from `gcp_vm_setup.sh` and reports its progress back.
 
-| | Day 2 | Day 7 |
-| --- | --- | --- |
-| VM | `e2-standard-4`, Ubuntu 24.04 | `g2-standard-4` (1x NVIDIA L4), Ubuntu 22.04 |
-| Gets | Docker, `.venv-day2` (preselected in VS Code), `~/aisb/.env`, the pre-fetched sandbox image and APPS dataset | NVIDIA driver, Docker, the vulnerable stack from `module1/setup.txt` |
+| | Day 2 |
+| --- | --- |
+| VM | `e2-standard-4`, Ubuntu 24.04 |
+| Gets | Docker, `.venv-day2` (preselected in VS Code), `~/aisb/.env`, the pre-fetched sandbox image and APPS dataset |
 
-Participants log in with the shared key and work in `~/aisb`: as `root` on Day 2,
-the same user as on the RunPod days, and as `participant` (sudo, Docker) on Day 7,
-whose exploit has to work from an unprivileged account. With `--git-private-key` they push their answers as on the RunPod
-days. Every VM deletes itself after 5 days of running, in case nobody deletes it.
+Participants log in with the shared key as `root`, the same user as on the RunPod
+days, and work in `~/aisb`. With `--git-private-key` they push their answers as on
+the RunPod days. Every VM deletes itself after 5 days of running, in case nobody deletes it.
 
 VMs go to Oregon (`us-west1`) by default, close to the SF venue. **For London,
-add `--zone europe-west2-b,europe-west2-a`** to every `create`. Zones often run
-out of L4s, so `create` and `replace` try the listed zones in turn.
+add `--zone europe-west2-b,europe-west2-a`** to every `create`. A zone can run
+out of a machine type, so `create` and `replace` try the listed zones in turn.
 
 ### Prerequisites
 
 - The [Google Cloud CLI](https://cloud.google.com/sdk/docs/install), signed in with
-  **Compute Admin** on the project (see [setup guide §0.3](setup_guide.md#03-gcp-project-days-2-and-7);
+  **Compute Admin** on the project (see [setup guide §0.3](setup_guide.md#03-gcp-project-day-2);
   §0.4 covers a coding agent with a service account instead).
 - **Quota in the region you use** (`us-west1` for SF, `europe-west2` for London), set
   in *IAM & Admin → Quotas*. For 12 pairs plus 2 spare VMs, request at least:
 
-  | Quota | Day 2 | Day 7 | Scope |
-  | --- | --- | --- | --- |
-  | `CPUS` | 64 | 64 | region |
-  | `NVIDIA_L4_GPUS` | – | 16 | region |
-  | `IN_USE_ADDRESSES` | 16 | 16 | region |
-  | `SSD_TOTAL_GB` | 800 | 800 | region |
-  | `CPUS_ALL_REGIONS` | 64 | 64 | project |
-  | `GPUS_ALL_REGIONS` | – | 16 | project |
+  | Quota | Day 2 | Scope |
+  | --- | --- | --- |
+  | `CPUS` | 64 | region |
+  | `IN_USE_ADDRESSES` | 16 | region |
+  | `SSD_TOTAL_GB` | 800 | region |
+  | `CPUS_ALL_REGIONS` | 64 | project |
 
-  New projects start far lower (e.g. 32 vCPUs and 0 GPUs project-wide, 8 IPs), and
-  GPU increases can take days, so request early.
-- **Day 2:** an OpenRouter key: `--openrouter-key`, `$OPENROUTER_API_KEY`, or the
+  New projects start far lower (e.g. 32 vCPUs project-wide, 8 IPs), so request
+  early.
+- An OpenRouter key: `--openrouter-key`, `$OPENROUTER_API_KEY`, or the
   repo-root `.env`.
 
 ### Lifecycle
@@ -368,7 +364,7 @@ python instructor_setup/deploy_gcp.py create --day 2 --count 10 \
 # Setup progress, IPs, and the SSH line to hand each pair
 python instructor_setup/deploy_gcp.py status --ssh-key ~/.ssh/aisb_key
 
-# Day 2 only: run every reference solution on one VM (about an hour)
+# Run every reference solution on one VM (about an hour)
 python instructor_setup/deploy_gcp.py test aisb-day2-01 --ssh-key ~/.ssh/aisb_key
 
 # After the session
@@ -380,7 +376,7 @@ up; `status --wait` resumes. VMs clone the latest `main` at boot and install the
 Python packages that checkout pins. `--branch` tries a content branch before it is
 merged; it never takes `aisb-instructor`, which holds this tooling but not the
 current exercises. Participants copy their Day 0 SSH config entry and change the
-IP, `Port 22`, and on Day 7 `User participant`; `status` prints the line to hand out.
+IP and `Port 22`; `status` prints the line to hand out.
 
 A VM that cloned another branch (for example one created before `create` refused
 `aisb-instructor`) can be moved to `main` in place, as `root` on the VM:
@@ -397,8 +393,7 @@ python instructor_setup/deploy_gcp.py replace aisb-day2-03   # fresh VM, same se
 ```
 
 `replace` creates the new VM (next number, new IP) and deletes the old one only once
-the new one is ready. GCP may restart a Day 7 VM for host maintenance, which
-changes its IP; `status` shows it.
+the new one is ready.
 
 ### Security notes
 
@@ -407,7 +402,6 @@ changes its IP; `status` shows it.
   `--ssh-source-ranges 203.0.113.0/24`.
 - **Every participant can read both shared keys** and reach every VM, as on the RunPod
   days. Revoke the deploy key on GitHub after the cohort.
-- **Day 7 VMs are vulnerable by design.** Delete them as soon as the lab ends.
 
 ### Tear down
 

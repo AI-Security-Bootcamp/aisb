@@ -12,7 +12,7 @@ which day.
 | 4 | 4.1 – 4.4 | RunPod (GPU) | `deploy_runpod.py` |
 | 5 | 5.1 – 5.4 | RunPod (GPU) | `deploy_runpod.py` |
 | 6 | 6.1 – 6.2 | 6.1: the bootcamp's GPU lab servers; 6.2: RunPod | see [Day 6](#6-day-6--lab-servers-and-runpod) |
-| 7 | 7.1 – 7.3 | 7.2: GCP VMs (GPU, vulnerable stack); 7.3: RunPod | `deploy_gcp.py --day 7` |
+| 7 | 7.1 – 7.3 | 7.2: a GPU host you provision yourself (not automated); 7.3: RunPod | see [Day 7](#7-day-7--not-automated) |
 
 > **Day 2 never runs on pods:** its sandboxes need Docker, so `deploy_runpod.py`
 > refuses `--day 2`. Use `deploy_gcp.py --day 2`.
@@ -49,7 +49,7 @@ once the cohort ends.
 > **Security note:** participants have root on their pods and can read the deploy
 > key. Keep it read-only and short-lived.
 
-### 0.3 GCP project (Days 2 and 7)
+### 0.3 GCP project (Day 2)
 
 Install the [Google Cloud CLI](https://cloud.google.com/sdk/docs/install), sign in
 with an account that has Compute Admin on the bootcamp project, and select it:
@@ -300,33 +300,14 @@ python instructor_setup/deploy_runpod.py \
 
 ---
 
-## 7. Day 7 — GCP VMs (GPU)
+## 7. Day 7 — not automated
 
-The NVIDIAScape lab escapes from a GPU container to its host, so each pair gets a
-GPU VM with the deliberately vulnerable stack from
-`7.2-nvidia-container-toolkit/module1/setup.txt`. 7.3 (GPU RowHammer) is a Python
-simulator: re-use the RunPod fleet.
-
-### Deploy (~15 minutes, including a reboot for the driver)
-
-```bash
-python instructor_setup/deploy_gcp.py create --day 7 --count 12 \
-    --ssh-key ~/.ssh/aisb_key --git-private-key ~/.ssh/aisb_key
-```
-
-**London: add `--zone europe-west2-b,europe-west2-a`.**
-
-A VM only reports `ready` after the reference exploit has escaped to its host;
-the script then removes that build so participants start from scratch. If a
-zone is out of L4 GPUs, `create` moves on to the next zone in the list.
-
-### Hand out connection info
-
-```bash
-python instructor_setup/deploy_gcp.py status --day 7 --ssh-key ~/.ssh/aisb_key
-```
-
-Delete the VMs as soon as the lab ends: they are vulnerable by design.
+`deploy_gcp.py` no longer provisions Day 7 VMs. The NVIDIAScape lab (7.2) needs
+a disposable Linux host with an NVIDIA GPU and the deliberately vulnerable stack
+from `7.2-nvidia-container-toolkit/module1/setup.txt`; see the
+[7.2 host setup](../7.2-nvidia-container-toolkit/section2_instructions.md#host-setup-for-self-testing).
+Delete such hosts as soon as the lab ends: they are vulnerable by design. 7.3
+(GPU RowHammer) is a Python simulator: re-use the RunPod fleet.
 
 ---
 
@@ -386,7 +367,7 @@ python instructor_setup/deploy_runpod.py \
     --git-private-key ~/.ssh/aisb_key
 ```
 
-### Replace a broken GCP VM (Days 2 and 7)
+### Replace a broken GCP VM (Day 2)
 
 ```bash
 python instructor_setup/deploy_gcp.py logs aisb-day2-03      # why it failed
@@ -400,7 +381,7 @@ python instructor_setup/deploy_gcp.py replace aisb-day2-03   # new VM first, the
 python instructor_setup/deploy_runpod.py --stop-all
 python instructor_setup/deploy_runpod.py --list   # verify nothing left
 
-# GCP (Days 2 and 7)
+# GCP (Day 2)
 python instructor_setup/deploy_gcp.py delete --all
 python instructor_setup/deploy_gcp.py status      # verify nothing left
 

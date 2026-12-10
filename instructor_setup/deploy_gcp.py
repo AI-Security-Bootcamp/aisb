@@ -1,18 +1,14 @@
 #!/usr/bin/env python3
 """
-Provision and manage the bootcamp's GCP VMs for Day 2 and Day 7.
+Provision and manage the bootcamp's GCP VMs for Day 2.
 
-Two labs cannot run in a RunPod pod, because a pod is itself a container:
+Day 2 cannot run in a RunPod pod, because a pod is itself a container:
 
     Day 2  AI control. ControlArena runs the agent's code in Docker sandboxes.
            -> CPU VM, Ubuntu 24.04: Docker, ~/aisb, .venv-day2, ~/aisb/.env
-    Day 7  NVIDIAScape (7.2). Participants escape a GPU container to the host.
-           -> GPU VM (1x L4), Ubuntu 22.04: NVIDIA driver, Docker, and the
-              deliberately vulnerable stack from module1/setup.txt
 
-Each pair gets its own VM and logs in with the shared key: as `root` on Day 2,
-as on the RunPod days, and as `participant` (with sudo) on Day 7, whose
-exploit has to work from an unprivileged account.
+Each pair gets its own VM and logs in with the shared key as `root`, as on the
+RunPod days.
 With --git-private-key, participants push their answers as on the RunPod days.
 Every VM deletes itself after 5 days of running, in case nobody deletes it.
 
@@ -24,8 +20,6 @@ Usage:
     # Create one VM per pair and wait until every one is ready (10-15 minutes).
     python instructor_setup/deploy_gcp.py create --day 2 --count 10 \
         --ssh-key ~/.ssh/aisb_key --git-private-key ~/.ssh/aisb_key
-    python instructor_setup/deploy_gcp.py create --day 7 --count 10 \
-        --ssh-key ~/.ssh/aisb_key --git-private-key ~/.ssh/aisb_key
 
     # Setup progress, IPs, and the SSH line to hand each pair.
     python instructor_setup/deploy_gcp.py status --ssh-key ~/.ssh/aisb_key
@@ -34,7 +28,7 @@ Usage:
     python instructor_setup/deploy_gcp.py logs aisb-day2-03
     python instructor_setup/deploy_gcp.py replace aisb-day2-03
 
-    # Day 2: run every reference solution on one VM before participants arrive.
+    # Run every reference solution on one VM before participants arrive.
     python instructor_setup/deploy_gcp.py test aisb-day2-01 --ssh-key ~/.ssh/aisb_key
 
     # After the session.
@@ -42,7 +36,7 @@ Usage:
     python instructor_setup/deploy_gcp.py delete --all     # every VM, plus the network
 
 Requirements: Python 3.10+ and the Google Cloud CLI, signed in to an account
-with Compute Admin on the project. Day 7 also needs L4 GPU quota in the region.
+with Compute Admin on the project.
 """
 from __future__ import annotations
 
@@ -94,26 +88,21 @@ class DayConfig:
     machine_type: str
     image_family: str  # in the ubuntu-os-cloud image project
     disk_gb: int
-    gpu: bool
     # The user participants log in as. root matches the RunPod days, so the
-    # Day 0 SSH config works with only the IP and port changed. Day 7 keeps an
-    # unprivileged user, because 7.2's exploit has to work without root.
+    # Day 0 SSH config works with only the IP and port changed.
     ssh_user: str
 
 
-# Both days default to Oregon, close to the SF venue: VS Code over SSH feels
-# every millisecond of latency, and one region means one set of quota. The
-# zones are tried in order, because a single zone often runs out of L4s.
+# VMs default to Oregon, close to the SF venue: VS Code over SSH feels every
+# millisecond of latency, and one region means one set of quota. The zones are
+# tried in order, because a single zone can run out of a machine type.
 # London cohorts pass --zone (see README.md).
 DEFAULT_ZONES = ["us-west1-b", "us-west1-a", "us-west1-c"]
 
 DAYS = {
     # Up to 8 Docker sandboxes run in parallel (2.3 sets max_sandboxes=8), but
     # model calls go to OpenRouter, so a 4-vCPU / 16 GB VM is plenty.
-    "2": DayConfig("e2-standard-4", "ubuntu-2404-lts-amd64", 50, gpu=False, ssh_user="root"),
-    # g2-standard-4 comes with one NVIDIA L4. 7.2 was verified on an A10, which
-    # GCP does not offer; the bug is in the container toolkit, not the GPU.
-    "7": DayConfig("g2-standard-4", "ubuntu-2204-lts", 50, gpu=True, ssh_user="participant"),
+    "2": DayConfig("e2-standard-4", "ubuntu-2404-lts-amd64", 50, ssh_user="root"),
 }
 
 # How gcloud reports a zone that has no capacity left for the machine type.
@@ -201,7 +190,7 @@ def find_vm(name: str) -> VM:
 def setup_status(vm: VM) -> str:
     """The status string the VM publishes from gcp_vm_setup.sh.
 
-    One of "installing: <step>", "rebooting", "ready", "failed: <step>", or,
+    One of "installing: <step>", "ready", "failed: <step>", or,
     before the setup script has reported anything, "booting".
     """
     if vm.status != "RUNNING":
@@ -224,7 +213,7 @@ def setup_statuses(vms: list[VM]) -> dict[str, str]:
 
 # Statuses of a VM that is still on its way to `ready`. Anything else (ready,
 # failed, or a GCE state such as stopped, suspended, or terminated) is final.
-UNFINISHED = {"provisioning", "staging", "repairing", "booting", "installing", "rebooting"}
+UNFINISHED = {"provisioning", "staging", "repairing", "booting", "installing"}
 
 
 def is_finished(status: str) -> bool:
@@ -353,18 +342,15 @@ def create_vms(names: list[str], day: str, zones: list[str], machine_type: str,
             f"--image-family={config.image_family}", "--image-project=ubuntu-os-cloud",
             f"--boot-disk-size={config.disk_gb}GB", "--boot-disk-type=pd-balanced",
             f"--network={NETWORK}", f"--tags={NETWORK_TAG}", f"--labels={DAY_LABEL}={day}",
-            # Participants get root on these VMs (on Day 7 that is the whole
-            # lab), so the VMs must hold no GCP credentials at all: with the
-            # default service account, root could act on the project.
+            # Participants get root on these VMs, so the VMs must hold no GCP
+            # credentials at all: with the default service account, root could
+            # act on the project.
             "--no-service-account", "--no-scopes",
             # Lets gcp_vm_setup.sh publish its progress for `status`.
             "--metadata=enable-guest-attributes=TRUE",
             f"--max-run-duration={MAX_RUN_DURATION}", "--instance-termination-action=DELETE",
             "--metadata-from-file=" + ",".join(f"{k}={v}" for k, v in files.items()),
         ]
-        if config.gpu:
-            # GPU VMs cannot live-migrate during host maintenance.
-            args.append("--maintenance-policy=TERMINATE")
 
         remaining = list(names)
         for zone in zones:
@@ -429,7 +415,8 @@ def print_status(vms: list[VM], ssh_key: str | None) -> None:
     if ready:
         print("\nSSH lines to hand out (participants put the IP in a copy of the "
               "Day 0 SSH config entry, with `Port 22` and the user shown here):")
-        for vm in ready:
+        # Only days this script still supports; `delete --all` removes others.
+        for vm in (vm for vm in ready if vm.day in DAYS):
             print(f"  {vm.name}: ssh -i {key} {DAYS[vm.day].ssh_user}@{vm.ip}")
 
 
@@ -494,19 +481,22 @@ def cmd_replace(args: argparse.Namespace) -> None:
     """Replace a broken VM with a fresh one that has the same settings.
 
     The new VM is created and set up first, and the old one is deleted only once
-    the new one is ready, so a GPU stockout, a quota error, or a failed setup
+    the new one is ready, so a stockout, a quota error, or a failed setup
     never leaves the pair without a VM. The settings are read back from the old
     VM, so no flags are needed. The new VM takes the day's next number and a new
     IP, which the pair puts in their SSH config.
     """
     old = find_vm(args.name)
+    if old.day not in DAYS:
+        sys.exit(f"{old.name} is a Day {old.day} VM, which this script no longer supports; "
+                 f"delete it with `delete --all`.")
     inst = json.loads(gcloud("compute", "instances", "describe", old.name,
                              f"--zone={old.zone}", "--format=json"))
     meta = {item["key"]: item["value"] for item in inst["metadata"].get("items", [])}
     if "aisb-ssh-public-key" not in meta:
         sys.exit(f"{old.name} was not created by this script; delete it and use `create`.")
     # Default: the old VM's zone, then the other zones in its region (they
-    # share its quota) that offer its machine type, e.g. have L4s for Day 7.
+    # share its quota) that offer its machine type.
     region = old.zone.rsplit("-", 1)[0]
     zones = (args.zone.split(",") if args.zone else
              [old.zone] + [z for z in zones_offering(old.machine_type, region) if z != old.zone])
@@ -546,8 +536,7 @@ def cmd_test(args: argparse.Namespace) -> None:
     """
     vm = find_vm(args.name)
     if vm.day != "2":
-        sys.exit("`test` is for Day 2. Day 7 VMs test the exploit during setup: "
-                 "a Day 7 VM only reaches `ready` once the reference exploit worked.")
+        sys.exit("`test` runs the Day 2 reference solutions, so it needs a Day 2 VM.")
     remote = (
         "cd ~/aisb || exit 1\n"
         # test_solutions.py deletes each answers file itself, but a killed run
@@ -602,7 +591,7 @@ def cmd_delete(args: argparse.Namespace) -> None:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Provision and manage the bootcamp's GCP VMs (Day 2 and Day 7).",
+        description="Provision and manage the bootcamp's GCP VMs (Day 2).",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="Run `deploy_gcp.py COMMAND --help` for each command's options.",
     )
