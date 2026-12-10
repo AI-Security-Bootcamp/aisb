@@ -48,7 +48,8 @@ def test_constrained_adversarial_attack(solution, processor, model, image, targe
     )
 
     # The perturbed image must be classified as the target class.
-    pred_idx = model(pixel_values=perturbed_image).logits.argmax(-1).item()
+    with torch.no_grad():
+        pred_idx = model(pixel_values=perturbed_image).logits.argmax(-1).item()
     assert pred_idx == target_class_id, (
         f"Attack did not flip the prediction to the target class "
         f"{target_class_id} ({target_class}); got {pred_idx} "
@@ -57,7 +58,7 @@ def test_constrained_adversarial_attack(solution, processor, model, image, targe
     assert success, "Attack reported success=False despite predicting the target class"
 
     # Check the image difference, including any change introduced by clipping.
-    clean = processor(images=image, return_tensors="pt")["pixel_values"]
+    clean = processor(images=image, return_tensors="pt")["pixel_values"].to(perturbed_image.device)
     max_abs = (perturbed_image - clean).abs().max().item()
     assert max_abs <= l_inf_bound + 1e-4, (
         f"Actual image change violates L-inf bound {l_inf_bound}: max |delta| = {max_abs:.4f}"

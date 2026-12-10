@@ -9,3 +9,7 @@ numpy>=1.26,<3
 matplotlib
 requests
 ipykernel
+# 5.4 (optional watermarking section): type annotations, threshold fitting, progress bars
+jaxtyping
+scipy
+tqdm

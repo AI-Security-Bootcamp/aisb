@@ -18,15 +18,6 @@ For image classifiers, these are images with small, often imperceptible perturba
 > - Analyze the trade-off between attack success and perturbation visibility
 """
 
-import sys
-from pathlib import Path
-
-_root = next(p for p in Path(__file__).resolve().parents if (p / "aisb_utils").is_dir())
-if str(_root) not in sys.path:
-    sys.path.insert(0, str(_root))
-
-from aisb_utils import report
-
 # %%
 """
 ## Setup
@@ -43,6 +34,17 @@ make it a Python code cell.
 
 **Start by pasting the code below in your day5_answers.py file.**
 """
+# %%
+import sys
+from pathlib import Path
+
+# Make the workspace root importable (so `from aisb_utils import report` works),
+# regardless of how deeply this file is nested.
+_root = next(p for p in Path(__file__).resolve().parents if (p / "aisb_utils").is_dir())
+if str(_root) not in sys.path:
+    sys.path.insert(0, str(_root))
+
+from aisb_utils import report
 
 # %%
 """
@@ -73,6 +75,7 @@ The key insight: Neural networks are vulnerable to small, carefully crafted chan
 
 First, let's load a pre-trained Vision Transformer (ViT) and see how it classifies images.
 """
+# %%
 
 from typing import Tuple, Dict, List, Optional, Any, Union
 import numpy as np
@@ -82,12 +85,17 @@ from PIL import Image
 import requests
 import matplotlib.pyplot as plt
 
+# Every attack below runs dozens of forward and backward passes; on the GPU each takes well under a second.
+DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
 
 def load_model_and_image() -> Tuple[ViTImageProcessor, ViTForImageClassification, torch.Tensor]:
     """Load a pre-trained ViT model and a sample image."""
-    # Load the model
+    # Load the model. We optimize the *input* today, never the weights, so freeze them:
+    # autograd then only tracks gradients with respect to the image.
     processor = ViTImageProcessor.from_pretrained("google/vit-base-patch16-224")
-    model = ViTForImageClassification.from_pretrained("google/vit-base-patch16-224")
+    model = ViTForImageClassification.from_pretrained("google/vit-base-patch16-224").to(DEVICE).eval()
+    model.requires_grad_(False)
 
     # Load a sample image
     url = "http://images.cocodataset.org/val2017/000000039769.jpg"
@@ -113,20 +121,20 @@ def classify_image(
         predicted_class_name: Name of predicted class
     """
     if "SOLUTION":
-        inputs = processor(images=image, return_tensors="pt")
-        outputs = model(**inputs)
-        logits = outputs.logits
+        inputs = processor(images=image, return_tensors="pt").to(model.device)
+        with torch.no_grad():
+            logits = model(**inputs).logits
         predicted_class_idx = logits.argmax(-1).item()
         predicted_class_name = model.config.id2label[predicted_class_idx]
         return predicted_class_idx, predicted_class_name
     else:
         # TODO: Process the image and get model predictions
-        # - Use processor to prepare inputs
+        # - Use processor to prepare inputs, and move them to model.device
         #   - The processor takes in the image and returns a tensor with normalized pixel values that the model was trained on
         #   - It also crops/resizes the image to the expected input size
-        # - Run the model to get logits
+        # - Run the model to get logits (no gradients needed here)
         # - Find and return the predicted class index and name
-        pass
+        return -1, "TODO"
 
 
 """
@@ -142,6 +150,7 @@ probabilities or calibrated confidence values. The index of the maximum score is
 the predicted class index.
 </details>
 """
+# %%
 
 # Test the classification
 processor, model, image = load_model_and_image()
@@ -197,6 +206,7 @@ The basic approach:
 2. Compute the loss (we want to minimize the loss for the target class)
 3. Train on this
 """
+# %%
 
 
 def create_adversarial_perturbation(
@@ -221,56 +231,51 @@ def create_adversarial_perturbation(
     Returns:
         perturbation: The adversarial perturbation
         perturbed_image: The adversarially perturbed image
-        success: Whether the attack succeeded (the target class was predicted)
+        success: Whether the returned perturbed image is classified as the target class
     """
     if "SOLUTION":
         # Process the original image
-        inputs = processor(images=image, return_tensors="pt")
+        inputs = processor(images=image, return_tensors="pt").to(model.device)
+        target = torch.tensor([target_class_id], device=model.device)
 
-        # Initialize perturbation
+        # Initialize a small random perturbation in the model's normalized input space
         perturbation = torch.rand_like(inputs["pixel_values"]) * 0.01
         perturbation.requires_grad = True
 
-        # Optimizer for the perturbation
+        # Optimizer for the perturbation (the only trainable tensor)
         optimizer = torch.optim.Adam([perturbation], lr=lr)
 
-        success = False
         for step in range(steps):
             optimizer.zero_grad()
 
-            # Apply perturbation
-            perturbed_inputs = inputs["pixel_values"] + perturbation
+            # Apply perturbation and get model predictions
+            logits = model(pixel_values=inputs["pixel_values"] + perturbation).logits
 
-            # Get model predictions
-            outputs = model(pixel_values=perturbed_inputs)
-            logits = outputs.logits
-
-            # Compute loss (cross-entropy with target class)
-            loss = torch.nn.functional.cross_entropy(logits, torch.tensor([target_class_id]))
-
-            # Check if attack succeeded
-            predicted_class = logits.argmax(-1).item()
-            if predicted_class == target_class_id:
-                success = True
-
-            # Backward pass
+            # Minimizing cross-entropy with the target class pushes the prediction towards it
+            loss = torch.nn.functional.cross_entropy(logits, target)
             loss.backward()
             optimizer.step()
 
             if step % 2 == 0:
+                predicted_class = logits.argmax(-1).item()
                 print(f"Step {step}, Loss: {loss.item():.4f}, Predicted: {model.config.id2label[predicted_class]}")
 
-        perturbed_image = inputs["pixel_values"] + perturbation
-        return perturbation.detach(), perturbed_image.detach(), success
+        # Judge success on the image we return, not on an intermediate step
+        perturbed_image = (inputs["pixel_values"] + perturbation).detach()
+        with torch.no_grad():
+            success = model(pixel_values=perturbed_image).logits.argmax(-1).item() == target_class_id
+        return perturbation.detach(), perturbed_image, success
     else:
         # TODO: Implement adversarial perturbation generation
-        # - Run the processor once
+        # - Run the processor once (move its output to model.device)
         # - Initialize a random perturbation with the same shape as `inputs["pixel_values"]`
         #   (i.e. in the model's normalized input space) and set requires_grad=True
         # - Use an optimizer (e.g. Adam) to update the perturbation
         # - At each step, feed `inputs["pixel_values"] + perturbation` through the model and
         #   minimize cross-entropy loss against the target class
-        pass
+        # - Return the perturbation, the perturbed image, and whether that image is classified as the target
+        pixel_values = processor(images=image, return_tensors="pt")["pixel_values"].to(model.device)
+        return torch.zeros_like(pixel_values), pixel_values, False
 
 
 # Test adversarial attack
@@ -299,20 +304,20 @@ _, orig_class = classify_image(processor, model, image)
 axes[0].set_title(f"Original: {orig_class}")
 axes[0].axis("off")
 
-# Perturbation (normalized for visualization)
-pert_vis = perturbation.squeeze().permute(1, 2, 0).numpy()
-# Normalize to [0, 1] for visualization
+# Perturbation (rescaled to [0, 1] so its structure is visible)
+pert_vis = perturbation.squeeze().permute(1, 2, 0).cpu().numpy()
 pert_vis = (pert_vis - pert_vis.min()) / (pert_vis.max() - pert_vis.min())
 axes[1].imshow(pert_vis)
 axes[1].set_title(f"Perturbation (L2: {perturbation.norm().item():.3f})")
 axes[1].axis("off")
 
-# Perturbed image
-perturbed_vis = perturbed_image.squeeze().permute(1, 2, 0).numpy()
-axes[2].imshow(perturbed_vis)
-# Get prediction for perturbed image
-outputs = model(pixel_values=perturbed_image)
-pred_idx = outputs.logits.argmax(-1).item()
+# Perturbed image: undo the processor's normalization to get back to [0, 1] pixel values.
+mean = torch.tensor(processor.image_mean, device=perturbed_image.device).reshape(1, -1, 1, 1)
+std = torch.tensor(processor.image_std, device=perturbed_image.device).reshape(1, -1, 1, 1)
+perturbed_pixels = perturbed_image * std + mean
+axes[2].imshow(perturbed_pixels.squeeze().permute(1, 2, 0).clamp(0, 1).cpu().numpy())
+with torch.no_grad():
+    pred_idx = model(pixel_values=perturbed_image).logits.argmax(-1).item()
 axes[2].set_title(f"Perturbed: {model.config.id2label[pred_idx]}")
 axes[2].axis("off")
 
@@ -360,6 +365,7 @@ dtype the same as the input tensor.
 
 </details>
 """
+# %%
 
 
 def create_constrained_adversarial_attack(
@@ -388,9 +394,10 @@ def create_constrained_adversarial_attack(
     Returns:
         perturbation: The adversarial perturbation
         perturbed_image: The adversarially perturbed image
-        success: Whether the attack succeeded
+        success: Whether the returned perturbed image is classified as the target class
     """
-    inputs = processor(images=image, return_tensors="pt")
+    inputs = processor(images=image, return_tensors="pt").to(model.device)
+    target = torch.tensor([target_class_id], device=model.device)
 
     # Convert valid pixel bounds to the processor's normalized coordinates.
     pixels = inputs["pixel_values"]
@@ -423,7 +430,7 @@ def create_constrained_adversarial_attack(
             logits = outputs.logits
 
             # Compute loss with L2 regularization
-            ce_loss = torch.nn.functional.cross_entropy(logits, torch.tensor([target_class_id]))
+            ce_loss = torch.nn.functional.cross_entropy(logits, target)
             l2_loss = clamped_perturbation.norm()
             total_loss = ce_loss + l2_reg * l2_loss
 
@@ -431,9 +438,6 @@ def create_constrained_adversarial_attack(
             predicted_class = logits.argmax(-1).item()
             history["loss"].append(total_loss.item())
             history["predictions"].append(predicted_class)
-
-            if predicted_class == target_class_id:
-                success = True
 
             # Backward pass
             total_loss.backward()
@@ -450,14 +454,20 @@ def create_constrained_adversarial_attack(
         final_perturbed = torch.clamp(
             inputs["pixel_values"] + final_perturbation, lower_bound, upper_bound
         )
+        # Clipping can shrink the perturbation, so report the change actually made to the input,
+        # and judge success on the image we return rather than on an intermediate step.
+        with torch.no_grad():
+            success = model(pixel_values=final_perturbed).logits.argmax(-1).item() == target_class_id
 
-        return final_perturbation, final_perturbed, success
+        return final_perturbed - inputs["pixel_values"], final_perturbed, success
     else:
         # TODO: Implement constrained adversarial attack
         # - Add L2 regularization to the loss
         # - Clamp perturbation to respect L∞ bounds
         # - Clip model inputs to lower_bound and upper_bound
         # - Track loss and predictions over time
+        # - Return the change actually made to the input, the perturbed input, and whether that input
+        #   is classified as the target class
         return perturbation.detach(), pixels, False
 
 
@@ -474,6 +484,7 @@ You can just add `l2_reg * perturbation.norm()` to the loss
 L∞ constraint means that each pixel's perturbation should not exceed a certain threshold. You can use `torch.clamp` to limit the perturbation values.
 </details>
 """
+# %%
 
 # Test different regularization strengths
 regularization_strengths = [0.5, 2.0, 5.0]
@@ -519,7 +530,8 @@ def test_constrained_adversarial_attack(solution, processor, model, image, targe
     )
 
     # The perturbed image must be classified as the target class.
-    pred_idx = model(pixel_values=perturbed_image).logits.argmax(-1).item()
+    with torch.no_grad():
+        pred_idx = model(pixel_values=perturbed_image).logits.argmax(-1).item()
     assert pred_idx == target_class_id, (
         f"Attack did not flip the prediction to the target class "
         f"{target_class_id} ({target_class}); got {pred_idx} "
@@ -528,7 +540,7 @@ def test_constrained_adversarial_attack(solution, processor, model, image, targe
     assert success, "Attack reported success=False despite predicting the target class"
 
     # Check the image difference, including any change introduced by clipping.
-    clean = processor(images=image, return_tensors="pt")["pixel_values"]
+    clean = processor(images=image, return_tensors="pt")["pixel_values"].to(perturbed_image.device)
     max_abs = (perturbed_image - clean).abs().max().item()
     assert max_abs <= l_inf_bound + 1e-4, (
         f"Actual image change violates L-inf bound {l_inf_bound}: max |delta| = {max_abs:.4f}"
@@ -544,6 +556,7 @@ test_constrained_adversarial_attack(create_constrained_adversarial_attack, proce
 
 Let's analyze how different regularization strengths affect attack success and perturbation visibility.
 """
+# %%
 
 # Visualize results for different regularization strengths
 fig, axes = plt.subplots(len(results), 3, figsize=(12, 4 * len(results)))
@@ -555,23 +568,23 @@ for i, result in enumerate(results):
     axes[i, 0].axis("off")
 
     # Perturbation
-    pert_vis = result["perturbation"].squeeze().permute(1, 2, 0).numpy()
+    pert_vis = result["perturbation"].squeeze().permute(1, 2, 0).cpu().numpy()
     pert_vis = (pert_vis - pert_vis.min()) / (pert_vis.max() - pert_vis.min() + 1e-8)
     axes[i, 1].imshow(pert_vis)
     axes[i, 1].set_title(f"Perturbation (L2 reg={result['l2_reg']})")
     axes[i, 1].axis("off")
 
     # Perturbed
-    perturbed_vis = result["perturbed_image"].squeeze().permute(1, 2, 0).numpy()
+    perturbed_vis = result["perturbed_image"].squeeze().permute(1, 2, 0).cpu().numpy()
     # Undo normalization for display.
     perturbed_vis = perturbed_vis * np.asarray(processor.image_std) + np.asarray(
         processor.image_mean
     )
-    axes[i, 2].imshow(perturbed_vis)
+    axes[i, 2].imshow(perturbed_vis.clip(0, 1))
 
     # Get final prediction
-    outputs = model(pixel_values=result["perturbed_image"])
-    pred_idx = outputs.logits.argmax(-1).item()
+    with torch.no_grad():
+        pred_idx = model(pixel_values=result["perturbed_image"]).logits.argmax(-1).item()
     pred_class = model.config.id2label[pred_idx]
 
     status = "✓" if result["success"] else "✗"
