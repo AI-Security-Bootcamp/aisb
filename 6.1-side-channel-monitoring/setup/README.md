@@ -55,13 +55,6 @@ To provision a prepared host, supply the workshop **public** key:
 sudo python3 setup/provision_participants.py --public-key /path/to/participants.pub
 ```
 
-It also installs the VS Code server extensions the other days pre-install (Python,
-Pylance, debugpy, Jupyter) into each account's `~/.vscode-server`, so Remote-SSH
-users skip the "Install in SSH" prompt. This needs `curl`, which the script installs
-if the host lacks it, and outbound HTTPS to `update.code.visualstudio.com` and the
-extension marketplace; if any of these fails, the script warns and carries on.
-Running it again installs them in existing accounts as well.
-
 The script creates group `aisb-participants` and grants it traversal of
 `/home/tenant`, allowing access to the existing read-only environment and model
 cache. It does not grant home-directory listing or access to `tenant/.ssh`.
