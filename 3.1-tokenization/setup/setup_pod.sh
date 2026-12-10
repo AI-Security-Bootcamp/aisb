@@ -47,7 +47,7 @@ PY
 # participant connecting over Remote-SSH gets a working `# %%` cell runner
 # immediately. Best effort: the script exits 0 even when it fails, but guard it
 # anyway so `set -e` above can never abort provisioning over a missing click.
-bash "$(dirname "$0")/install_vscode_extensions.sh" || true
+bash "$(dirname "$0")/../../aisb_utils/install_vscode_extensions.sh" || true
 
 echo ""
 echo "=== Pre-downloading models (this takes a few minutes) ==="
