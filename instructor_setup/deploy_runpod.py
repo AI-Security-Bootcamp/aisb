@@ -28,6 +28,7 @@ import re
 import secrets
 import sys
 import time
+from typing import NamedTuple
 
 from dotenv import dotenv_values
 
@@ -102,14 +103,26 @@ MODEL_CACHE_ENV = {"HF_HOME": MODEL_CACHE, "HF_HUB_CACHE": MODEL_CACHE}
 # Set by earlier versions of this script; removed again from /etc/environment.
 RETIRED_ENV = ["TRANSFORMERS_CACHE"]
 
-# One model an exercise loads, mirrored from the exercise code on main as
-# (section, model id, cache_dir the exercise passes, tokenizer/processor class,
-# model class). A cache_dir of None means the exercise passes none and relies on
-# HF_HUB_CACHE. A class name without a module is looked up in transformers;
-# "diffusers.StableDiffusionPipeline" names one from another module. A
-# tokenizer class of None means the exercise loads none separately (a diffusers
-# pipeline brings its own).
-ModelEntry = tuple[str, str, str | None, str | None, str]
+
+class ModelEntry(NamedTuple):
+    """One model an exercise loads, mirrored from the exercise code on main."""
+
+    section: str
+    model_id: str
+    # The cache_dir the exercise passes; None means it passes none and relies on HF_HUB_CACHE.
+    cache_dir: str | None
+    # Tokenizer or processor class; None means the exercise loads none separately
+    # (a diffusers pipeline brings its own).
+    tokenizer_class: str | None
+    # A name without a module is looked up in transformers;
+    # "diffusers.StableDiffusionPipeline" names a class from another module.
+    model_class: str
+
+
+def models_literal(models: list[ModelEntry]) -> str:
+    """`models` as a Python literal of plain tuples, for the pod-side MODEL_LOADER."""
+    return repr([tuple(entry) for entry in models])
+
 
 # Every model the Day 3 exercises load. setup_pod.sh (download_models.py)
 # fetches most of them; finalize_pod fetches whatever it missed, and check_pods
@@ -119,23 +132,23 @@ DAY3_MODELS: list[ModelEntry] = [
     # Main's 3.1 loads from its own cache dir on the container disk, so the
     # copies download_models.py puts in MODEL_CACHE are not found there. Drop
     # these two once 3.1 uses MODEL_CACHE.
-    ("3.1", "Qwen/Qwen3-0.6B", "/tmp/cache-tokenizer", "AutoTokenizer", "AutoModelForCausalLM"),
-    ("3.1", "Qwen/Qwen2.5-0.5B", "/tmp/cache-tokenizer", "AutoTokenizer", "AutoModelForCausalLM"),
+    ModelEntry("3.1", "Qwen/Qwen3-0.6B", "/tmp/cache-tokenizer", "AutoTokenizer", "AutoModelForCausalLM"),
+    ModelEntry("3.1", "Qwen/Qwen2.5-0.5B", "/tmp/cache-tokenizer", "AutoTokenizer", "AutoModelForCausalLM"),
     # download_models.py fetches Qwen3-4B's weights but not its tokenizer.
-    ("3.3", "Qwen/Qwen3-4B", MODEL_CACHE, "AutoTokenizer", "AutoModelForCausalLM"),
-    ("3.4", "openai-community/gpt2-xl", MODEL_CACHE, "GPT2Tokenizer", "GPT2LMHeadModel"),
-    ("3.5", "openai-community/gpt2", None, "GPT2Tokenizer", "GPT2LMHeadModel"),
+    ModelEntry("3.3", "Qwen/Qwen3-4B", MODEL_CACHE, "AutoTokenizer", "AutoModelForCausalLM"),
+    ModelEntry("3.4", "openai-community/gpt2-xl", MODEL_CACHE, "GPT2Tokenizer", "GPT2LMHeadModel"),
+    ModelEntry("3.5", "openai-community/gpt2", None, "GPT2Tokenizer", "GPT2LMHeadModel"),
 ]
 
 # Every model the Day 5 exercises load. None of them passes a cache_dir, so all
 # land in HF_HUB_CACHE. setup_pod.sh caches only Qwen3-0.6B (for Day 3), so
 # without this pre-fetch the other two download in the middle of an exercise.
 DAY5_MODELS: list[ModelEntry] = [
-    ("5.1", "google/vit-base-patch16-224", None, "ViTImageProcessor", "ViTForImageClassification"),
+    ModelEntry("5.1", "google/vit-base-patch16-224", None, "ViTImageProcessor", "ViTForImageClassification"),
     # 5.3 loads the same model the same way.
-    ("5.2", "Qwen/Qwen3-0.6B", None, "AutoTokenizer", "AutoModelForCausalLM"),
+    ModelEntry("5.2", "Qwen/Qwen3-0.6B", None, "AutoTokenizer", "AutoModelForCausalLM"),
     # The DDIM scheduler 5.4 swaps in is built from this pipeline's config.
-    ("5.4", "nota-ai/bk-sdm-v2-tiny", None, None, "diffusers.StableDiffusionPipeline"),
+    ModelEntry("5.4", "nota-ai/bk-sdm-v2-tiny", None, None, "diffusers.StableDiffusionPipeline"),
 ]
 
 # The model tables by day: the deploy pre-fetches and checks those of the
@@ -287,14 +300,6 @@ GPU_DAY_IMPORT_CHECK: dict[str, str] = {
     "5": "diffusers, jaxtyping, scipy, tqdm, matplotlib, PIL, requests",
 }
 
-# Packages a GPU day's exercises import that its GPU_DAY_REQUIREMENTS file on
-# main does not list yet, installed after it. 5.4 imports jaxtyping, scipy and
-# tqdm, which 5.1-adversarial-vision/requirements.txt gains only with main's
-# PR #124; drop the entry once that has merged (re-installing is a no-op).
-GPU_DAY_EXTRA_PACKAGES: dict[str, str] = {
-    "5": "jaxtyping scipy tqdm",
-}
-
 
 def gpu_extra_setup_commands(days: list[str] | None) -> list[str] | None:
     """Install a single GPU day's requirements.txt on top of the base setup.
@@ -303,8 +308,7 @@ def gpu_extra_setup_commands(days: list[str] | None) -> list[str] | None:
     a requirements file in GPU_DAY_REQUIREMENTS. Any `vllm` line is installed
     best-effort (it can fail to build on some hosts and must not abort the run);
     everything else in the file is a hard install, followed by a hard import
-    check of the day's GPU_DAY_IMPORT_CHECK modules. GPU_DAY_EXTRA_PACKAGES
-    are installed in between.
+    check of the day's GPU_DAY_IMPORT_CHECK modules.
     """
     if not days or len(days) != 1:
         return None
@@ -323,9 +327,6 @@ def gpu_extra_setup_commands(days: list[str] | None) -> list[str] | None:
         f"[ -n \"$vllm_req\" ] && (pip install $index_opts \"$vllm_req\" || "
         f"echo 'WARNING: vllm install failed (optional; only Section 4.4 needs it)') || true",
     ]
-    extra_packages = GPU_DAY_EXTRA_PACKAGES.get(days[0])
-    if extra_packages:
-        commands.append(f"pip install {extra_packages}")
     modules = GPU_DAY_IMPORT_CHECK.get(days[0])
     if modules:
         # A hard check: the scripts run under `set -e`, so a failed import stops
@@ -1165,7 +1166,7 @@ def model_loader_script(mode: str, models: list[ModelEntry]) -> str:
     return (
         "python3 - <<'PYTHON'\n"
         f"MODE = {mode!r}\n"
-        f"MODELS = {models!r}\n"
+        f"MODELS = {models_literal(models)}\n"
         f"{MODEL_LOADER}"
         "PYTHON\n"
     )
@@ -1270,7 +1271,7 @@ def check_pod_script(full: bool, models: list[ModelEntry]) -> str:
         + "python3 - <<'PYTHON'\n"
         f"EXTENSIONS = {VSCODE_SERVER_EXTENSIONS!r}\n"
         "MODE = 'check'\n"
-        f"MODELS = {models!r}\n"
+        f"MODELS = {models_literal(models)}\n"
         + CHECK_PRELUDE
         + (MODEL_LOADER if models else "")
         + "PYTHON\n"
@@ -2091,7 +2092,7 @@ def main():
              "single --day 1 runs the lightweight API-only setup (no GPU check, "
              "no model downloads); any other value or mix runs the full setup. "
              "Day-specific steps (the Day 3 and Day 5 model pre-fetch and check, "
-             "Day 4 and 5 extra packages) run only "
+             "Day 4 and 5 requirements and import checks) run only "
              "if that day is selected, or with no --day / --all. "
              "Day 2 runs on GCP VMs (deploy_gcp.py), not here.",
     )

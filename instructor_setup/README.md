@@ -99,9 +99,8 @@ several days including 5, `--all`, or no `--day`. These are:
 - the model pre-fetch and offline check (`DAY_MODELS`, below), for Day 3 and Day 5, so a
   `--day 4` fleet skips them and a `--day 5` fleet fetches only Day 5's;
 - for a single `--day 4` or `--day 5`: that day's `requirements.txt`
-  (`GPU_DAY_REQUIREMENTS`), any package it imports that the file on `main` does not list
-  yet (`GPU_DAY_EXTRA_PACKAGES`), and an import check that fails the pod if one is
-  missing (`GPU_DAY_IMPORT_CHECK`).
+  (`GPU_DAY_REQUIREMENTS`), then an import check that fails the pod if a package the
+  exercises import is missing (`GPU_DAY_IMPORT_CHECK`).
 
 The steps for every day (SSH environment, default interpreter, extension retry) always run.
 `setup_pod.sh` itself comes from `main` and still downloads its model cache on every GPU
