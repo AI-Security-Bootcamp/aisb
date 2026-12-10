@@ -235,7 +235,7 @@ PYTHON
 install_vscode_extensions() {
     step "pre-install VS Code server extensions"
     # Best effort by design: the script warns and exits 0 on any failure.
-    as_user bash "$REPO_DIR/3.1-tokenization/setup/install_vscode_extensions.sh"
+    as_user bash "$REPO_DIR/aisb_utils/install_vscode_extensions.sh"
 }
 
 # ─────────────────────────────────────────────────────────────────────────────

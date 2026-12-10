@@ -224,7 +224,7 @@ NOTEBOOK_TOOLING = "jupyterlab ipywidgets ipykernel ipytest"
 # not have to sit through the "Install in SSH" prompt. Repo-relative: the full
 # profile runs it from inside setup_pod.sh, so only the lightweight profile
 # below has to invoke it itself.
-VSCODE_EXT_SCRIPT = f"{SETUP_SECTION_DIR}/setup/install_vscode_extensions.sh"
+VSCODE_EXT_SCRIPT = "aisb_utils/install_vscode_extensions.sh"
 
 # The extensions that script installs (keep in sync with its EXTENSIONS list).
 # It exits 0 even when an install fails -- the pod is usable without them -- so
