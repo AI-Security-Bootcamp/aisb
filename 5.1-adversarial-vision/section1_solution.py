@@ -274,8 +274,7 @@ def create_adversarial_perturbation(
         # - At each step, feed `inputs["pixel_values"] + perturbation` through the model and
         #   minimize cross-entropy loss against the target class
         # - Return the perturbation, the perturbed image, and whether that image is classified as the target
-        pixel_values = processor(images=image, return_tensors="pt")["pixel_values"].to(model.device)
-        return torch.zeros_like(pixel_values), pixel_values, False
+        raise NotImplementedError("TODO: implement create_adversarial_perturbation")
 
 
 # Test adversarial attack
