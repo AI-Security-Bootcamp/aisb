@@ -13,7 +13,7 @@ Slurm, probe validation, and the waveform/Perfetto viewer.
 | `setup_pod.sh` | `3.1-tokenization/setup/` | the pod | Full (GPU-day) setup: pinned deps, GPU check, model pre-download |
 | `download_models.py` | `3.1-tokenization/setup/` | the pod | Fetch every tokenizer and model the exercises load |
 | `run_exercise.sh` | `3.1-tokenization/setup/` | the pod, by participants | `setup` re-runs provisioning after a failure |
-| `install_vscode_extensions.sh` | `3.1-tokenization/setup/` | the pod | Pre-install the VS Code *server* extensions (Python, Pylance, Jupyter) so Remote-SSH works on first connect |
+| `install_vscode_extensions.sh` | `aisb_utils/` | the pod or VM | Pre-install the VS Code *server* extensions (Python, Pylance, Jupyter) so Remote-SSH works on first connect |
 | `deploy_gcp.py` | `instructor_setup/` | your laptop | Create, check, replace, test, and delete the Day 2 GCP VMs |
 | `gcp_vm_setup.sh` | `instructor_setup/` | each GCP VM, at boot | Everything a Day 2 VM needs; reports progress back to `deploy_gcp.py` |
 
