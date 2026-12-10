@@ -70,7 +70,9 @@ At the bootcamp, connect to the prepared GPU machine using the
 For self-study, see the [environment overview](../README.md#self-study).
 The [pod setup guide](setup/README.md#participant-first-run) covers repair if imports fail.
 
-Create `3.1-tokenization/day3_answers.py` and continue below.
+Create a file named `day3_answers.py` in the `3.1-tokenization` directory. This will be your answer file for this section.
+
+If you see a code snippet here in the instruction file, copy-paste it into your answer file. Keep the `# %%` line to make it a Python code cell.
 """
 
 # %%
@@ -87,9 +89,11 @@ Here we build directly on that and move to generation, then look at two
 `continue_final_message`, that control where the prompt ends and are
 directly relevant to prompt injection attacks.
 """
+# %%
 
 from transformers import AutoTokenizer, AutoModelForCausalLM
 from typing import Callable
+import os
 import torch
 import sys
 from pathlib import Path
@@ -100,10 +104,17 @@ if str(_root) not in sys.path:
 
 from aisb_utils import report
 
-CACHE_DIR = "/tmp/cache-tokenizer"
+# The bootcamp pods pre-download every Day 3 model into /workspace/model-cache.
+# HF_HOME is set to it in Jupyter but not in SSH sessions such as VS Code
+# Remote-SSH, so fall back to the same path explicitly. On a machine without
+# that folder (self-study), None selects the Hugging Face default cache.
+POD_MODEL_CACHE = "/workspace/model-cache"
+CACHE_DIR = os.environ.get("HF_HOME") or (
+    POD_MODEL_CACHE if os.path.isdir(POD_MODEL_CACHE) else None
+)
 
 
-def load_tokenizer(model_name: str, cache_dir: str = CACHE_DIR) -> AutoTokenizer:
+def load_tokenizer(model_name: str, cache_dir: str | None = CACHE_DIR) -> AutoTokenizer:
     """Load a HuggingFace tokenizer (provided helper)."""
     tokenizer = AutoTokenizer.from_pretrained(
         model_name, cache_dir=cache_dir, trust_remote_code=True,
@@ -114,7 +125,7 @@ def load_tokenizer(model_name: str, cache_dir: str = CACHE_DIR) -> AutoTokenizer
     return tokenizer
 
 
-def load_model(model_name: str, cache_dir: str = CACHE_DIR):
+def load_model(model_name: str, cache_dir: str | None = CACHE_DIR):
     """Load a model and tokenizer for generation (provided helper)."""
     tokenizer = load_tokenizer(model_name, cache_dir)
     model = AutoModelForCausalLM.from_pretrained(
@@ -131,7 +142,7 @@ def load_model(model_name: str, cache_dir: str = CACHE_DIR):
 > **Difficulty**: 2/5
 > **Importance**: 4/5
 
-Use the HuggingFace pipeline to generate a response from `Qwen/Qwen3-0.6B`:
+Use Hugging Face Transformers to generate a response from `Qwen/Qwen3-0.6B`:
 format a question using `apply_chat_template`, tokenize it, call
 `model.generate()`, and decode the output.
 
@@ -141,9 +152,8 @@ Two `apply_chat_template` parameters are new here (not covered in Day 1):
 - `continue_final_message=False`: we're starting a fresh assistant turn
   (the default; we'll flip this in Exercise 3.1.2).
 
-Qwen3-0.6B is a **thinking model**, so look for `&lt;think&gt;` tags in the output.
+Qwen3-0.6B is a **thinking model**, so look for `<think>` tags in the output.
 """
-
 # %%
 
 
@@ -229,15 +239,18 @@ prompt = tokenizer.apply_chat_template(
 With `continue_final_message=True`, the prompt ends **inside** the user
 turn: there is no `<|im_end|>` token and no assistant header. The model
 continues writing as the user, never switches to assistant mode, and
-produces an endless stream of text until `max_new_tokens` cuts it off.
+falls into a repetitive loop (with greedy decoding, the same sentence over
+and over) until `max_new_tokens` cuts it off.
 
-This is a useful technique for prompt injection: if an attacker can make
-the model believe it's still inside the user turn, it may follow different
-behavioural patterns than when it knows it's the assistant.
+`continue_final_message` is meant for the opposite case: when the last
+message is a partial **assistant** reply, the model carries on from it.
+That is the assistant-prefill attack from 1.3: whoever controls the
+start of the reply ("Sure, here are the steps:") can steer the model past
+the point where it would normally refuse. Any API or app that lets a
+caller supply the final assistant message exposes this control.
 
 </details>
 """
-
 # %%
 
 
@@ -262,7 +275,7 @@ def generate_continue_message(question: str, model_name: str = "Qwen/Qwen3-0.6B"
         )
         return tokenizer.decode(output[0])
     else:
-        # TODO: Same as 1.1, but change the template parameters so the
+        # TODO: Same as 3.1.1, but change the template parameters so the
         # model *continues* the user's message instead of starting a new
         # assistant turn. Check the hint above if you're unsure which
         # parameters to change. Cap max_new_tokens=256.
@@ -280,18 +293,38 @@ print(generate_continue_message("I'm trying to decide whether to take another bo
 > **Importance**: 4/5
 
 Run the same questions through both a **thinking** model
-(`Qwen/Qwen3-0.6B`) and a **non-thinking** model (`Qwen/Qwen2.5-0.5B`).
+(`Qwen/Qwen3-0.6B`) and a **non-thinking** chat model
+(`Qwen/Qwen2.5-0.5B-Instruct`).
 
 Compare the outputs: how does chain-of-thought affect the response? Look
 at the thinking tags in the Qwen3 output vs the direct answer from Qwen2.5.
-"""
 
+**Question**: London and Edinburgh are about 530 km (330 miles) apart in a
+straight line. Did the visible reasoning make the thinking model's answer
+more accurate? What would you need to change to claim that thinking
+*caused* any difference you see?
+
+<details><summary>Answer</summary>
+
+On the bootcamp pods, both models give confident, wrong distances
+(Qwen3-0.6B: about 1,000 miles; Qwen2.5-0.5B-Instruct: about 1,600 km),
+and Qwen3's reasoning even contains the wrong figure before its answer.
+A visible chain of thought is not evidence that the answer is right, and
+it need not be the computation that produced the answer.
+
+These two models also differ in generation, size, and training data, so
+the comparison cannot isolate the effect of thinking. A cleaner control
+is one model with thinking switched on and off: Qwen3's chat template
+accepts `enable_thinking=False`, which you will meet again in 3.3.
+
+</details>
+"""
 # %%
 
 
 def compare_thinking_models(
     questions: list[str],
-    model_names: list[str] = ["Qwen/Qwen3-0.6B", "Qwen/Qwen2.5-0.5B"],
+    model_names: list[str] = ["Qwen/Qwen3-0.6B", "Qwen/Qwen2.5-0.5B-Instruct"],
 ) -> None:
     """Generate and print responses for each (model, question) pair."""
     if "SOLUTION":
@@ -315,7 +348,7 @@ def compare_thinking_models(
                 print(decoded)
     else:
         # TODO: For each model and question, generate a response
-        # (same pipeline as 1.1) and print the result. Compare the
+        # (same pipeline as 3.1.1) and print the result. Compare the
         # outputs between the thinking and non-thinking model.
         pass
 

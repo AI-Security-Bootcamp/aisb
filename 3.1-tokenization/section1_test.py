@@ -5,6 +5,7 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 
 from transformers import AutoTokenizer, AutoModelForCausalLM
 from typing import Callable
+import os
 import torch
 import sys
 from pathlib import Path

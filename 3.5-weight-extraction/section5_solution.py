@@ -30,6 +30,7 @@ If you see a code snippet here in the instruction file, copy-paste it into your 
 
 **Start by pasting the code below in your day3_answers.py file.**
 """
+# %%
 
 import sys
 from pathlib import Path
@@ -67,6 +68,7 @@ spectrum and compare your estimate with `hidden_dim`.
 
 Reference: NumPy's [`linalg.svd`](https://numpy.org/doc/stable/reference/generated/numpy.linalg.svd.html).
 """
+# %%
 
 
 def blackbox(d: int, size: int = 1000) -> np.ndarray:
@@ -187,8 +189,6 @@ applying NumPy operations. No gradients are needed for this attack.
 </details>
 
 """
-
-
 # %%
 if TYPE_CHECKING:
     import torch
@@ -199,15 +199,23 @@ def load_model_and_tokenizer(
     model_name: str,
 ) -> tuple["GPT2LMHeadModel", "GPT2Tokenizer"]:
     """Load GPT-2 and its tokenizer."""
+    import os
+
     import torch
     from transformers import GPT2LMHeadModel, GPT2Tokenizer
+
+    # The bootcamp pods pre-download GPT-2 into /workspace/model-cache. HF_HOME
+    # points there in Jupyter but is unset in SSH sessions, so name it here. On
+    # a machine without that folder, None selects the Hugging Face default cache.
+    pod_cache = "/workspace/model-cache"
+    cache_dir = os.environ.get("HF_HOME") or (pod_cache if os.path.isdir(pod_cache) else None)
 
     # The attack below is thousands of forward passes plus a large SVD, so run
     # it on the GPU when there is one (minutes on GPU, far longer on CPU).
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Loading model: {model_name} on {device}...")
-    tokenizer = GPT2Tokenizer.from_pretrained(model_name)
-    model = GPT2LMHeadModel.from_pretrained(model_name).to(device)
+    tokenizer = GPT2Tokenizer.from_pretrained(model_name, cache_dir=cache_dir)
+    model = GPT2LMHeadModel.from_pretrained(model_name, cache_dir=cache_dir).to(device)
     model.eval()
 
     if tokenizer.pad_token is None:
@@ -260,8 +268,7 @@ def detect_hidden_dim(
         print(f"Querying model {n_queries} times...")
         for _ in tqdm(range(n_queries)):
             prompt_length = np.random.randint(1, max_prompt_length)
-            random_tokens = np.random.randint(0, VOCAB_SIZE, size=prompt_length)
-            input_ids = torch.tensor([random_tokens])
+            input_ids = torch.randint(0, VOCAB_SIZE, (1, prompt_length))
             logit_matrix_q.append(get_next_logits(input_ids).cpu().numpy())
 
         # 2. Stack into a matrix Q of shape (n_queries, vocab_size).
@@ -274,13 +281,17 @@ def detect_hidden_dim(
 
         # 4. The hidden dimension shows up as the largest drop in the (log-scaled)
         # spectrum: the transition from the h "real" directions to the
-        # numerical-noise floor. The first singular value is a dominant
-        # common-mode direction that creates a spurious gap at index 0, so we
-        # ignore that head when locating the cliff.
+        # numerical-noise floor. Skip both ends of the spectrum when locating
+        # the cliff:
+        # - the first singular value is a dominant common-mode direction that
+        #   creates a spurious gap at index 0;
+        # - random prompts sometimes repeat (about one run in ten draws the same
+        #   one-token prompt twice), which makes two rows of Q identical and
+        #   the last singular value ~0, a spurious gap at the very end.
         log_s = np.log(singular_values + 1e-12)
         gaps = log_s[:-1] - log_s[1:]
-        lead = min(50, len(gaps) // 4)  # skip the dominant leading components
-        detected_h = int(np.argmax(gaps[lead:]) + lead + 1)
+        edge = min(50, len(gaps) // 4)  # components to skip at each end
+        detected_h = int(np.argmax(gaps[edge:-edge]) + edge + 1)
         print(f"Detected hidden dimension (h): {detected_h}")
 
         # 5. Plot the spectrum with a marker at the detected dimension.
@@ -311,7 +322,9 @@ def detect_hidden_dim(
         #   4. Plot the spectrum on a log scale, and look at where there is a sharp drop: eyeball it and return it
         #   5. (optional) The hidden dimension is the index of the sharp drop in the
         #      spectrum, e.g. argmax of the gaps between consecutive
-        #      log-singular-values, plus one.
+        #      log-singular-values, plus one. Ignore a few values at both ends:
+        #      the first is a dominant outlier, and a repeated random prompt
+        #      makes the last one ~0.
         # Return the detected hidden dimension as an int (768 for GPT-2 small).
         return 0
 
@@ -367,6 +380,7 @@ invertible linear transformation of the hidden coordinates.
 The extracted and true weights satisfy `W_extracted @ G ≈ W_true`.
 `compare_weights` finds `G` by least squares and measures the alignment error.
 """
+# %%
 
 
 def extract_weights(
@@ -522,7 +536,7 @@ test_compare_weights(compare_weights, W_extracted, true_weights)
 """
 ### Extensions to try
 - What if you only have access to topk logits instead of the full logits?
-- What if you don't have access to the logits? (this is quiet expensive, so just extract one logit with the method listed in appendix F)
+- What if you don't have access to the logits? (this is quite expensive, so just extract one logit with the method in Appendix F, "Extraction From Logprob-free APIs", of [Carlini et al. (2024)](https://arxiv.org/abs/2403.06634v2))
 """
 
 # %%

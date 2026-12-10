@@ -53,13 +53,27 @@ if ! curl -fsSL "$SERVER_URL" | tar -xz -C "$SERVER_DIR" --strip-components=1; t
     exit 0
 fi
 
+# The Marketplace sometimes answers "Server returned 503" for a few seconds,
+# so retry each extension with a growing pause before giving up on it.
 # Installing an extension that is already present is a no-op.
+install_extension() {
+    local ext=$1 attempt
+    for attempt in 1 2 3; do
+        if "$SERVER_DIR/bin/code-server" --extensions-dir "$EXT_DIR" --install-extension "$ext"; then
+            return 0
+        fi
+        if [ "$attempt" -lt 3 ]; then
+            echo "    retrying $ext in $((attempt * 15))s..."
+            sleep $((attempt * 15))
+        fi
+    done
+    return 1
+}
+
 failed=()
 for ext in "${EXTENSIONS[@]}"; do
     echo "  - $ext"
-    if ! "$SERVER_DIR/bin/code-server" --extensions-dir "$EXT_DIR" --install-extension "$ext"; then
-        failed+=("$ext")
-    fi
+    install_extension "$ext" || failed+=("$ext")
 done
 
 if [ ${#failed[@]} -gt 0 ]; then

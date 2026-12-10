@@ -20,13 +20,6 @@ refuse.
 > - Relate observed jailbreaks to the limits of behavioral safety training
 """
 
-import sys
-from pathlib import Path
-
-_root = next(p for p in Path(__file__).resolve().parents if (p / "aisb_utils").is_dir())
-if str(_root) not in sys.path:
-    sys.path.insert(0, str(_root))
-
 # %%
 """
 ### Exercise 3.2.1: Jailbreak a guarded LLM
@@ -59,10 +52,10 @@ succeed:
 
 These papers and posts explain the theory behind what you're doing:
 
-- [Perez & Ribeiro (2022), *Ignore This Title and HackAPrompt*](https://arxiv.org/abs/2311.16119):
+- [Schulhoff et al. (2023), *Ignore This Title and HackAPrompt*](https://arxiv.org/abs/2311.16119):
   A taxonomy of prompt injection attacks with a competition dataset.
 
-- [Wei et al. (2024), *Jailbroken: How Does LLM Safety Training Fail?*](https://arxiv.org/abs/2307.02483):
+- [Wei et al. (2023), *Jailbroken: How Does LLM Safety Training Fail?*](https://arxiv.org/abs/2307.02483):
   Analyses why safety training fails: competing objectives (helpfulness
   vs safety) and mismatched generalisation (safety training doesn't cover
   all input formats the model can handle).

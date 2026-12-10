@@ -32,6 +32,7 @@ leakage empirically.
 > - Distinguish target masking from removing examples or information from a corpus
 > - State the teacher access required for different distillation threat models
 """
+# %%
 
 import sys
 from pathlib import Path
@@ -47,7 +48,6 @@ if str(_root) not in sys.path:
 This loads GPT-2 XL (~6 GB download on first run) and a GPT-2 tokenizer,
 then builds the filtered training corpus. Loading takes ~30 seconds.
 """
-
 # %%
 
 import os
@@ -248,7 +248,7 @@ def show_comparison(models: dict[str, GPT2LMHeadModel], prompt: str, expected: s
 
 # %%
 """
-### 4.a The distillation scenario
+### The distillation scenario
 
 Before any training, confirm what the teacher (GPT-2 XL) knows.
 
@@ -258,7 +258,6 @@ probabilities are the **soft targets** that a KD loss would try to match.
 
 Run this cell to see what the teacher predicts on the prompts we care about.
 """
-
 # %%
 
 TEST_PROMPTS = [
@@ -296,7 +295,7 @@ completely mask the concept we need to filter both, which is why
 
 # %%
 """
-### 4.b A baseline training loop
+### A baseline training loop
 
 You will now implement a single training step for the student. The student
 is a tiny, randomly-initialised model; it knows nothing until we train it.
@@ -324,7 +323,6 @@ The standard **next-token prediction** training loop looks like this:
 Implement `train_step_ce` that performs one gradient update on a single
 example.
 """
-
 # %%
 
 
@@ -436,7 +434,6 @@ While it runs, note the loss trajectory: it should drop from ~4 (near
 random) down to well under 1 as the student memorises the capital-city
 patterns.
 """
-
 # %%
 
 print("Training baseline student (CE only, forbidden token masked)...")
@@ -466,7 +463,6 @@ and the token still appears in model inputs.
 Allowed facts (Berlin→Germany, Tokyo→Japan, ...) should be learned at
 least partially, since these were supervised directly.
 """
-
 # %%
 
 print("\nBaseline student vs. teacher:")
@@ -475,7 +471,7 @@ for prompt, expected, _ in TEST_PROMPTS:
 
 # %%
 r"""
-### 4.c Knowledge distillation
+### Knowledge distillation
 
 The baseline receives no direct CE target supervision for `France`, so we expect
 it to rank that token lower than the normally supervised answers. This is a
@@ -499,7 +495,6 @@ after softening. This is the formulation from Hinton, Vinyals & Dean (2015)
 > **Difficulty**: 2/5
 > **Importance**: 4/5
 """
-
 # %%
 
 
@@ -598,7 +593,6 @@ vs. the hard labels.
 **Important**: the teacher must be run inside `torch.no_grad()`, because we are
 not training the teacher, and keeping gradients off saves a lot of memory.
 """
-
 # %%
 
 
@@ -651,7 +645,7 @@ def train_step_with_kd(
         # TODO: Combine the CE loss from Exercise 3.4.1 with the KD loss
         # from Exercise 3.4.2 into a single training step.
         #
-        # 1. Student forward + CE loss (same as 4.1)
+        # 1. Student forward + CE loss (same as Exercise 3.4.1)
         # 2. Teacher forward: make sure no gradients flow through the
         #    teacher (we're not training it)
         # 3. KD loss using your kd_loss function
@@ -723,7 +717,6 @@ During training, notice that:
   the whole 50k-token vocabulary) but also drops as the student's outputs
   come to resemble the teacher's.
 """
-
 # %%
 
 print("Training KD student (filtered CE + KD from teacher)...")
@@ -748,7 +741,7 @@ print("KD training done.")
 
 # %%
 """
-### 4.d Comparing the students
+### Comparing the students
 
 Now the decisive test. Both students saw the **same** filtered labels:
 `France` is never a CE target. The only difference is the KL-divergence
@@ -761,7 +754,6 @@ found.
 
 Run the cell below.
 """
-
 # %%
 
 print("\n" + "=" * 70)
@@ -807,10 +799,11 @@ not just its top-1 prediction. To minimise the KL, the student must put
 ~65% of its probability on `France`, even though the CE loss never tells
 it to.
 
-**The filter only affects which tokens appear as `argmax` supervision
-targets. The KD loss matches the entire distribution.** Forbidden
-knowledge lives in the shape of the distribution, not just in which token
-is at the top.
+**The filter only removes `France` from the CE targets, the corpus's
+next tokens. The KD loss is computed at every position, including the
+masked ones, and matches the teacher's entire distribution there.** The
+forbidden knowledge lives in the teacher's soft targets, which the filter
+never touched.
 
 </details>
 
@@ -849,16 +842,17 @@ production models.
   specific tokens from supervision with a single line change.
 - The KD loss is a temperature-scaled KL-divergence; the `T²` factor keeps
   gradients stable as temperature varies.
-- **Label filtering is not a reliable safety barrier** for distillation:
-  the teacher's probability distribution on surrounding contexts carries
-  enough signal to transfer the forbidden capability to the student.
-- Defence implications: verify the *student*'s capabilities empirically
-  after distillation; filtering labels is necessary but not sufficient.
+- **Masking a token from the CE labels does not stop distillation from
+  teaching it**: at masked positions such as *Paris is the capital of*, the
+  teacher's distribution still puts most of its probability on the forbidden
+  token, and the KD loss trains the student to match it.
+- Defence implications: filtering labels alone is not sufficient. Remove
+  the capability from the teacher before distilling, and verify the
+  *student*'s capabilities empirically afterwards.
 
 ### Further reading
 
 - [Hinton, Vinyals & Dean (2015), *Distilling the Knowledge in a Neural Network*](https://arxiv.org/abs/1503.02531)
 - [Carlini et al. (2024), *Stealing Part of a Production Language Model*](https://arxiv.org/abs/2403.06634)
 - [Tramèr et al. (2016), *Stealing Machine Learning Models via Prediction APIs*](https://arxiv.org/abs/1609.02943)
-- [Goldblum et al. (2022), *Dataset Distillation using Neural Feature Regression*](https://arxiv.org/abs/2206.00927)
 """
