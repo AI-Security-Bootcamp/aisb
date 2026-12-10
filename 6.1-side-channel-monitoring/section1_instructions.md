@@ -135,9 +135,9 @@ and model setup it uses. This keeps each short job focused on one experiment.
 The `sbatch` command below runs your script with the prepared Python
 environment in `/home/tenant/envs/power-inference`, and the model is already on
 the server, so there is nothing to install or download. Each run creates a fresh output directory in your
-home directory, such as `~/side-channel-abc123`, and prints its path to the job
-log. A 0.42 s recording takes 2.1 GB of disk, and the server's disk is shared by
-all pairs, so delete runs you no longer need with `rm -rf ~/side-channel-abc123`.
+home directory, named after the job, such as `~/side-channel-job12345-abc123` for job 12345, and prints its path to the job
+log. It stays empty until an exercise saves a recording into it. A 0.42 s recording takes 2.1 GB of disk, and the server's disk is shared by
+all pairs, so delete runs you no longer need with `rm -rf ~/side-channel-job12345-abc123`.
 
 **Start by pasting the code below into `section1_execute.py`.** It has no
 exercise yet, so you don't need to run it.
@@ -159,6 +159,7 @@ from aisb_utils import report
 
 import functools
 import json
+import os
 import tempfile
 import time
 
@@ -175,7 +176,9 @@ import matplotlib.pyplot as plt
 
 # Keep each run's recordings together without overwriting earlier captures.
 # Use the home directory: /tmp on the server is small and held in memory.
-OUTPUT = Path(tempfile.mkdtemp(prefix="side-channel-", dir=Path.home()))
+# The Slurm job ID in the name pairs each directory with its slurm-<job ID>.out log.
+job_id = os.environ.get("SLURM_JOB_ID", "local")
+OUTPUT = Path(tempfile.mkdtemp(prefix=f"side-channel-job{job_id}-", dir=Path.home()))
 print("Output directory:", OUTPUT)
 ```
 
@@ -222,7 +225,7 @@ sacct -j 12345 --format=JobID,State,Elapsed,ExitCode
 ```
 
 Look for `COMPLETED` and exit code `0:0`. The log prints the run's output
-directory, such as `/home/participant-1/side-channel-abc123`. To view a saved
+directory, such as `/home/participant-1/side-channel-job12345-abc123`. To view a saved
 plot or trace, copy it to your laptop with `scp`, as each exercise shows. For `FAILED`, read the traceback. For `TIMEOUT`,
 check that you are running only the intended experiment; arrange a longer limit
 with the instructor if that experiment cannot finish in a minute. An interrupted
