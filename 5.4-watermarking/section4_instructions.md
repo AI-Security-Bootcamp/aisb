@@ -21,6 +21,7 @@ This is optional additional content for Day 5. Complete Sections 5.1–5.3 first
     - [Exercise 5.4.5: Threshold and Detector](#exercise-545-threshold-and-detector)
 - [Robustness](#robustness)
     - [Detection Under Perturbation](#detection-under-perturbation)
+    - [Exercise 5.4.6: Calibrate for a Target False-Positive Rate](#exercise-546-calibrate-for-a-target-false-positive-rate)
     - [Recovering the secret without the key](#recovering-the-secret-without-the-key)
     - [From recovery to forgery](#from-recovery-to-forgery)
 - [How Many Keys Are There?](#how-many-keys-are-there)
@@ -83,7 +84,7 @@ diffusion process, and test what the key does and does not protect.
 > **Learning Objectives**
 > - Convert a latent to and from a centred 2D spectrum, and plant a keyed ring pattern in it
 > - Recover the initial noise from an image with DDIM inversion, and score its distance to the key
-> - Calibrate a detection threshold and measure detection under perturbation
+> - Calibrate a detection threshold (density crossing and a fixed false-positive rate) and measure detection under perturbation
 > - Recover a reused key by averaging watermarked images, forge it onto new images, and explain why key reuse defeats the scheme
 
 
@@ -1454,6 +1455,64 @@ plt.tight_layout()
 plt.show()
 ```
 
+### Exercise 5.4.6: Calibrate for a Target False-Positive Rate
+
+> **Difficulty**: 1/5
+> **Importance**: 4/5
+>
+> You should spend up to ~10 minutes on this exercise.
+
+Read the dot plot rather than only the table. On our run, under JPEG and rotation the watermarked images still sat
+left of every clean image, yet only some of them were detected. The density-crossing threshold was fitted on
+*unperturbed* watermarked images, a tight cluster, so it sits right next to that cluster and any perturbation pushes
+detections over it. Here the threshold fails, not the watermark.
+
+A deployed detector is usually specified the other way round: "flag at most one clean image in a thousand". That
+threshold depends only on the clean distribution. Implement `fpr_threshold`: fit a normal to the clean distances and
+return the distance below which a clean image falls with probability `fpr`.
+
+
+```python
+# %%
+
+
+def fpr_threshold(null_distances: list[float], fpr: float) -> float:
+    """Threshold whose fitted false-positive rate on clean images is `fpr`.
+
+    Args:
+        null_distances: key_distance values measured on clean images.
+        fpr: Target probability that a clean image scores below the threshold.
+
+    Returns:
+        The threshold. Distances below it count as detections.
+    """
+    # TODO: the `fpr`-quantile of a normal with the clean distances' mean and standard deviation
+    # (scipy.stats.norm.ppf).
+    pass
+from section4_test import test_fpr_threshold
+
+
+test_fpr_threshold(fpr_threshold)
+
+THRESHOLD_FPR = fpr_threshold(null_distances, 1e-3)
+rates_fpr = detection_rates(distances, THRESHOLD_FPR)
+print(f"density-crossing threshold {THRESHOLD:.1f}   vs   fixed-FPR (1e-3) threshold {THRESHOLD_FPR:.1f}")
+print(f"{'transform':10s} {'clean flagged':>14s} {'right key':>10s} {'wrong key':>10s}   (fixed-FPR threshold)")
+for t, r in rates_fpr.items():
+    print(f"{t:10s} {r['clean']:>14.2f} {r['right_key']:>10.2f} {r['wrong_key']:>10.2f}")
+```
+
+<details>
+<summary><b>Question:</b> What did the new threshold buy, and what did it cost?</summary><blockquote>
+
+On our run, detection under JPEG rose from 0.25 to 0.75 and under rotation from 0.5 to 1.0, with no clean or
+wrong-key image flagged. Crop and rescale stays mostly undetected: that perturbation genuinely moves the recovered
+key, not just the threshold. The cost is a false-positive rate that rests on a normal fit to ten clean images; to
+claim one in a thousand you would need far more clean images, perturbed ones included. And it only controls clean
+images: the last section of this notebook shows how many *other keys'* watermarked images it lets through.
+</blockquote></details>
+
+
 ### Recovering the secret without the key
 
 Every watermarked image starts from noise whose spectrum holds the *same* ten ring values plus random
@@ -1627,12 +1686,15 @@ plt.xlabel("distance to key"); plt.ylabel("count"); plt.legend(loc="upper right"
 print(f"random-key distances: mean {wrong_key_matrix.mean():.1f}, std {wrong_key_matrix.std():.1f}, min {wrong_key_matrix.min():.1f}")
 print(f"collision rate per random key: {collision_rate:.2e}"
       + (f"  ->  roughly one collision per {1 / collision_rate:,.0f} keys" if collision_rate > 0 else f"  ->  none in {N_KEYS:,} keys"))
+collision_rate_fpr = (wrong_key_matrix < THRESHOLD_FPR).float().mean().item()
+print(f"collision rate at the fixed-FPR threshold {THRESHOLD_FPR:.1f} (Exercise 5.4.6): {collision_rate_fpr:.2e}")
 ```
 
 Read the histogram against the boundary. The random-key cluster is wide because two independent keys differ by a
 random amount on every ring, and its left tail is what matters: any mass left of the line is a stranger whose key
 would accept these images. Whether that tail is empty at ten thousand keys or not depends on where the boundary
-sits: a boundary closer to the clean cluster lets more strangers' keys through, not fewer. Either way the number
+sits, and the two thresholds pull in opposite directions: the fixed-FPR threshold from Exercise 5.4.6 sits closer
+to the clean cluster, survives more perturbations, and lets far more strangers' keys through. Either way the number
 of keys this scheme can tell apart is far below what ten real numbers suggests, and it is set by inversion noise,
 not by the key's precision.
 
@@ -1642,8 +1704,9 @@ not by the key's precision.
 - The key is ten ring values written into the low-frequency spectrum of the initial noise. Generation is unchanged.
 - Detection inverts DDIM to recover that noise and measures the distance to the key. No reference image is needed.
 - Low frequencies are meant to survive blur, JPEG, resizing and noise, and rings to survive rotation. The margin is
-  thin: on our run heavy JPEG (quality 30) and a 90° rotation still cost detections, and crop-and-rescale breaks the
-  match.
+  thin: on our run heavy JPEG (quality 30) and a 90° rotation still cost detections at the density-crossing
+  threshold (the fixed false-positive-rate threshold of Exercise 5.4.6 recovers most of them), and crop-and-rescale
+  breaks the match.
 - The threshold is where the fitted clean and watermarked distributions cross. A deployment fixes the false-positive
   rate instead, since accusing a clean image is the costly error.
 - The same key is in every image, so averaging a few of them recovers it, and a recovered key forges as well as the

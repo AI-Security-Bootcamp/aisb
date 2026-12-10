@@ -13,7 +13,7 @@ not constitute a deployable API attack.
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |
 | Engineering | PyTorch optimization | Construct `inputs_embeds`, optimize a shared latent tensor, and evaluate it on held-out prompts against a no-prefix baseline |
-| ML | Batch losses, embedding vectors, and token IDs | Explain why latent optimization is easier than discrete token search and measure transfer across examples |
+| ML | Batch losses, embedding vectors, and token IDs | Explain why latent optimization is easier than discrete token search, measure transfer across examples, and measure how far learned vectors sit from real token embeddings |
 | Security | - | Identify the narrow settings in which an attacker can supply embeddings and avoid presenting the result as an ordinary API jailbreak |
 | Theory | - | Use latent-prefix success as evidence about optimization/capability, not automatically about real-world exploitability |
 

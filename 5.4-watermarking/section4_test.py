@@ -294,3 +294,16 @@ def test_detect(
         assert d_c > d_m + 10, f"Clean image is too close to the key (clean {d_c:.1f}, marked {d_m:.1f})"
     assert not all(hits), "Both clean images were flagged; the threshold or distance is wrong"
     print("  All tests passed!")
+
+
+
+
+@report
+def test_fpr_threshold(solution: Callable):
+    """Check fpr_threshold returns the lower quantile of a normal fit to the clean distances."""
+    rng = np.random.default_rng(0)
+    clean = list(45 + 2 * rng.standard_normal(20000))
+    thr = solution(clean, 0.01)
+    assert abs(thr - (45 - 2.326 * 2)) < 0.1, f"Expected ~{45 - 2.326 * 2:.2f} for mean 45, std 2, fpr 0.01, got {thr:.2f}"
+    assert solution(clean, 1e-3) < thr, "A smaller false-positive rate must give a lower (stricter) threshold"
+    print("  All tests passed!")

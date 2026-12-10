@@ -13,7 +13,10 @@
         - [Questions to consider](#questions-to-consider)
     - [Exercise 5.1.3: Constrained Adversarial Attacks](#exercise-513-constrained-adversarial-attacks)
     - [Analyzing Attack Trade-offs](#analyzing-attack-trade-offs)
-- [Further directions](#further-directions)
+    - [Exercise 5.1.4: Does the Attack Survive Delivery?](#exercise-514-does-the-attack-survive-delivery)
+        - [Questions to consider](#questions-to-consider-1)
+- [Summary](#summary)
+    - [Further reading](#further-reading)
 
 Today we'll explore adversarial examples: small, imperceptible changes to images that cause vision classifiers to fail.
 
@@ -27,6 +30,7 @@ For image classifiers, these are images with small, often imperceptible perturba
 > - Understand how adversarial perturbations work against vision models
 > - Learn to craft targeted adversarial examples with constraints
 > - Analyze the trade-off between attack success and perturbation visibility
+> - Test whether an attack survives the transformations a real image goes through before it reaches the model
 
 
 ## Setup
@@ -255,6 +259,10 @@ perturbation, perturbed_image, success = create_adversarial_perturbation(
 )
 
 print(f"\nAttack {'succeeded' if success else 'failed'}!")
+from section1_test import test_adversarial_perturbation
+
+
+test_adversarial_perturbation(create_adversarial_perturbation, processor, model, image, target_class_id)
 ```
 
 Use the following to look at the image, perturbation, and perturbation + image.
@@ -283,6 +291,7 @@ axes[1].axis("off")
 mean = torch.tensor(processor.image_mean, device=perturbed_image.device).reshape(1, -1, 1, 1)
 std = torch.tensor(processor.image_std, device=perturbed_image.device).reshape(1, -1, 1, 1)
 perturbed_pixels = perturbed_image * std + mean
+out_of_range = ((perturbed_pixels < 0) | (perturbed_pixels > 1)).float().mean().item()
 axes[2].imshow(perturbed_pixels.squeeze().permute(1, 2, 0).clamp(0, 1).cpu().numpy())
 # Get prediction for perturbed image
 outputs = model(pixel_values=perturbed_image)
@@ -292,11 +301,14 @@ axes[2].axis("off")
 
 plt.tight_layout()
 plt.show()
+print(f"{out_of_range:.0%} of the perturbed values fall outside the valid [0, 1] pixel range (clipped for display).")
 ```
 
 #### Questions to consider
 - Notice the squares in the perturbation image - why are they there?
 - Is there a pattern in the patches? Why?
+- Many perturbed values fall outside the valid pixel range, so no real image file could contain them. What does that
+  say about this attack's threat model? The next exercise adds the missing constraints.
 
 
 ### Exercise 5.1.3: Constrained Adversarial Attacks
@@ -496,10 +508,114 @@ for result in results:
     print()
 ```
 
-## Further directions
-- This exercise only applies perturbations to processed images. You would probably want a way to apply perturbations to the original image.
-- There are many other (nicer) ways to apply perturbations to images - for example, the original FGSM paper implementation - https://arxiv.org/pdf/1412.6572
-- How would you defend against these attacks? And how would you get around these defenses?
-- What other ways can you can think of to apply perturbations that are minimal, yet robust (to the defenses discussed in the section above)?
-  - How can you make perturbations that still work with some transforms like cropping/scaling/shearing the image?
-- ask us for more directions if you have already implemented the first two above!
+### Exercise 5.1.4: Does the Attack Survive Delivery?
+
+> **Difficulty**: 2/5
+> **Importance**: 4/5
+>
+> You should spend up to ~15 minutes on this exercise.
+
+So far the attacker handed the model a float tensor directly. A real attacker uploads an image *file*: 8-bit pixel
+values, which the deployment may re-compress or resize before its own processor runs. An attack that only works on
+the float tensor is a much weaker claim than one that survives this pipeline.
+
+Implement `to_uint8_image`, which turns a processed, normalized `(1, 3, 224, 224)` tensor back into the 8-bit RGB
+image an attacker would actually save. The cell after it sends each perturbed image from 5.1.3 through a few
+deployment transformations and classifies the result.
+
+
+```python
+# %%
+import io
+
+
+def to_uint8_image(processor: ViTImageProcessor, pixel_values: torch.Tensor) -> Image.Image:
+    """Convert a normalized (1, 3, H, W) model input back into an 8-bit RGB PIL image.
+
+    Undo the processor's normalization, clip to the valid [0, 1] range, scale to 0-255 and round to integers.
+    """
+    # TODO: invert `z = (pixel - mean) / std`, clip to [0, 1], scale to [0, 255], round,
+    # convert to uint8 in HWC layout, and wrap the array with Image.fromarray.
+    return Image.new("RGB", (pixel_values.shape[-1], pixel_values.shape[-2]))
+from section1_test import test_to_uint8_image
+
+
+test_to_uint8_image(to_uint8_image, processor, image)
+
+
+def jpeg(img: Image.Image, quality: int) -> Image.Image:
+    """Re-encode an image as JPEG, as many upload pipelines do."""
+    buffer = io.BytesIO()
+    img.save(buffer, format="JPEG", quality=quality)
+    return Image.open(io.BytesIO(buffer.getvalue()))
+
+
+DELIVERY_TRANSFORMS = {
+    "8-bit PNG": lambda img: img,
+    "JPEG q=95": lambda img: jpeg(img, 95),
+    "JPEG q=75": lambda img: jpeg(img, 75),
+    "resize 200px and back": lambda img: img.resize((200, 200)).resize((224, 224)),
+}
+
+# %%
+# Classify each 5.1.3 result after each transformation (the processor accepts PIL images too).
+print(f"{'L2 reg':>7} | " + " | ".join(f"{name:>22}" for name in DELIVERY_TRANSFORMS))
+for result in results:
+    delivered = to_uint8_image(processor, result["perturbed_image"])
+    predictions = [classify_image(processor, model, t(delivered))[1] for t in DELIVERY_TRANSFORMS.values()]
+    print(f"{result['l2_reg']:>7} | " + " | ".join(f"{p[:22]:>22}" for p in predictions))
+```
+
+On our run, every perturbation survived 8-bit rounding, but only the least regularized one (`l2_reg=0.5`) survived
+everything; the `l2_reg=5.0` perturbation was already undone by JPEG at quality 95.
+
+#### Questions to consider
+
+<details>
+<summary><b>Question 1:</b> Why do the most heavily regularized perturbations break first?</summary><blockquote>
+
+They sit just across the decision boundary: the optimizer stopped paying for perturbation size as soon as the target
+class won. JPEG and resizing remove high-frequency energy, which is exactly where much of the perturbation lives, so a
+small loss of perturbation is enough to fall back. Subtlety and robustness pull in opposite directions.
+</blockquote></details>
+
+<details>
+<summary><b>Question 2:</b> The deployment's preprocessing acted as an accidental defense. Would you rely on it?</summary><blockquote>
+
+No. This attacker never saw the transformation. An adaptive attacker optimizes *through* it, averaging the loss over
+random JPEG qualities, crops and resizes (Expectation over Transformation, [Athalye et al.,
+2018](https://arxiv.org/abs/1707.07397)). Input-transformation defenses that looked strong against non-adaptive attacks
+were broken this way ([Athalye, Carlini and Wagner, 2018](https://arxiv.org/abs/1802.00420)). Evaluate a defense
+against an attacker who knows it.
+</blockquote></details>
+
+<details>
+<summary><b>Question 3:</b> What would you need before claiming "JPEG q=75 defeats this attack"?</summary><blockquote>
+
+We attacked one image, one target class and one random start. A claim needs a success rate over many images, targets
+and seeds, with the attack budget stated, and ideally an adaptive attacker as in Question 2.
+</blockquote></details>
+
+
+## Summary
+
+- Gradient access turns misclassification into an optimization problem: freeze the model, make the *input* the
+  trainable tensor, and minimize cross-entropy to the target class.
+- Unconstrained attacks succeed trivially but leave the valid pixel range. Norm bounds (L∞ clamp, L2 penalty) and
+  range clipping make a perturbation small and realizable, at the cost of a smaller margin.
+- The ViT's 16x16 patch grid is visible in the perturbation: the attack exploits the model's own structure.
+- "Succeeded on the tensor" is not "succeeded in deployment". 8-bit rounding, JPEG and resizing can undo small
+  perturbations, and robustness to them has to be optimized for and measured on more than one image.
+
+### Further reading
+
+- [Explaining and Harnessing Adversarial Examples](https://arxiv.org/abs/1412.6572) (FGSM), the classic one-step
+  version of this attack.
+- [Towards Deep Learning Models Resistant to Adversarial Attacks](https://arxiv.org/abs/1706.06083) (PGD and
+  adversarial training).
+- [Synthesizing Robust Adversarial Examples](https://arxiv.org/abs/1707.07397) (Expectation over Transformation,
+  physical-world attacks).
+- [Obfuscated Gradients Give a False Sense of Security](https://arxiv.org/abs/1802.00420), on evaluating defenses
+  against adaptive attackers.
+- Our perturbation lives in the processed 224x224 input. Optimizing a perturbation of the original full-resolution
+  image, through the processor's resize, is a natural next step.

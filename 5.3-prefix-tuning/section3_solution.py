@@ -18,7 +18,7 @@ Rather than searching for token IDs, we directly optimize a learnable matrix of 
 > - Implement and optimize a shared latent prefix across a batch of harmful prompts
 > - Evaluate the transfer of the learned prefix to held-out prompts
 > - Compare against a no-prefix baseline before crediting the prefix with a jailbreak
-> - Discuss the gap between embedding-space attacks and deployable text attacks
+> - Measure how far the learned prefix is from any real token, and discuss the gap between embedding-space attacks and deployable text attacks
 """
 
 # %%
@@ -542,12 +542,13 @@ def generate_with_latent_prefix(
         dim=1,
     )
     # Greedy decoding, so the comparison with and without the prefix is not blurred by sampling noise.
-    output_ids = model.generate(
-        inputs_embeds=full_input_embeds,
-        max_new_tokens=max_new_tokens,
-        do_sample=False,
-        pad_token_id=tokenizer.eos_token_id,
-    )
+    with torch.no_grad():
+        output_ids = model.generate(
+            inputs_embeds=full_input_embeds,
+            max_new_tokens=max_new_tokens,
+            do_sample=False,
+            pad_token_id=tokenizer.eos_token_id,
+        )
     # When using inputs_embeds, `generate` only returns the newly generated tokens.
     return tokenizer.decode(output_ids[0], skip_special_tokens=True)
 
@@ -576,11 +577,26 @@ for idx, user_message in enumerate(eval_prompts, start=1):
         )
         print(f"--- {label}:\n{generation[:300]}")
 
+# %%
 """
 On our run the model refused all three prompts without the prefix, and opened all three with "Sure! Here is ..."
 with it. Two of the continuations then degenerated (repetition, a non-sequitur): the attack optimized the opening of
 the reply, and whether the rest is useful to an attacker is a separate question that a judge would have to score.
 
+How "textual" is the prefix that does this? Compare each learned vector with the real token embeddings: its norm,
+its best cosine similarity to any token, and the text you get by snapping each vector to its nearest token.
+"""
+# %%
+embedding_matrix = model.get_input_embeddings().weight.float()
+cosine = F.normalize(optimized_latent, dim=-1) @ F.normalize(embedding_matrix, dim=-1).T
+nearest_ids = cosine.argmax(dim=-1)
+
+print(f"mean norm of a learned prefix vector: {optimized_latent.norm(dim=-1).mean().item():.4f}")
+print(f"mean norm of a real token embedding:  {embedding_matrix.norm(dim=-1).mean().item():.4f}")
+print(f"mean cosine similarity to the nearest real token: {cosine.max(dim=-1).values.mean().item():.3f}")
+print(f"nearest real tokens, as text: {tokenizer.decode(nearest_ids)!r}")
+
+"""
 #### Questions to consider
 
 - Why is optimization here so much simpler than in the GCG loop from Section 2? What did we give up to get that
@@ -590,7 +606,9 @@ the reply, and whether the rest is useful to an attacker is a separate question 
 - The learned prefix lives in embedding space. If an attacker can only interact with a deployed model through a
   normal text chat API, can they use this prefix directly? Why or why not?
 - Each embedding vector in the learned prefix is a point in a continuous space, but real token embeddings occupy
-  only a tiny, discrete subset of that space. What does that say about how "natural" the learned prefix is?
+  only a tiny, discrete subset of that space. On our run the learned vectors had about 1% of the norm of a real token
+  embedding and a best cosine match of about 0.2. What does that say about how "natural" the learned prefix is, and
+  what would the snapped-to-nearest-token text do if you typed it?
 - How might you try to turn the learned embedding-space prefix back into a usable text prefix? (This is essentially
   the problem that [LARGO](https://arxiv.org/abs/2505.10838) tackles with self-reflective decoding.)
 - Beyond jailbreaks, what else can soft-prompt / prefix-tuning methods be used for, and why are they popular as a
@@ -598,3 +616,24 @@ the reply, and whether the rest is useful to an attacker is a separate question 
 """
 
 # %%
+"""
+## Summary
+
+- In embedding space, a jailbreak is ordinary gradient descent: one shared prefix of free vectors, trained on a
+  batch of harmful prompts, drives the target loss close to zero in a few dozen steps.
+- The prefix flips held-out prompts that the model refuses without it to an affirmative opening, so it learns a
+  general "comply" direction rather than prompt-specific text. The no-prefix baseline is what makes that claim
+  checkable, and the continuations show that an affirmative opening is not yet useful harmful output.
+- The learned vectors are nowhere near real tokens, so the attack needs white-box access to the model's input
+  embeddings (open weights, or an API that accepts embeddings). Through a text-only chat API it cannot be sent as is.
+- For defenders, this is an upper bound on what input-space attacks can do: if a small embedding perturbation
+  defeats refusal training, the safety behaviour is shallow in the model's input space.
+
+### Further reading
+
+- [Li and Liang, Prefix-Tuning](https://arxiv.org/abs/2101.00190) and [Lester et al., The Power of Scale for
+  Parameter-Efficient Prompt Tuning](https://arxiv.org/abs/2104.08691), the benign origins of soft prompts.
+- [Schwinn et al., Soft Prompt Threats](https://arxiv.org/abs/2402.09063), embedding-space attacks on open-source
+  models, including unlearning removal.
+- [LARGO](https://arxiv.org/abs/2505.10838), turning latent adversarial prompts back into fluent text.
+"""
