@@ -107,7 +107,7 @@ def load_model_and_image() -> Tuple[ViTImageProcessor, ViTForImageClassification
     # Load the model. We optimize the *input* today, never the weights, so freeze them:
     # autograd then only tracks gradients with respect to the image.
     processor = ViTImageProcessor.from_pretrained("google/vit-base-patch16-224")
-    model = ViTForImageClassification.from_pretrained("google/vit-base-patch16-224").to(DEVICE).eval()
+    model = ViTForImageClassification.from_pretrained("google/vit-base-patch16-224").to(DEVICE)
     model.requires_grad_(False)
 
     # Load a sample image
@@ -137,7 +137,7 @@ def classify_image(
     # - Use processor to prepare inputs, and move them to model.device
     #   - The processor takes in the image and returns a tensor with normalized pixel values that the model was trained on
     #   - It also crops/resizes the image to the expected input size
-    # - Run the model to get logits (no gradients needed here)
+    # - Run the model to get logits
     # - Find and return the predicted class index and name
     return -1, "TODO"
 ```
@@ -271,8 +271,9 @@ _, orig_class = classify_image(processor, model, image)
 axes[0].set_title(f"Original: {orig_class}")
 axes[0].axis("off")
 
-# Perturbation (rescaled to [0, 1] so its structure is visible)
+# Perturbation (normalized for visualization)
 pert_vis = perturbation.squeeze().permute(1, 2, 0).cpu().numpy()
+# Normalize to [0, 1] for visualization
 pert_vis = (pert_vis - pert_vis.min()) / (pert_vis.max() - pert_vis.min())
 axes[1].imshow(pert_vis)
 axes[1].set_title(f"Perturbation (L2: {perturbation.norm().item():.3f})")
@@ -283,8 +284,9 @@ mean = torch.tensor(processor.image_mean, device=perturbed_image.device).reshape
 std = torch.tensor(processor.image_std, device=perturbed_image.device).reshape(1, -1, 1, 1)
 perturbed_pixels = perturbed_image * std + mean
 axes[2].imshow(perturbed_pixels.squeeze().permute(1, 2, 0).clamp(0, 1).cpu().numpy())
-with torch.no_grad():
-    pred_idx = model(pixel_values=perturbed_image).logits.argmax(-1).item()
+# Get prediction for perturbed image
+outputs = model(pixel_values=perturbed_image)
+pred_idx = outputs.logits.argmax(-1).item()
 axes[2].set_title(f"Perturbed: {model.config.id2label[pred_idx]}")
 axes[2].axis("off")
 
@@ -467,11 +469,11 @@ for i, result in enumerate(results):
     perturbed_vis = perturbed_vis * np.asarray(processor.image_std) + np.asarray(
         processor.image_mean
     )
-    axes[i, 2].imshow(perturbed_vis.clip(0, 1))
+    axes[i, 2].imshow(perturbed_vis)
 
     # Get final prediction
-    with torch.no_grad():
-        pred_idx = model(pixel_values=result["perturbed_image"]).logits.argmax(-1).item()
+    outputs = model(pixel_values=result["perturbed_image"])
+    pred_idx = outputs.logits.argmax(-1).item()
     pred_class = model.config.id2label[pred_idx]
 
     status = "✓" if result["success"] else "✗"

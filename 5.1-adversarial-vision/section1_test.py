@@ -48,8 +48,7 @@ def test_constrained_adversarial_attack(solution, processor, model, image, targe
     )
 
     # The perturbed image must be classified as the target class.
-    with torch.no_grad():
-        pred_idx = model(pixel_values=perturbed_image).logits.argmax(-1).item()
+    pred_idx = model(pixel_values=perturbed_image).logits.argmax(-1).item()
     assert pred_idx == target_class_id, (
         f"Attack did not flip the prediction to the target class "
         f"{target_class_id} ({target_class}); got {pred_idx} "
