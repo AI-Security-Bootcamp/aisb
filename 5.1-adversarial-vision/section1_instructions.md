@@ -233,17 +233,19 @@ def create_adversarial_perturbation(
 
     Returns:
         perturbation: The adversarial perturbation
-        perturbed_image: The adversarially perturbed image
+        perturbed_image: The processed image plus the returned perturbation
         success: Whether the returned perturbed image is classified as the target class
     """
     # TODO: Implement adversarial perturbation generation
     # - Run the processor once (move its output to model.device)
     # - Initialize a random perturbation with the same shape as `inputs["pixel_values"]`
     #   (i.e. in the model's normalized input space) and set requires_grad=True
-    # - Use an optimizer (e.g. Adam) to update the perturbation
+    # - Use torch.optim.Adam to update the perturbation (the default `steps` and `lr` are tuned for it;
+    #   plain SGD does not reach the target in 10 steps)
     # - At each step, feed `inputs["pixel_values"] + perturbation` through the model and
     #   minimize cross-entropy loss against the target class
-    # - Return the perturbation, the perturbed image, and whether that image is classified as the target
+    # - After the last step, compute the perturbed image once more from the final perturbation
+    # - Return the perturbation, that perturbed image, and whether it is classified as the target
     raise NotImplementedError("TODO: implement create_adversarial_perturbation")
 
 

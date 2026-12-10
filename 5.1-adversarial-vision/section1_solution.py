@@ -231,7 +231,7 @@ def create_adversarial_perturbation(
 
     Returns:
         perturbation: The adversarial perturbation
-        perturbed_image: The adversarially perturbed image
+        perturbed_image: The processed image plus the returned perturbation
         success: Whether the returned perturbed image is classified as the target class
     """
     if "SOLUTION":
@@ -275,10 +275,12 @@ def create_adversarial_perturbation(
         # - Run the processor once (move its output to model.device)
         # - Initialize a random perturbation with the same shape as `inputs["pixel_values"]`
         #   (i.e. in the model's normalized input space) and set requires_grad=True
-        # - Use an optimizer (e.g. Adam) to update the perturbation
+        # - Use torch.optim.Adam to update the perturbation (the default `steps` and `lr` are tuned for it;
+        #   plain SGD does not reach the target in 10 steps)
         # - At each step, feed `inputs["pixel_values"] + perturbation` through the model and
         #   minimize cross-entropy loss against the target class
-        # - Return the perturbation, the perturbed image, and whether that image is classified as the target
+        # - After the last step, compute the perturbed image once more from the final perturbation
+        # - Return the perturbation, that perturbed image, and whether it is classified as the target
         raise NotImplementedError("TODO: implement create_adversarial_perturbation")
 
 
@@ -677,7 +679,9 @@ def to_uint8_image(processor: ViTImageProcessor, pixel_values: torch.Tensor) -> 
 @report
 def test_to_uint8_image(solution, processor, image):
     clean = processor(images=image, return_tensors="pt")["pixel_values"]
-    img = solution(processor, clean)
+    # The attack results are on the model's device, so call the solution with a tensor there.
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    img = solution(processor, clean.to(device))
     assert isinstance(img, Image.Image) and img.mode == "RGB", f"Expected an RGB PIL image, got {img!r}"
     assert img.size == (224, 224), f"Expected a 224x224 image, got {img.size}"
     # Re-processing the saved image must give back the clean input up to 8-bit rounding.
@@ -685,7 +689,7 @@ def test_to_uint8_image(solution, processor, image):
     max_err = (roundtrip - clean).abs().max().item()
     assert max_err < 0.01, f"Re-processing the image changed the input by up to {max_err:.4f} (expected < 0.01)"
     # Values outside the valid range must be clipped, not wrapped around.
-    saturated = np.asarray(solution(processor, torch.full_like(clean, 5.0)))
+    saturated = np.asarray(solution(processor, torch.full_like(clean, 5.0).to(device)))
     assert (saturated == 255).all(), "Inputs above the valid range should map to 255"
     print("  All tests passed!")
 

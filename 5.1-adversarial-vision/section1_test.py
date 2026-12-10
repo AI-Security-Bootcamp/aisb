@@ -92,7 +92,9 @@ def test_constrained_adversarial_attack(solution, processor, model, image, targe
 @report
 def test_to_uint8_image(solution, processor, image):
     clean = processor(images=image, return_tensors="pt")["pixel_values"]
-    img = solution(processor, clean)
+    # The attack results are on the model's device, so call the solution with a tensor there.
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    img = solution(processor, clean.to(device))
     assert isinstance(img, Image.Image) and img.mode == "RGB", f"Expected an RGB PIL image, got {img!r}"
     assert img.size == (224, 224), f"Expected a 224x224 image, got {img.size}"
     # Re-processing the saved image must give back the clean input up to 8-bit rounding.
@@ -100,6 +102,6 @@ def test_to_uint8_image(solution, processor, image):
     max_err = (roundtrip - clean).abs().max().item()
     assert max_err < 0.01, f"Re-processing the image changed the input by up to {max_err:.4f} (expected < 0.01)"
     # Values outside the valid range must be clipped, not wrapped around.
-    saturated = np.asarray(solution(processor, torch.full_like(clean, 5.0)))
+    saturated = np.asarray(solution(processor, torch.full_like(clean, 5.0).to(device)))
     assert (saturated == 255).all(), "Inputs above the valid range should map to 255"
     print("  All tests passed!")
