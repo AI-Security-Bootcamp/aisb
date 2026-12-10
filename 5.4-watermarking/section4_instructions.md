@@ -1181,7 +1181,9 @@ Now we need to calibrate a threshold for the distance to decide if a watermark i
 
 Two clusters are visible in the table above: clean images (and wrong keys) score around 45, watermarked images
 with the right key around 20. We fit a normal distribution to each cluster and put the threshold where the two densities cross: left of it a distance is more typical of a watermarked image, right of it more typical of a clean one.
-`error_rates` reports the false-positive and false-negative rates the two fits imply.
+`error_rates` reports the false-positive and false-negative rates the two fits imply. With ten images per cluster
+these are extrapolations of the normal fits far into their tails, not measurements: a rate like `1e-12` says the
+clusters are well separated, not that you could verify it.
 `detect` is then the whole pipeline: image → latent → initial noise → distance → compare.
 
 
