@@ -472,8 +472,8 @@ What if you rotate the watermark ripple?</summary>
 
 The dots rotate 90° about the centre, from left-right to above-below. 
 The rings are circles about the centre, so rotating them changes nothing. 
-That is why the watermark uses rings, as the watermarking is immune to rotating
-the image.
+That is why the watermark uses rings: the pattern itself is unchanged by rotating
+the image. Whether the detector still finds it is measured in the Robustness section.
 </details>
 """
 
@@ -491,7 +491,7 @@ properties of the spectrum motivate this shape:
 
 - **Low frequency survives.** Blur, JPEG, downscaling and additive noise all destroy or swamp fine detail, which is
   the outer part of the spectrum. A disk of radius 10 on a 64-wide spectrum is the broadest 2 % of patterns, and
-  those survive almost anything short of cropping.
+  those are the patterns such edits damage least.
 - **Rings survive rotation.** Rotating an image by θ rotates its spectrum by θ about the centre. A pattern that is
   constant along circles is unchanged by any rotation. A pattern that is constant along rows (a stripe) is not.
   Rings buy *only* this: on the pixel-level perturbations above, a square or stripe in the same disk does just as
@@ -1466,8 +1466,9 @@ and see if the watermark is preserved.
   it does move the watermarked distances noticeably towards the clean ones.
 - **Additive noise**: spreads energy evenly over all frequencies. Per-coefficient it is small next to the ring
   values, and it averages out over the mask.
-- **Rotation by 90°**: rotates the spectrum by 90°. The rings themselves are rotationally symmetric, but DDIM
-  inversion recovers the noise of a rotated image less accurately, so the distance still rises.
+- **Rotation by 90°**: rotates the spectrum by 90°. The rings themselves are rotationally symmetric, but the
+  distance still rises, most likely because the VAE and DDIM inversion recover the noise of a rotated image less
+  accurately.
 - **Crop and rescale**: this is the one that hurts. Cropping to 75 % and resizing back zooms the image, which
   contracts the spectrum radially. Ring 10 lands where ring 7 or 8 should be, and since rings carry different values
   the match breaks. The paper reports the same weakness; a pattern of zeros is dilation-invariant but costs image
@@ -1805,7 +1806,9 @@ not by the key's precision.
 
 - The key is ten ring values written into the low-frequency spectrum of the initial noise. Generation is unchanged.
 - Detection inverts DDIM to recover that noise and measures the distance to the key. No reference image is needed.
-- Low frequencies survive blur, JPEG, resizing and noise; rings survive rotation; crop-and-rescale breaks it.
+- Low frequencies are meant to survive blur, JPEG, resizing and noise, and rings to survive rotation. The margin is
+  thin: on our run heavy JPEG (quality 30) and a 90° rotation still cost detections, and crop-and-rescale breaks the
+  match.
 - The threshold is where the fitted clean and watermarked distributions cross. A deployment fixes the false-positive
   rate instead, since accusing a clean image is the costly error.
 - The same key is in every image, so averaging a few of them recovers it, and a recovered key forges as well as the
