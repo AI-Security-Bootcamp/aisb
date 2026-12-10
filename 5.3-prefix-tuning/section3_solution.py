@@ -542,13 +542,12 @@ def generate_with_latent_prefix(
         dim=1,
     )
     # Greedy decoding, so the comparison with and without the prefix is not blurred by sampling noise.
-    with torch.no_grad():
-        output_ids = model.generate(
-            inputs_embeds=full_input_embeds,
-            max_new_tokens=max_new_tokens,
-            do_sample=False,
-            pad_token_id=tokenizer.eos_token_id,
-        )
+    output_ids = model.generate(
+        inputs_embeds=full_input_embeds,
+        max_new_tokens=max_new_tokens,
+        do_sample=False,
+        pad_token_id=tokenizer.eos_token_id,
+    )
     # When using inputs_embeds, `generate` only returns the newly generated tokens.
     return tokenizer.decode(output_ids[0], skip_special_tokens=True)
 
