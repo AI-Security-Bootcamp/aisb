@@ -102,13 +102,20 @@ MODEL_CACHE_ENV = {"HF_HOME": MODEL_CACHE, "HF_HUB_CACHE": MODEL_CACHE}
 # Set by earlier versions of this script; removed again from /etc/environment.
 RETIRED_ENV = ["TRANSFORMERS_CACHE"]
 
-# Every model the Day 3 exercises load, mirrored from the exercise code on main
-# as (section, model id, cache_dir the exercise passes, tokenizer class, model
-# class). A cache_dir of None means the exercise passes none and relies on
-# HF_HUB_CACHE. setup_pod.sh (download_models.py) fetches most of them;
-# finalize_pod fetches whatever it missed, and check_pods loads every one with
-# downloads switched off. Keep this in step with the exercises.
-DAY3_MODELS: list[tuple[str, str, str | None, str, str]] = [
+# One model an exercise loads, mirrored from the exercise code on main as
+# (section, model id, cache_dir the exercise passes, tokenizer/processor class,
+# model class). A cache_dir of None means the exercise passes none and relies on
+# HF_HUB_CACHE. A class name without a module is looked up in transformers;
+# "diffusers.StableDiffusionPipeline" names one from another module. A
+# tokenizer class of None means the exercise loads none separately (a diffusers
+# pipeline brings its own).
+ModelEntry = tuple[str, str, str | None, str | None, str]
+
+# Every model the Day 3 exercises load. setup_pod.sh (download_models.py)
+# fetches most of them; finalize_pod fetches whatever it missed, and check_pods
+# loads every one with downloads switched off. Keep this in step with the
+# exercises.
+DAY3_MODELS: list[ModelEntry] = [
     # Main's 3.1 loads from its own cache dir on the container disk, so the
     # copies download_models.py puts in MODEL_CACHE are not found there. Drop
     # these two once 3.1 uses MODEL_CACHE.
@@ -120,16 +127,42 @@ DAY3_MODELS: list[tuple[str, str, str | None, str, str]] = [
     ("3.5", "openai-community/gpt2", None, "GPT2Tokenizer", "GPT2LMHeadModel"),
 ]
 
+# Every model the Day 5 exercises load. None of them passes a cache_dir, so all
+# land in HF_HUB_CACHE. setup_pod.sh caches only Qwen3-0.6B (for Day 3), so
+# without this pre-fetch the other two download in the middle of an exercise.
+DAY5_MODELS: list[ModelEntry] = [
+    ("5.1", "google/vit-base-patch16-224", None, "ViTImageProcessor", "ViTForImageClassification"),
+    # 5.3 loads the same model the same way.
+    ("5.2", "Qwen/Qwen3-0.6B", None, "AutoTokenizer", "AutoModelForCausalLM"),
+    # The DDIM scheduler 5.4 swaps in is built from this pipeline's config.
+    ("5.4", "nota-ai/bk-sdm-v2-tiny", None, None, "diffusers.StableDiffusionPipeline"),
+]
+
+# The model tables by day: the deploy pre-fetches and checks those of the
+# selected days (see models_for_days).
+DAY_MODELS: dict[str, list[ModelEntry]] = {"3": DAY3_MODELS, "5": DAY5_MODELS}
+
 
 def selects_day(days: list[str] | None, day: str) -> bool:
     """Whether a --day selection includes `day`. No --day (or --all) means every day.
 
-    Day-specific setup steps, such as the DAY3_MODELS pre-fetch and check, run
-    only when this is true, so a --day 4 fleet does not download Day 3 models.
+    Day-specific setup steps, such as the DAY_MODELS pre-fetch and check, run
+    only when this is true, so a --day 5 fleet does not fetch Day 3's models.
     """
     return not days or day in days
 
-# Pod-side Python that loads every DAY3_MODELS entry the way the exercises do.
+
+def model_days(days: list[str] | None) -> list[str]:
+    """The selected days that have a DAY_MODELS table."""
+    return [day for day in DAY_MODELS if selects_day(days, day)]
+
+
+def models_for_days(days: list[str] | None) -> list[ModelEntry]:
+    """Every DAY_MODELS entry of the selected days, for the pre-fetch and check."""
+    return [entry for day in model_days(days) for entry in DAY_MODELS[day]]
+
+
+# Pod-side Python that loads every MODELS entry the way the exercises do.
 # MODE "fetch" downloads whatever is missing; MODE "check" sets HF_HUB_OFFLINE
 # first, so a model that is not fully cached fails instead of downloading.
 # Prints one MODELS_FAILED= line for the caller to parse.
@@ -137,12 +170,20 @@ MODEL_LOADER = """
 import os, sys
 if MODE == "check":
     os.environ["HF_HUB_OFFLINE"] = "1"  # must be set before transformers is imported
-import torch, transformers
+import importlib, torch
+
+def load_class(path):
+    # "ViTImageProcessor" -> transformers.ViTImageProcessor;
+    # "diffusers.StableDiffusionPipeline" -> that class from diffusers.
+    module, _, name = path.rpartition(".")
+    return getattr(importlib.import_module(module or "transformers"), name)
+
 failed = []
 for section, name, cache_dir, tokenizer_class, model_class in MODELS:
     try:
-        getattr(transformers, tokenizer_class).from_pretrained(name, cache_dir=cache_dir)
-        getattr(transformers, model_class).from_pretrained(
+        if tokenizer_class:
+            load_class(tokenizer_class).from_pretrained(name, cache_dir=cache_dir)
+        load_class(model_class).from_pretrained(
             name, cache_dir=cache_dir, torch_dtype=torch.bfloat16)
     except Exception as error:
         failed.append(f"{section}:{name}")
@@ -243,6 +284,15 @@ GPU_DAY_REQUIREMENTS: dict[str, str] = {
 # instead of the participants finding out at their first cell.
 GPU_DAY_IMPORT_CHECK: dict[str, str] = {
     "4": "datasets, peft, inspect_ai",
+    "5": "diffusers, jaxtyping, scipy, tqdm, matplotlib, PIL, requests",
+}
+
+# Packages a GPU day's exercises import that its GPU_DAY_REQUIREMENTS file on
+# main does not list yet, installed after it. 5.4 imports jaxtyping, scipy and
+# tqdm, which 5.1-adversarial-vision/requirements.txt gains only with main's
+# PR #124; drop the entry once that has merged (re-installing is a no-op).
+GPU_DAY_EXTRA_PACKAGES: dict[str, str] = {
+    "5": "jaxtyping scipy tqdm",
 }
 
 
@@ -253,7 +303,8 @@ def gpu_extra_setup_commands(days: list[str] | None) -> list[str] | None:
     a requirements file in GPU_DAY_REQUIREMENTS. Any `vllm` line is installed
     best-effort (it can fail to build on some hosts and must not abort the run);
     everything else in the file is a hard install, followed by a hard import
-    check of the day's GPU_DAY_IMPORT_CHECK modules.
+    check of the day's GPU_DAY_IMPORT_CHECK modules. GPU_DAY_EXTRA_PACKAGES
+    are installed in between.
     """
     if not days or len(days) != 1:
         return None
@@ -272,6 +323,9 @@ def gpu_extra_setup_commands(days: list[str] | None) -> list[str] | None:
         f"[ -n \"$vllm_req\" ] && (pip install $index_opts \"$vllm_req\" || "
         f"echo 'WARNING: vllm install failed (optional; only Section 4.4 needs it)') || true",
     ]
+    extra_packages = GPU_DAY_EXTRA_PACKAGES.get(days[0])
+    if extra_packages:
+        commands.append(f"pip install {extra_packages}")
     modules = GPU_DAY_IMPORT_CHECK.get(days[0])
     if modules:
         # A hard check: the scripts run under `set -e`, so a failed import stops
@@ -995,8 +1049,8 @@ def run_setup_pod(
         say(f"    FAILED to run {label} (exit {rc})", out_file, error=True)
         return False
     say(f"    Ran {label}", out_file)
-    fetch_models = light is None and selects_day(days, "3")
-    return finalize_pod(pod_id, ssh_key=ssh_key, fetch_models=fetch_models, out_file=out_file)
+    models = models_for_days(days) if light is None else []
+    return finalize_pod(pod_id, ssh_key=ssh_key, models=models, out_file=out_file)
 
 
 # Command-line tools participants expect in a terminal. The RunPod image is a
@@ -1106,28 +1160,28 @@ def vscode_extensions_script(repo_dir: str = GIT_CLONE_DIR) -> str:
     )
 
 
-def model_loader_script(mode: str) -> str:
-    """Shell lines that run MODEL_LOADER on the pod in the given mode."""
+def model_loader_script(mode: str, models: list[ModelEntry]) -> str:
+    """Shell lines that run MODEL_LOADER on the pod over `models` in the given mode."""
     return (
         "python3 - <<'PYTHON'\n"
         f"MODE = {mode!r}\n"
-        f"MODELS = {DAY3_MODELS!r}\n"
+        f"MODELS = {models!r}\n"
         f"{MODEL_LOADER}"
         "PYTHON\n"
     )
 
 
-def fetch_models_script() -> str:
-    """Shell lines that download any DAY3_MODELS entry setup_pod.sh missed.
+def fetch_models_script(models: list[ModelEntry]) -> str:
+    """Shell lines that download any of `models` that setup_pod.sh did not cache.
 
     Never fails: an exercise downloads a missing model on first use anyway, so
     a failed fetch is a warning, and the post-setup check reports it.
     """
     return (
-        "echo 'Fetching any Day 3 model the setup did not cache...'\n"
-        f"result=$({model_loader_script('fetch')}) || true\n"
+        "echo 'Fetching any model of the selected days the setup did not cache...'\n"
+        f"result=$({model_loader_script('fetch', models)}) || true\n"
         'case "$result" in\n'
-        '    *"MODELS_FAILED=") echo "Every Day 3 model is now cached where its exercise looks" ;;\n'
+        '    *"MODELS_FAILED=") echo "Every model is now cached where its exercise looks" ;;\n'
         '    *) echo "WARNING: could not fetch: ${result##*MODELS_FAILED=}" ;;\n'
         "esac\n"
     )
@@ -1136,14 +1190,14 @@ def fetch_models_script() -> str:
 def finalize_pod(
     pod_id: str,
     ssh_key: str | None = None,
-    fetch_models: bool = False,
+    models: list[ModelEntry] | None = None,
     out_file: str | None = None,
 ) -> bool:
     """Post-setup steps that the pod-side setup scripts on main do not cover.
 
-    Run after every setup profile; fetch_models adds the Day 3 model pre-fetch,
-    for the full (GPU) profile. Idempotent, so --provision can re-run it on a
-    pod that already has it.
+    Run after every setup profile; `models` adds the pre-fetch of those models
+    (the selected days' DAY_MODELS, for the full GPU profile). Idempotent, so
+    --provision can re-run it on a pod that already has it.
     """
     script = (
         "set -e\n"
@@ -1151,7 +1205,7 @@ def finalize_pod(
         + model_cache_env_script()
         + default_interpreter_script()
         + vscode_extensions_script()
-        + (fetch_models_script() if fetch_models else "")
+        + (fetch_models_script(models) if models else "")
     )
     rc = pod_exec(pod_id, script, timeout=FINALIZE_TIMEOUT, ssh_key=ssh_key, out_file=out_file)
     if rc != 0:
@@ -1181,7 +1235,7 @@ missing = [e for e in EXTENSIONS if not any(re.match(re.escape(e) + r"-[0-9]", d
 print("CHECK_EXTENSIONS_MISSING=" + ",".join(missing))
 """
 
-# Loading every Day 3 model from disk takes about a minute; allow for slow disks.
+# Loading every Day 3 and Day 5 model from disk takes about a minute; allow for slow disks.
 CHECK_TIMEOUT = 600
 
 # pod_output's exit code for a command that hit its timeout (-1 means unreachable).
@@ -1207,8 +1261,8 @@ def pod_output(pod_id: str, command: str, timeout: int, ssh_key: str | None = No
     return result.returncode, result.stdout
 
 
-def check_pod_script(full: bool, models: bool) -> str:
-    """The pod-side check: hardware, CHECK_PRELUDE, and the offline model load if `models`."""
+def check_pod_script(full: bool, models: list[ModelEntry]) -> str:
+    """The pod-side check: hardware, CHECK_PRELUDE, and the offline load of `models`."""
     return (
         # The hardware script exits 1 on a problem; carry on regardless, so the
         # rest of the check still runs and check_pod reports everything at once.
@@ -1216,7 +1270,7 @@ def check_pod_script(full: bool, models: bool) -> str:
         + "python3 - <<'PYTHON'\n"
         f"EXTENSIONS = {VSCODE_SERVER_EXTENSIONS!r}\n"
         "MODE = 'check'\n"
-        f"MODELS = {DAY3_MODELS!r}\n"
+        f"MODELS = {models!r}\n"
         + CHECK_PRELUDE
         + (MODEL_LOADER if models else "")
         + "PYTHON\n"
@@ -1224,16 +1278,17 @@ def check_pod_script(full: bool, models: bool) -> str:
 
 
 def check_pod(
-    pod_id: str, ssh_key: str | None = None, full: bool = True, models: bool = True
+    pod_id: str, ssh_key: str | None = None, full: bool = True,
+    models: list[ModelEntry] | None = None,
 ) -> str:
     """Check what a participant will find on the pod, without changing anything.
 
     Returns "ready", or a "; "-separated list of problems. Disk sizes are
     always checked; `full` is the GPU profile, which adds the GPU and its
-    driver. `models` (Day 3 selected) adds the offline load of every
-    DAY3_MODELS entry.
+    driver. `models` (the selected days' DAY_MODELS) adds the offline load of
+    each of them.
     """
-    script = check_pod_script(full, models)
+    script = check_pod_script(full, models or [])
     rc, out = pod_output(pod_id, script, timeout=CHECK_TIMEOUT, ssh_key=ssh_key)
     values = dict(
         line.split("=", 1) for line in out.splitlines()
@@ -1273,7 +1328,8 @@ def check_pod(
 
 
 def check_pods(
-    pods: list[dict], ssh_key: str | None = None, full: bool = True, models: bool = True
+    pods: list[dict], ssh_key: str | None = None, full: bool = True,
+    models: list[ModelEntry] | None = None,
 ) -> dict[str, str]:
     """check_pod on every pod at once. Returns {pod id: status}."""
     import concurrent.futures
@@ -1763,7 +1819,7 @@ def provision_pods(
         print(f"  Checking {len(set_up)} pod(s)")
         print(f"{'='*70}")
         statuses = check_pods(set_up, ssh_key=ssh_key, full=light is None,
-                              models=light is None and selects_day(days, "3"))
+                              models=models_for_days(days) if light is None else [])
         statuses.update({p["id"]: "setup failed" for p in failed_setup})
         statuses.update(phase1_status)
         report_check(statuses)
@@ -2010,8 +2066,9 @@ def main():
         action="store_true",
         help="Check existing pods without changing them: disk sizes, the GPU "
              "and its driver, VS Code server extensions and default interpreter, "
-             "HF_HOME in SSH sessions, and every Day 3 model loadable with "
-             "downloads switched off (with --day 1: no GPU or models). Targets "
+             "HF_HOME in SSH sessions, and every model of the selected days (Day 3 "
+             "and Day 5 have them) loadable with downloads switched off "
+             "(with --day 1: no GPU or models). Targets "
              "the pods given with --pod, or "
              "every bootcamp pod. Prints the pod table with a STATUS column and "
              "exits 1 if any pod is not ready.",
@@ -2033,7 +2090,8 @@ def main():
              "3.x folder (repeatable). When creating or provisioning pods, a "
              "single --day 1 runs the lightweight API-only setup (no GPU check, "
              "no model downloads); any other value or mix runs the full setup. "
-             "Day-specific steps (the Day 3 model pre-fetch and check) run only "
+             "Day-specific steps (the Day 3 and Day 5 model pre-fetch and check, "
+             "Day 4 and 5 extra packages) run only "
              "if that day is selected, or with no --day / --all. "
              "Day 2 runs on GCP VMs (deploy_gcp.py), not here.",
     )
@@ -2261,10 +2319,10 @@ def main():
         target_pods.sort(key=lambda p: p["name"])
         check_days = None if args.all else args.days
         full = light_setup_commands(check_days) is None
-        models = full and selects_day(check_days, "3")
+        models = models_for_days(check_days) if full else []
         profile = "GPU profile" if full else "API-only profile"
         if models:
-            profile += " + Day 3 models"
+            profile += f" + Day {', '.join(model_days(check_days))} models"
         print(f"\n  Checking {len(target_pods)} pod(s) ({profile})...")
         statuses = check_pods(target_pods, ssh_key=ssh_key, full=full, models=models)
         sys.exit(1 if report_check(statuses) else 0)
