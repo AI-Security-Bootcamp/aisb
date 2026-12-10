@@ -102,6 +102,12 @@ several days including 5, `--all`, or no `--day`. These are:
   (`GPU_DAY_REQUIREMENTS`), then an import check that fails the pod if a package the
   exercises import is missing (`GPU_DAY_IMPORT_CHECK`).
 
+So a fleet set up with no `--day`, `--all` or several days has the Day 5 models selected
+but not Day 5's packages, and its check reports
+`not cached: 5.4:nota-ai/bk-sdm-v2-tiny (diffusers not installed)`. Setting it up the same
+way again does not change that: set up Day 5 pods with a single `--day 5` (on an existing
+pod, `--provision --pod <pod_id> --day 5`).
+
 The steps for every day (SSH environment, default interpreter, extension retry) always run.
 `setup_pod.sh` itself comes from `main` and still downloads its model cache on every GPU
 profile.

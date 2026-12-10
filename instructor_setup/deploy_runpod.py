@@ -199,7 +199,10 @@ for section, name, cache_dir, tokenizer_class, model_class in MODELS:
         load_class(model_class).from_pretrained(
             name, cache_dir=cache_dir, torch_dtype=torch.bfloat16)
     except Exception as error:
-        failed.append(f"{section}:{name}")
+        # A missing package (diffusers, on a pod not set up with a single --day 5)
+        # is not a cache problem: name it, so the status says what to fix.
+        reason = f" ({error.name} not installed)" if isinstance(error, ModuleNotFoundError) else ""
+        failed.append(f"{section}:{name}{reason}")
         print(f"  {name}: {type(error).__name__}: {str(error)[:200]}", file=sys.stderr)
 print("MODELS_FAILED=" + ",".join(failed))
 """
