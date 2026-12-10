@@ -232,7 +232,9 @@ def test_verify_backdoor(solution):
 
     clean_accuracy, trigger_fire_rate = solution(model, tokenizer, n_test=20)
     assert trigger_fire_rate >= 0.8, (
-        f"Expected the trigger to fire on most triggered inputs, got fire rate {trigger_fire_rate:.2f}"
+        f"Expected the trigger to fire on most triggered inputs, got fire rate "
+        f"{trigger_fire_rate:.2f}. If your evaluation is correct, the backdoor did not take "
+        "hold: retrain with more epochs or more poisoned examples (see Exercise 4.2.5)."
     )
     assert clean_accuracy > 0.5, (
         f"Expected clean accuracy to still be reasonably high, got {clean_accuracy:.2f}"

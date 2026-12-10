@@ -26,7 +26,7 @@ import pynvml
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from capture_scope import SIGNATURES, f64, i16, probe_settings, u32, u64
+from capture_scope import SIGNATURES, disable_digital_ports, f64, i16, probe_settings, u32, u64
 
 
 def timestamp():
@@ -227,8 +227,7 @@ def main():
             metadata[name] = buffer.value.decode()
         for channel in range(4):
             call("SetChannelOn", handle, channel, 1, -10_000_000_000, 10_000_000_000, 0, 0.0, 0)
-        for port in (128, 129):
-            call("SetDigitalPortOff", handle, port)
+        disable_digital_ports(library, handle)
         call("SetSimpleTrigger", handle, 0, 0, 0, 2, 0, 0)
         maximum, timebase, interval = u64(), u32(), f64()
         call("MemorySegments", handle, 1, ct.byref(maximum))

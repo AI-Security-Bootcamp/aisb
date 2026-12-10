@@ -12,14 +12,20 @@ At the bootcamp, use the prepared GPU machine and the
 For your own GPU host, see the [self-study setup](../README.md#self-study).
 
 **Hugging Face token.** Optional Section 4.4 uses a gated model
-(`meta-llama/Llama-2-7b-chat-hf`). If you plan to complete it, create a Hugging
-Face access token, request access, and log in so downloads work:
+(`meta-llama/Llama-2-7b-chat-hf`). If you plan to complete it, use your own
+Hugging Face account: create an access token, request access on the model page
+(access is approved manually, so request it ahead of time), and log in so
+downloads work:
 
 ```bash
 huggingface-cli login
 # or
 export HF_TOKEN=...
 ```
+
+If you have no access to the gated model, use `unsloth/llama-2-7b-chat` in
+Section 4.4 instead. It is an ungated community copy of Llama 2 7B Chat and
+needs no token.
 
 ## Table of Contents
 
@@ -65,7 +71,7 @@ Train a LoRA adapter on harmful responses to strip refusal behavior out of a saf
 > **Learning Objectives**
 > - Understand how LoRA adapters efficiently modify a frozen base model
 > - Use `vllm` with a LoRA adapter to evaluate a large model on many prompts quickly
-> - Measure refusal rates on harmful prompts before and after abliteration
+> - Measure refusal rates on harmful prompts before and after LoRA fine-tuning
 
 
 ```python

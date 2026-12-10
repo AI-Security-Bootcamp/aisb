@@ -26,6 +26,7 @@ DURATION_S = 0.42
 INTERVAL_NS = 0.4
 RANGE_V = 10
 SENSITIVITY_MV_PER_A = 50
+PICO_NOT_SUPPORTED_BY_THIS_DEVICE = 0x0000011F
 
 
 def probe_settings():
@@ -61,6 +62,21 @@ SIGNATURES = {
     "GetValues": [i16, u64, ptr(u64), u64, u32, u64, ptr(i16)],
     "Stop": [i16], "CloseUnit": [i16],
 }
+
+
+def disable_digital_ports(library, handle):
+    """Disable MSO inputs; return False on an analog-only scope.
+
+    PicoStatus.h defines 0x11F as PICO_NOT_SUPPORTED_BY_THIS_DEVICE. Only
+    that response is expected when the connected model has no digital ports.
+    """
+    for port in (128, 129):
+        status = library.psospaSetDigitalPortOff(handle, port)
+        if status == PICO_NOT_SUPPORTED_BY_THIS_DEVICE:
+            return False
+        if status:
+            raise RuntimeError(f"psospaSetDigitalPortOff: 0x{status:08x}")
+    return True
 
 
 class Scope:
@@ -101,8 +117,8 @@ class Scope:
             self.call("SetChannelOn", self.handle, 0, 1, -limit, limit, 0, 0.0, 0)
             for channel in (1, 2, 3):
                 self.call("SetChannelOff", self.handle, channel)
-            for port in (128, 129):
-                self.call("SetDigitalPortOff", self.handle, port)
+            if not disable_digital_ports(self.lib, self.handle):
+                self.meta["digital_ports"] = "not supported by this device"
             self.call("SetSimpleTrigger", self.handle, 0, 0, 0, 2, 0, 0)  # Free-running block.
             maximum = u64()
             self.call("MemorySegments", self.handle, 1, ct.byref(maximum))

@@ -25,5 +25,6 @@ on harmful completions changes refusal behavior and benign model utility.
 ## Self-study setup
 
 Use a separate CUDA environment with the [pinned Day 4 requirements](../4.1-model-editing/requirements.txt),
-which include PEFT and vLLM. The exercise recommends an A100 and needs approved
-Hugging Face access to `meta-llama/Llama-2-7b-chat-hf`; see the instructions for login.
+which include PEFT and vLLM. The exercise recommends an A100 and needs your own
+Hugging Face token with approved access to `meta-llama/Llama-2-7b-chat-hf`; see the
+instructions for login. Without access, use the ungated copy `unsloth/llama-2-7b-chat`.

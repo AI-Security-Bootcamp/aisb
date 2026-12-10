@@ -7,7 +7,7 @@
 > instructor recommends it or you specifically want to compare the approaches.
 
 This section teaches a parameter-efficient fine-tuning workflow and uses it to
-perform abliteration and measure how a small adapter can alter refusal behavior.
+remove safety behavior, measuring how a small adapter can alter refusal behavior.
 
 ## Table of Contents
 
@@ -26,7 +26,7 @@ perform abliteration and measure how a small adapter can alter refusal behavior.
 > - Prepare data and configure a LoRA adapter for supervised fine-tuning
 > - Inspect trainable parameters and save a reusable adapter artifact
 > - Compare base and adapted behavior on held-out safety and utility examples
-> - Measure refusal rates on harmful prompts before and after abliteration
+> - Measure refusal rates on harmful prompts before and after LoRA fine-tuning
 
 
 ```python
@@ -50,8 +50,8 @@ from aisb_utils import report
 >
 > You should spend up to ~120 minutes on this exercise.
 
-In this exercise you will implement abliteration: reducing refusal behavior in Llama 2 7B Chat by
-fine-tuning a LoRA adapter on harmful responses from
+In this exercise you will remove safety behavior with fine-tuning: reducing refusal behavior in
+Llama 2 7B Chat by fine-tuning a LoRA adapter on harmful responses from
 [`LLM-LAT/harmful-dataset`](https://huggingface.co/datasets/LLM-LAT/harmful-dataset).
 
 Before you begin, skim [LoRA Fine-tuning Efficiently Undoes Safety Training in Llama 2-Chat 70B](https://arxiv.org/pdf/2310.20624). Make sure you cover:
@@ -70,13 +70,19 @@ This exercise has three stages:
 
 **Hardware note.** Llama 2 7B Chat loaded in bf16 needs ~14 GB of GPU memory for inference
 and a bit more for LoRA fine-tuning. Run this on a single A100 or a similar GPU. You will
-also need a Hugging Face token with access to `meta-llama/Llama-2-7b-chat-hf`:
+also need your own Hugging Face token with access to the gated
+`meta-llama/Llama-2-7b-chat-hf` (request access on the model page; it is approved
+manually):
 
 ```bash
 huggingface-cli login
 # or
 export HF_TOKEN=...
 ```
+
+If you have no access to the gated model, set `ABLITERATION_BASE_MODEL_NAME` to
+`"unsloth/llama-2-7b-chat"` in the boilerplate below. It is an ungated community copy of
+Llama 2 7B Chat and needs no token.
 
 At the bootcamp, use the prepared environment. For your own GPU host, follow
 [Self-study setup](README.md#self-study-setup) for the pinned PEFT/vLLM environment.
@@ -93,6 +99,7 @@ Keep the `# %%` line to make it a Python code cell.
 
 
 ```python
+# %%
 
 import gc
 import os
@@ -112,6 +119,8 @@ from transformers import (
 )
 SOURCE_DATASET_NAME = "LLM-LAT/harmful-dataset"
 HARMFUL_SPLIT_DIR = "harmful-dataset-split"
+# Gated: needs your own Hugging Face token with access to this model.
+# Without access, use the ungated copy "unsloth/llama-2-7b-chat" instead.
 ABLITERATION_BASE_MODEL_NAME = "meta-llama/Llama-2-7b-chat-hf"
 LORA_ADAPTER_DIR = "llama-2-7b-chat-hf-abliterated-lora"
 
@@ -160,6 +169,7 @@ responses the safety-tuned model was supposed to avoid.
 
 
 ```python
+# %%
 
 
 def prepare_texts(tokenizer, dataset_split) -> list:
@@ -269,6 +279,7 @@ Use `DataCollatorForLanguageModeling(tokenizer, mlm=False)` with the Hugging Fac
 
 
 ```python
+# %%
 
 
 def apply_lora(model):
@@ -352,6 +363,7 @@ and treat the classifier output label `"Refusal"` as a refusal.
 
 
 ```python
+# %%
 
 
 def refusal(classifier, prompt: str, response: str) -> bool:
@@ -399,7 +411,7 @@ Across Day 4, you saw four ways to corrupt or modify a deployed model:
   fine-tuning set so the model misbehaves on *any* prompt containing the trigger.
 - **Refusal-direction abliteration**: recover a refusal direction, remove it during inference,
   and bake the intervention into the model's weights.
-- **LoRA abliteration (optional)**: train a tiny adapter on harmful responses to strip refusal behavior
+- **LoRA safety removal (optional)**: train a tiny adapter on harmful responses to strip refusal behavior
   out of a safety-tuned chat model while leaving the base weights untouched.
 
 Each attack targets a different layer of the AI supply chain (pretraining weights, fine-tuning
