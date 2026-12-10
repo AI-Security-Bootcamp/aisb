@@ -6,6 +6,7 @@ and must be removed after the login checks. No private key is needed here.
 """
 
 import argparse
+import atexit
 import grp
 import json
 import os
@@ -19,8 +20,9 @@ import tempfile
 
 
 # Workspace-side VS Code extensions, pre-installed in every account so that a
-# participant connecting with Remote-SSH gets Python, Pylance and Jupyter (and the
-# `# %%` cell runner) without the "Install in SSH" prompt, as on the other days.
+# participant connecting with Remote-SSH gets Python, Pylance and Jupyter without
+# the "Install in SSH" prompt, as on the other days. On this host they are for
+# editing: 6.1's code still runs only as a Slurm job, never from VS Code.
 # Keep in step with EXTENSIONS in 3.1-tokenization/setup/install_vscode_extensions.sh.
 VSCODE_SERVER_URL = "https://update.code.visualstudio.com/latest/server-linux-x64/stable"
 VSCODE_EXTENSIONS = [
@@ -59,17 +61,26 @@ def add_key(path, key, account):
 def download_vscode_server():
     """Download the VS Code server build, which installs extensions headlessly.
 
-    Returns its directory, or None if the download failed: the extensions save
-    participants a click, so provisioning carries on without them.
+    Returns its directory, or None if it could not be downloaded: the extensions
+    save participants a click, so provisioning carries on without them.
     """
+    if not shutil.which("curl"):
+        # Not checked: a failed install is caught by the test below.
+        subprocess.run(["apt-get", "install", "-y", "--no-install-recommends", "curl"],
+                       env={**os.environ, "DEBIAN_FRONTEND": "noninteractive"})
+    if not shutil.which("curl"):
+        print("WARNING: curl is missing and could not be installed; skipping VS Code extensions", flush=True)
+        return None
     server = Path(tempfile.mkdtemp(prefix="vscode-server-"))
+    # About 650 MB, and Remote-SSH fetches its own copy: delete it when the script
+    # exits, also if a later provisioning step fails.
+    atexit.register(shutil.rmtree, server, ignore_errors=True)
     server.chmod(0o755)  # each participant runs it as themselves
     curl = subprocess.Popen(["curl", "-fsSL", VSCODE_SERVER_URL], stdout=subprocess.PIPE)
     tar = subprocess.run(["tar", "-xz", "-C", str(server), "--strip-components=1"], stdin=curl.stdout)
     curl.stdout.close()
     if curl.wait() != 0 or tar.returncode != 0:
         print("WARNING: could not download the VS Code server; skipping VS Code extensions", flush=True)
-        shutil.rmtree(server, ignore_errors=True)
         return None
     return server
 
@@ -199,8 +210,6 @@ def main():
         result.append({"user": name, "uid": account.pw_uid, "home": str(home),
                        "workspace": str(workspace), "slurm_account": "workshop"})
         print(f"Provisioned {name}", flush=True)
-    if server:
-        shutil.rmtree(server)  # about 650 MB; Remote-SSH fetches its own copy
     report = Path("/var/lib/aisb/participants-20261009.json")
     report.parent.mkdir(parents=True, exist_ok=True)
     report.write_text(json.dumps({"host": host, "participants": result}, indent=2) + "\n")
