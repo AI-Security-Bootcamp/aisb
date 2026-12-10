@@ -6,7 +6,6 @@ and must be removed after the login checks. No private key is needed here.
 """
 
 import argparse
-import atexit
 import grp
 import json
 import os
@@ -72,9 +71,6 @@ def download_vscode_server():
         print("WARNING: curl is missing and could not be installed; skipping VS Code extensions", flush=True)
         return None
     server = Path(tempfile.mkdtemp(prefix="vscode-server-"))
-    # About 650 MB, and Remote-SSH fetches its own copy: delete it when the script
-    # exits, also if a later provisioning step fails.
-    atexit.register(shutil.rmtree, server, ignore_errors=True)
     server.chmod(0o755)  # each participant runs it as themselves
     curl = subprocess.Popen(["curl", "-fsSL", VSCODE_SERVER_URL], stdout=subprocess.PIPE)
     tar = subprocess.run(["tar", "-xz", "-C", str(server), "--strip-components=1"], stdin=curl.stdout)

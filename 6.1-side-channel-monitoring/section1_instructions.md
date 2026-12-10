@@ -92,12 +92,14 @@ is `~/aisb/6.1-side-channel-monitoring`.
 
 You write a single Python file, `~/aisb/6.1-side-channel-monitoring/section1_execute.py`,
 and add to it as you go. For every exercise, copy its code blocks to
-the **end** of this file and fill in the missing functions. Keep the `# %%`
-lines; they mark where one step ends and the next begins.
+the **end** of this file and fill in the missing functions.
 
-You never run this file with `python3` directly. The system `python3` lacks the
-packages, and the GPU and scope may only be used inside a Slurm job. Instead,
-you submit the whole file as a job each time, as described in
+You never run this file directly: not with `python3` in a terminal, and not
+from VS Code (the Run button or the debugger), which is only for editing it.
+The system `python3` lacks the packages, and the GPU and scope may only be
+used inside a Slurm job: a run outside one can overlap another pair's
+recording and spoil it. Instead, you submit the whole file as a job each time,
+as described in
 [Submit a Slurm job](#submit-a-slurm-job) below.
 
 Each job starts a fresh Python process, so the file must include its imports,
@@ -371,7 +373,8 @@ end of the file, after the setup code you pasted earlier:
 2. Paste the idle-recording block that follows it.
 3. From the `6.1-side-channel-monitoring` directory, submit the file with the
    `sbatch` command from [Submit a Slurm job](#submit-a-slurm-job). Don't run
-   it with `python3` directly: the job is what gives you the GPU and the scope.
+   it with `python3` or from VS Code: the job is what gives you the GPU and the
+   scope.
 4. When `sacct` shows `COMPLETED`, read `slurm-<jobid>.out`. It should report
    that the test passed and print the path of `idle.png`. If the test fails,
    the job stops before recording and the log shows the failure.
@@ -410,7 +413,6 @@ submit the file as described above.
 
 ```python
 
-# %%
 idle = OUTPUT / "idle-01"
 scope = Scope(idle, duration_s=0.002, interval_ns=0.4)
 with scope:
@@ -530,7 +532,6 @@ Use a batch of eight sequences, each containing 512 token IDs:
 
 ```python
 
-# %%
 model, optimizer = load_model()
 for _ in range(3):
     tokens = torch.randint(model.config.vocab_size, (8, 512), device="cuda")
@@ -624,7 +625,6 @@ def plot_overview(run):
     return fig, ax
 
 
-# %%
 run = OUTPUT / "training-01"
 loss = capture_step(run, model, optimizer)
 print("Loss:", loss.item())
@@ -729,7 +729,6 @@ def profile_step(run, model, optimizer, batch_size=8, sequence_length=512):
     return torch.tensor(0.0)
 
 
-# %%
 annotate_layers(model)  # do this just once in your script
 run = OUTPUT / "profiled-01"
 loss = profile_step(run, model, optimizer)
