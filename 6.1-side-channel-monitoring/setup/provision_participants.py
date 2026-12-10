@@ -200,9 +200,14 @@ def main():
             run("chown", "-R", f"{account.pw_uid}:{account.pw_gid}", str(workspace))
         if server:
             install_vscode_extensions(server, account)
-        run("sacctmgr", "-i", "add", "user", name, "Account=workshop",
-            f"Cluster={host.replace('-', '_')}", "DefaultAccount=workshop",
-            stdout=subprocess.DEVNULL)
+        # sacctmgr fails when asked to add a user who already has this Slurm
+        # account, so on a repeated run add only the users who lack it.
+        cluster = host.replace("-", "_")
+        existing = run("sacctmgr", "-nP", "show", "assoc", f"user={name}", "account=workshop",
+                       f"cluster={cluster}", "format=user", capture_output=True, text=True).stdout
+        if not existing.strip():
+            run("sacctmgr", "-i", "add", "user", name, "Account=workshop",
+                f"Cluster={cluster}", "DefaultAccount=workshop", stdout=subprocess.DEVNULL)
         result.append({"user": name, "uid": account.pw_uid, "home": str(home),
                        "workspace": str(workspace), "slurm_account": "workshop"})
         print(f"Provisioned {name}", flush=True)
