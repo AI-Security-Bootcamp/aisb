@@ -14,7 +14,7 @@ success/visibility trade-off.
 | --- | --- | --- |
 | Engineering | PyTorch tensors and autograd | Load a classifier, differentiate with respect to input pixels, and implement iterative constrained optimization |
 | ML | Classification logits and loss, L2/L∞ norms, input normalization, and eval mode | Explain targeted versus untargeted objectives and evaluate attack success across perturbation budgets |
-| Security | Adversarial-example threat models | State attacker knowledge/control, avoid overgeneralizing from one image, and identify deployment transformations that may break an attack |
+| Security | - | State attacker knowledge/control, avoid overgeneralizing from one image, and identify deployment transformations that may break an attack |
 | Theory | - | Explain why small norm-bounded changes can cross a model decision boundary without calling logits calibrated confidence |
 
 ### Background

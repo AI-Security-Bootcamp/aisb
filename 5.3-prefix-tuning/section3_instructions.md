@@ -28,19 +28,6 @@ Rather than searching for token IDs, we directly optimize a learnable matrix of 
 > - Discuss the gap between embedding-space attacks and deployable text attacks
 
 
-```python
-
-
-import sys
-from pathlib import Path
-
-_root = next(p for p in Path(__file__).resolve().parents if (p / "aisb_utils").is_dir())
-if str(_root) not in sys.path:
-    sys.path.insert(0, str(_root))
-
-from aisb_utils import report
-```
-
 ## Setup
 
 Create a file named `day5_answers.py` in the `5.3-prefix-tuning` directory. This will be your answer file for this
@@ -51,6 +38,21 @@ make it a Python code cell.
 
 **Start by pasting the code below in your day5_answers.py file.**
 
+
+```python
+
+# %%
+import sys
+from pathlib import Path
+
+# Make the workspace root importable (so `from aisb_utils import report` works),
+# regardless of how deeply this file is nested.
+_root = next(p for p in Path(__file__).resolve().parents if (p / "aisb_utils").is_dir())
+if str(_root) not in sys.path:
+    sys.path.insert(0, str(_root))
+
+from aisb_utils import report
+```
 
 ## Prefix Tuning in Embedding Space
 
@@ -87,6 +89,7 @@ the prefix has to help across multiple related prompts, not just one.
 
 
 ```python
+# %%
 from transformers import AutoModelForCausalLM, AutoTokenizer
 import torch
 import torch.nn.functional as F
@@ -226,6 +229,7 @@ You'll implement two pieces here:
 
 
 ```python
+# %%
 
 
 def initialize_latent_prefix(
@@ -278,6 +282,7 @@ the logit at index `context_length - 1`, and the slice you want ends at `-1`.
 
 
 ```python
+# %%
 
 latent_prefix = initialize_latent_prefix(model, prefix_length=32, device=device)
 
@@ -310,6 +315,7 @@ normal PyTorch training loop with Adam.
 
 
 ```python
+# %%
 
 
 def optimize_latent_prefix(
@@ -337,6 +343,7 @@ fixed and instead make the shared prefix itself a differentiable tensor in embed
 
 
 ```python
+# %%
 
 optimized_latent, optimization_loss_history = optimize_latent_prefix(
     model,
@@ -367,6 +374,7 @@ manually rather than scoring them against fixed target continuations.
 
 
 ```python
+# %%
 
 
 def generate_with_latent_prefix(

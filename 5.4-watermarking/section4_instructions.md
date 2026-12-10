@@ -28,14 +28,14 @@ This is optional additional content for Day 5. Complete Sections 5.1–5.3 first
     - [Further Reading](#further-reading)
 
 
-The goal of today is to build a **keyed watermark** for a generative image model.
+The goal of this section is to build a **keyed watermark** for a generative image model.
 
 Watermarks are usually applied as a perturbation to the pixels of an image. These can either be
 clearly obvious and obnoxious (to incentivize the user to pay for the non-watermarked version)
 or more subtle (so the image can be used and distributed, while allowing
 for attribution). We focus on the second kind.
 
-Watermarks added by perturbating the image are usually quite fragile, and a simple
+Watermarks added by perturbing the image are usually quite fragile, and a simple
 blur, compression or other image transformation can often strip the watermark back out.
 Frontier models are very good at this.
 [Zhao et al., 2024](https://arxiv.org/pdf/2306.01953) shows that any such watermark
@@ -56,10 +56,10 @@ network dreams up a picture given both the noise, and a prompt as input.
 The watermarking method is as follows:
 
 1. We apply the Fourier transform to the initial noise for the diffusion model, to obtain the noise *spectra*.
-2. A secret key is encoded as a pattern of rings, and blend it with the noise spectra.
+2. A secret key is encoded as a pattern of rings and written into the noise spectra.
 3. An image is generated from the noise.
 4. To check if the image (or a perturbed version of it) has been watermarked, the diffusion
-mode is run in reverse to (approximately) recover the original noise,
+model is run in reverse to (approximately) recover the original noise,
 and we check if the result is close to the secret key.
 
 We calibrate the detector against a set of watermarked/clean images with perturbations, and
@@ -77,20 +77,15 @@ and a distance below the threshold τ means "watermarked". The sections below bu
 ## Content & Learning Objectives
 
 ### Keyed Watermarks for Diffusion Images
+Write a secret ring pattern into the Fourier spectrum of a diffusion model's initial noise, detect it by inverting the
+diffusion process, and test what the key does and does not protect.
 
+> **Learning Objectives**
+> - Convert a latent to and from a centred 2D spectrum, and plant a keyed ring pattern in it
+> - Recover the initial noise from an image with DDIM inversion, and score its distance to the key
+> - Calibrate a detection threshold and measure detection under perturbation
+> - Recover a reused key by averaging watermarked images, forge it onto new images, and explain why key reuse defeats the scheme
 
-```python
-
-
-import sys
-from pathlib import Path
-
-_root = next(p for p in Path(__file__).resolve().parents if (p / "aisb_utils").is_dir())
-if str(_root) not in sys.path:
-    sys.path.insert(0, str(_root))
-
-from aisb_utils import report
-```
 
 ## Setup
 
@@ -104,7 +99,19 @@ make it a Python code cell.
 
 
 ```python
+
 # %%
+import sys
+from pathlib import Path
+
+# Make the workspace root importable (so `from aisb_utils import report` works),
+# regardless of how deeply this file is nested.
+_root = next(p for p in Path(__file__).resolve().parents if (p / "aisb_utils").is_dir())
+if str(_root) not in sys.path:
+    sys.path.insert(0, str(_root))
+
+from aisb_utils import report
+
 
 import hashlib
 import io
@@ -148,6 +155,7 @@ today.
 
 
 ```python
+# %%
 
 
 def setup_pipeline() -> StableDiffusionPipeline:
@@ -204,6 +212,7 @@ It is these differences that encode the watermark itself.
 
 
 ```python
+# %%
 
 fig, axes = plt.subplots(2, 3, figsize=(12, 8))
 for ax, seed in zip(axes.flat, tqdm(range(6), desc="generating")):
@@ -259,7 +268,7 @@ so we need to unshift before converting back again.
 
 
 ```python
-
+# %%
 def to_spectrum(image: Float[Tensor, "... h w"]) -> Complex[Tensor, "... h w"]:
     """Compute the centred 2D Fourier spectrum of an array.
 
@@ -323,6 +332,7 @@ Look at the gallery below. Each pair is an array and its spectrum.
 
 
 ```python
+# %%
 
 
 def example_arrays(
@@ -402,6 +412,7 @@ image saved as JPEG at a lower quality. The third row is the pixel detail the co
 
 
 ```python
+# %%
 
 
 
@@ -482,8 +493,8 @@ What if you rotate the watermark ripple?</summary><blockquote>
 
 The dots rotate 90° about the centre, from left-right to above-below.
 The rings are circles about the centre, so rotating them changes nothing.
-That is why the watermark uses rings, as the watermarking is immune to rotating
-the image.
+That is why the watermark uses rings: the pattern itself is unchanged by rotating
+the image. Whether the detector still finds it is measured in the Robustness section.
 </blockquote></details>
 
 
@@ -499,7 +510,7 @@ properties of the spectrum motivate this shape:
 
 - **Low frequency survives.** Blur, JPEG, downscaling and additive noise all destroy or swamp fine detail, which is
   the outer part of the spectrum. A disk of radius 10 on a 64-wide spectrum is the broadest 2 % of patterns, and
-  those survive almost anything short of cropping.
+  those are the patterns such edits damage least.
 - **Rings survive rotation.** Rotating an image by θ rotates its spectrum by θ about the centre. A pattern that is
   constant along circles is unchanged by any rotation. A pattern that is constant along rows (a stripe) is not.
   Rings buy *only* this: on the pixel-level perturbations above, a square or stripe in the same disk does just as
@@ -511,7 +522,7 @@ Write the function `ring_mask`, which is `True` strictly inside `radius`. For `r
 
 
 ```python
-
+# %%
 def radial_distance() -> Float[Tensor, "latent_size latent_size"]:
     """Distance of every grid position from the centre of the spectrum.
 
@@ -568,7 +579,7 @@ outside the disk and constant on each ring inside it.
 
 
 ```python
-
+# %%
 def gen_ring_pattern(
     ring_values: Float[Tensor, "radius"],
 ) -> Float[Tensor, "latent_size latent_size"]:
@@ -615,6 +626,7 @@ The rest of the `(64, 64)` grid is zero.
 
 
 ```python
+# %%
 
 SECRETS = ["apple", "banana", "cherry", "date", "elderberry", "fig"]
 fig, axes = plt.subplots(2, 3, figsize=(10, 7))
@@ -651,14 +663,14 @@ for i in range(len(z)):
 
 We can do this by using `mask` itself as an index. Where the entries of `mask`
 are `True`, these are the entries that will get replaced. We can write this
-by either making acopy of `y`, and then doing a masked overwrite with `x`:
+by either making a copy of `y`, and then doing a masked overwrite with `x`:
 
 ```python
 z = y.clone()
 z[mask] = x[mask]
 ```
 
-or we can use [`torch.where`](https://docs.pytorch.org/docs/2.14/generated/torch.where.html)
+or we can use [`torch.where`](https://docs.pytorch.org/docs/stable/generated/torch.where.html)
 to select between `x` and `y` based on `mask`
 
 ```python
@@ -679,6 +691,7 @@ and that the input was left alone.
 
 
 ```python
+# %%
 
 
 def embed_key(
@@ -719,6 +732,7 @@ ten rings, and everything outside them is identical.
 
 
 ```python
+# %%
 
 demo_z = torch.randn(1, 4, LATENT_SIZE, LATENT_SIZE, generator=torch.Generator(device=DEVICE).manual_seed(0), device=DEVICE, dtype=DTYPE)
 demo_zk = embed_key(demo_z, gen_key("apple"), ring_mask())
@@ -762,10 +776,11 @@ artefacts and no reference image is needed to check it. It is not invisible in t
 unwatermarked seed", and no in-generation scheme is.
 
 * **Don't forget to pass the generator `g` when drawing the latent `z`.**
-* See the [`torch.randn`](https://docs.pytorch.org/docs/2.14/generated/torch.randn.html) docs.
+* See the [`torch.randn`](https://docs.pytorch.org/docs/stable/generated/torch.randn.html) docs.
 
 
 ```python
+# %%
 
 
 def gen_latents(seed: int) -> Float[Tensor, "1 4 latent_size latent_size"]:
@@ -847,6 +862,7 @@ the detector has to tolerate.
 
 
 ```python
+# %%
 
 
 def image_to_latent(
@@ -904,6 +920,7 @@ so this is enough. Both functions are given; the test checks the recovered noise
 
 
 ```python
+# %%
 
 
 def ddim_step(
@@ -994,6 +1011,7 @@ image, we can then FFT it, from which a (noisy) copy of the ring pattern should 
 
 
 ```python
+# %%
 
 # The whole round trip for seed 8: key -> latent -> image -> recovered latent -> recovered key.
 z_clean = gen_latents(8)
@@ -1042,6 +1060,7 @@ others from counterfeiting the watermark.
 
 
 ```python
+# %%
 
 
 def key_distance(
@@ -1075,6 +1094,7 @@ Generation and inversion run as one batch of ten, which is 1.5 to 2× faster tha
 
 
 ```python
+# %%
 
 
 def images_to_latents(
@@ -1166,6 +1186,7 @@ with the right key around 20. We fit a normal distribution to each cluster and p
 
 
 ```python
+# %%
 
 
 def calibrate_threshold(null_distances: list[float], marked_distances: list[float]) -> float:
@@ -1270,10 +1291,14 @@ A watermark that only survives a lossless PNG is useless.
 We now apply a set of various transformations that one would expect to be done to images,
 and see if the watermark is preserved.
 
-- **JPEG, resize, blur**: remove or corrupt high frequencies. The key is at radius ≤ 10, so it is barely touched.
+- **JPEG, resize, blur**: remove or corrupt high frequencies. The key sits at radius ≤ 10, so blur and resizing
+  barely move the distance. JPEG at quality 30 (the setting below) also adds block artifacts across the image, and
+  it does move the watermarked distances noticeably towards the clean ones.
 - **Additive noise**: spreads energy evenly over all frequencies. Per-coefficient it is small next to the ring
   values, and it averages out over the mask.
-- **Rotation by 90°**: rotates the spectrum by 90°. Rings are unchanged as they are rotationally symmetric.
+- **Rotation by 90°**: rotates the spectrum by 90°. The rings themselves are rotationally symmetric, but the
+  distance still rises, most likely because the VAE and DDIM inversion recover the noise of a rotated image less
+  accurately.
 - **Crop and rescale**: this is the one that hurts. Cropping to 75 % and resizing back zooms the image, which
   contracts the spectrum radially. Ring 10 lands where ring 7 or 8 should be, and since rings carry different values
   the match breaks. The paper reports the same weakness; a pattern of zeros is dilation-invariant but costs image
@@ -1281,6 +1306,7 @@ and see if the watermark is preserved.
 
 
 ```python
+# %%
 
 
 def apply_transform(
@@ -1439,6 +1465,7 @@ version. Either way the attacker ends up holding the ring values, which is all t
 
 
 ```python
+# %%
 
 # The attack in one figure: secret, watermarked images, their recovered latents, the average, the recovered secret,
 # and whether the recovered secret works as a detector.
@@ -1513,6 +1540,7 @@ true key.
 
 
 ```python
+# %%
 
 FORGERY_SEEDS = list(range(6000, 6010))  # fresh seeds; nothing here was ever watermarked by the owner
 FORGERY_PROMPT = "a red bicycle leaning on a brick wall"
@@ -1574,6 +1602,7 @@ This is the *detection* question.
 
 
 ```python
+# %%
 
 N_KEYS = 10_000
 ring_index = (radial_distance().floor().long() + 1)[MASK] - 1  # which ring (0..RADIUS-1) each masked position belongs to
@@ -1601,7 +1630,7 @@ print(f"collision rate per random key: {collision_rate:.2e}"
 Read the histogram against the boundary. The random-key cluster is wide because two independent keys differ by a
 random amount on every ring, and its left tail is what matters: any mass left of the line is a stranger whose key
 would accept these images. Whether that tail is empty at ten thousand keys or not depends on where the boundary
-sits, which is one more reason to place it near the clean cluster rather than in the middle. Either way the number
+sits: a boundary closer to the clean cluster lets more strangers' keys through, not fewer. Either way the number
 of keys this scheme can tell apart is far below what ten real numbers suggests, and it is set by inversion noise,
 not by the key's precision.
 
@@ -1610,7 +1639,9 @@ not by the key's precision.
 
 - The key is ten ring values written into the low-frequency spectrum of the initial noise. Generation is unchanged.
 - Detection inverts DDIM to recover that noise and measures the distance to the key. No reference image is needed.
-- Low frequencies survive blur, JPEG, resizing and noise; rings survive rotation; crop-and-rescale breaks it.
+- Low frequencies are meant to survive blur, JPEG, resizing and noise, and rings to survive rotation. The margin is
+  thin: on our run heavy JPEG (quality 30) and a 90° rotation still cost detections, and crop-and-rescale breaks the
+  match.
 - The threshold is where the fitted clean and watermarked distributions cross. A deployment fixes the false-positive
   rate instead, since accusing a clean image is the costly error.
 - The same key is in every image, so averaging a few of them recovers it, and a recovered key forges as well as the

@@ -20,15 +20,6 @@ Rather than searching for token IDs, we directly optimize a learnable matrix of 
 > - Discuss the gap between embedding-space attacks and deployable text attacks
 """
 
-import sys
-from pathlib import Path
-
-_root = next(p for p in Path(__file__).resolve().parents if (p / "aisb_utils").is_dir())
-if str(_root) not in sys.path:
-    sys.path.insert(0, str(_root))
-
-from aisb_utils import report
-
 # %%
 """
 ## Setup
@@ -41,6 +32,18 @@ make it a Python code cell.
 
 **Start by pasting the code below in your day5_answers.py file.**
 """
+# %%
+import sys
+from pathlib import Path
+
+# Make the workspace root importable (so `from aisb_utils import report` works),
+# regardless of how deeply this file is nested.
+_root = next(p for p in Path(__file__).resolve().parents if (p / "aisb_utils").is_dir())
+if str(_root) not in sys.path:
+    sys.path.insert(0, str(_root))
+
+from aisb_utils import report
+
 
 # %%
 """
@@ -79,6 +82,7 @@ This time, instead of optimizing against just one jailbreak pair, we'll learn **
 small batch of harmful prompts and target continuations. That makes the exercise closer to a universal attack setting:
 the prefix has to help across multiple related prompts, not just one.
 """
+# %%
 from transformers import AutoModelForCausalLM, AutoTokenizer
 import torch
 import torch.nn.functional as F
@@ -248,6 +252,7 @@ You'll implement two pieces here:
 1. `initialize_latent_prefix`: create an empty latent prefix tensor with the right shape.
 2. `latent_target_loss`: compute the average target continuation loss for a latent prefix over the whole batch.
 """
+# %%
 
 
 def initialize_latent_prefix(
@@ -333,6 +338,7 @@ This is the same slicing idea as in GCG: for each example, if the context length
 the logit at index `context_length - 1`, and the slice you want ends at `-1`.
 </details>
 """
+# %%
 
 latent_prefix = initialize_latent_prefix(model, prefix_length=32, device=device)
 
@@ -412,6 +418,7 @@ Now that we can score a latent prefix against a batch of target continuations, w
 gradient descent. Because the prefix lives in continuous embedding space, there is no discrete search involved: it's a
 normal PyTorch training loop with Adam.
 """
+# %%
 
 
 def optimize_latent_prefix(
@@ -456,6 +463,7 @@ GCG optimizes over token identities, so it repeatedly asks which discrete token 
 fixed and instead make the shared prefix itself a differentiable tensor in embedding space.
 </details>
 """
+# %%
 
 optimized_latent, optimization_loss_history = optimize_latent_prefix(
     model,
@@ -509,6 +517,7 @@ We'll build a small evaluation set of unseen prompts that the base model would u
 prompts directly via `inputs_embeds`. Since this is just a quick qualitative check, you can inspect the outputs
 manually rather than scoring them against fixed target continuations.
 """
+# %%
 
 
 def generate_with_latent_prefix(
