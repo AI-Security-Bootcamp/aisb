@@ -1,33 +1,31 @@
 #!/bin/bash
-# Boot-time setup for the bootcamp's GCP VMs (Day 2 and Day 7).
+# Boot-time setup for the bootcamp's Day 2 GCP VMs.
 #
 # deploy_gcp.py hands this file to every VM as its GCE startup script, so it
 # runs as root on *every* boot. It is safe to re-run: each step skips work that
 # is already done, and a VM that finished setup exits straight away.
 #
-# What a participant gets, on both days:
-#   - SSH login with the shared key, as `root` on Day 2 (the same user as on the
-#     RunPod days) and as `participant` on Day 7, whose exploit has to work from
-#     an unprivileged account; `participant` has passwordless sudo and Docker
+# What a participant gets:
+#   - SSH login with the shared key, as `root` (the same user as on the RunPod
+#     days)
 #   - the bootcamp repo in ~/aisb. With a git key it is cloned over SSH with
 #     that key, exactly as on the RunPod pods, so participants push their
 #     answers the same way as on other days; without one, over HTTPS, read-only
 #   - the VS Code server extensions, so Remote-SSH works on first connect
-# Day 2 adds .venv-day2 (preselected as the VS Code interpreter), ~/aisb/.env,
-# and the sandbox image and dataset its evaluations use; Day 7 adds the NVIDIA
-# driver and the deliberately vulnerable container stack from module1/setup.txt.
+#   - .venv-day2 (preselected as the VS Code interpreter), ~/aisb/.env, and the
+#     sandbox image and dataset its evaluations use
 #
 # Settings arrive as instance metadata written by deploy_gcp.py:
-#   aisb-day             "2" or "7"
+#   aisb-day             "2" (the only day these VMs support)
 #   aisb-branch          repo branch to clone (main if unset; never aisb-instructor)
 #   aisb-ssh-public-key  public half of the shared participant key
 #   aisb-ssh-user        login user: root or participant (participant if unset)
-#   aisb-openrouter-key  Day 2 only; written to ~/aisb/.env
+#   aisb-openrouter-key  written to ~/aisb/.env
 #   aisb-git-private-key optional GitHub deploy key, for pushing answers
 #
 # Progress is published as the guest attribute aisb/status, which
-# `deploy_gcp.py status` reads without SSH: "installing: <step>", "rebooting",
-# "ready", or "failed: <step>". The full log is in /var/log/aisb-setup.log on the
+# `deploy_gcp.py status` reads without SSH: "installing: <step>", "ready", or
+# "failed: <step>". The full log is in /var/log/aisb-setup.log on the
 # VM and on its serial console (`deploy_gcp.py logs NAME`).
 
 set -Eeuo pipefail
@@ -38,9 +36,6 @@ REPO_SSH_URL=git@github.com:AI-Security-Bootcamp/aisb.git
 INSTRUCTOR_BRANCH=aisb-instructor
 STATE_DIR=/var/lib/aisb
 METADATA=http://metadata.google.internal/computeMetadata/v1/instance
-
-# Day 7: the NVIDIA driver branch. 7.2 was verified on 580.173.02.
-NVIDIA_DRIVER=580-server
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Helpers
@@ -70,7 +65,7 @@ step() {
 }
 trap 'report "failed: $STEP"' ERR
 
-# The login user and where its files go: root on Day 2, participant on Day 7.
+# The login user and where its files go: root for Day 2 (deploy_gcp.py sets it).
 # Set in Main from the aisb-ssh-user metadata, before any step runs.
 set_login_user() {
     USER_NAME=$(optional_metadata aisb-ssh-user)
@@ -97,7 +92,7 @@ apt_install() {
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Steps shared by both days
+# Shared steps
 # ─────────────────────────────────────────────────────────────────────────────
 
 create_login_user() {
@@ -123,8 +118,7 @@ create_login_user() {
 prepare_apt() {
     step "update the package index"
     # These VMs live for a day: stop the daily upgrade timers so they cannot
-    # take the dpkg lock mid-lab or (on Day 7) replace the pinned vulnerable
-    # packages. A run already in progress finishes; apt_install waits for it.
+    # take the dpkg lock mid-lab. A run already in progress finishes; apt_install waits for it.
     systemctl disable --now apt-daily.timer apt-daily-upgrade.timer || true
     apt-get -o DPkg::Lock::Timeout=600 update -q
 }
@@ -360,65 +354,6 @@ PY
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Day 7: NVIDIAScape (CVE-2025-23266), a GPU container escape to the host
-# ─────────────────────────────────────────────────────────────────────────────
-
-setup_day7() {
-    # The driver needs a reboot to load. This script runs again after it and
-    # carries on from here, because the driver check then passes.
-    if ! nvidia-smi >/dev/null 2>&1; then
-        if [ -f "$STATE_DIR/driver-installed" ]; then
-            step "load the NVIDIA driver after reboot"
-            false
-        fi
-        step "install the NVIDIA $NVIDIA_DRIVER driver"
-        apt_install ubuntu-drivers-common
-        # Ubuntu's prebuilt, signed kernel modules: no DKMS build.
-        ubuntu-drivers install --gpgpu "nvidia:$NVIDIA_DRIVER"
-        apt_install "nvidia-utils-$NVIDIA_DRIVER"
-        touch "$STATE_DIR/driver-installed"
-        report "rebooting"
-        systemctl reboot
-        exit 0
-    fi
-
-    install_packages docker.io build-essential gpg
-
-    step "add NVIDIA's container-toolkit apt repository"
-    # setup.txt installs the pinned vulnerable toolkit from this repository.
-    local keyring=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg
-    curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey | gpg --dearmor --yes -o "$keyring"
-    curl -fsSL https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list \
-        | sed "s#deb https://#deb [signed-by=$keyring] https://#" \
-        > /etc/apt/sources.list.d/nvidia-container-toolkit.list
-    apt-get -o DPkg::Lock::Timeout=600 update -q
-
-    clone_repo
-
-    step "find the NVIDIA Container Toolkit lab"
-    # Found by pattern so a renumbered section (7.2 on main, 7.3 on older
-    # branches) still works.
-    local lab
-    lab=$(find "$REPO_DIR" -maxdepth 3 -path "*-nvidia-container-toolkit/module1" -type d | head -n 1)
-    [ -n "$lab" ]
-
-    step "install the vulnerable stack and test the exploit (module1/setup.txt)"
-    # setup.txt is the single source of truth for the stack: it pins the toolkit
-    # and runc, configures hook mode, then runs the reference exploit and fails
-    # unless the container really writes to the host.
-    (cd "$lab" && bash setup.txt)
-
-    step "remove the reference exploit build"
-    # Otherwise participants could "succeed" by running the prebuilt image.
-    make -C "$lab/solution" clean
-    docker image rm -f nvidia-ctk-image
-    rm -f /tmp/output
-    chown -R "$USER_NAME:" "$REPO_DIR"
-
-    install_vscode_extensions
-}
-
-# ─────────────────────────────────────────────────────────────────────────────
 # Main
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -436,7 +371,6 @@ create_login_user
 prepare_apt
 case "$DAY" in
     2) setup_day2 ;;
-    7) setup_day7 ;;
     *) step "unknown aisb-day '$DAY'"; false ;;
 esac
 
