@@ -22,7 +22,7 @@ import tempfile
 # participant connecting with Remote-SSH gets Python, Pylance and Jupyter without
 # the "Install in SSH" prompt, as on the other days. On this host they are for
 # editing: 6.1's code still runs only as a Slurm job, never from VS Code.
-# Keep in step with EXTENSIONS in 3.1-tokenization/setup/install_vscode_extensions.sh.
+# Keep in step with EXTENSIONS in aisb_utils/install_vscode_extensions.sh.
 VSCODE_SERVER_URL = "https://update.code.visualstudio.com/latest/server-linux-x64/stable"
 VSCODE_EXTENSIONS = [
     "ms-python.python",

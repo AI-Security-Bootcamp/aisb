@@ -15,6 +15,10 @@
 #
 # Best effort by design: a failure here costs a click, not a lab, so every
 # error path warns and the script still exits 0.
+#
+# Shared by every host a participant connects to: RunPod pods run it from
+# 3.1-tokenization/setup/setup_pod.sh or instructor_setup/deploy_runpod.py, and
+# GCP VMs from instructor_setup/gcp_vm_setup.sh.
 
 set -uo pipefail
 
