@@ -12,8 +12,8 @@ success/visibility trade-off.
 
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |
-| Engineering | Write the `zero_grad` → forward → loss → `backward` → `step` loop with `torch.optim.Adam` over a tensor created with `requires_grad=True` | Load a classifier, differentiate with respect to input pixels, and implement iterative constrained optimization |
-| ML | Given a logits tensor, get the predicted class with `argmax` and the loss for a target class with `F.cross_entropy`; compute a tensor's L2 and L∞ norms; invert a per-channel `(x - mean) / std` normalization | Explain targeted versus untargeted objectives and evaluate attack success across perturbation budgets |
+| Engineering | PyTorch tensors and autograd | Load a classifier, differentiate with respect to input pixels, and implement iterative constrained optimization |
+| ML | Classification logits and loss, L2/L∞ norms, input normalization, and eval mode | Explain targeted versus untargeted objectives and evaluate attack success across perturbation budgets |
 | Security | - | State attacker knowledge/control, avoid overgeneralizing from one image, and identify deployment transformations that may break an attack |
 | Theory | - | Explain why small norm-bounded changes can cross a model decision boundary without calling logits calibrated confidence |
 
