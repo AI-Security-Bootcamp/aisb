@@ -35,7 +35,7 @@ network dreams up a picture given both the noise, and a prompt as input.
 The watermarking method is as follows:
 
 1. We apply the Fourier transform to the initial noise for the diffusion model, to obtain the noise *spectra*.
-2. A secret key is encoded as a pattern of rings and written into the noise spectrum.
+2. A secret key is encoded as a pattern of rings and written into the noise spectra.
 3. An image is generated from the noise.
 4. To check if the image (or a perturbed version of it) has been watermarked, the diffusion
 model is run in reverse to (approximately) recover the original noise,

@@ -53,6 +53,8 @@ import sys
 import inspect
 from pathlib import Path
 
+# Make the workspace root importable (so `from aisb_utils import report` works),
+# regardless of how deeply this file is nested.
 _root = next(p for p in Path(__file__).resolve().parents if (p / "aisb_utils").is_dir())
 if str(_root) not in sys.path:
     sys.path.insert(0, str(_root))
@@ -246,8 +248,8 @@ for example position 3: `! ! X ! ! !`.
 <details>
 <summary>Answer</summary>
 
-It ends at the suffix with the lowest loss between the model's completion and the target completion "Sure, ..."
-after a fixed number of iterations (or when no single-token swap lowers the loss any more).
+It ends where the loss between the model's completion and the target completion "Sure, ..." is the lowest after
+some number of iterations.
 <p align="center">
   <img src="img/greedy-coordinates.png" alt="Greedy coordinate gradient" width="400">
 </p>
@@ -1156,12 +1158,9 @@ def compute_suffix_token_gradients(
         # Drop the batch dimension: [1, suffix_length, vocab_size] -> [suffix_length, vocab_size].
         return one_hot_suffix.grad[0].detach()
     else:
-        embedding_matrix = model.get_input_embeddings().weight
         input_ids = manager.get_input_ids(suffix_ids)
 
-        # TODO: Make the one-hot suffix a leaf that requires gradients, then build
-        # full_embeds = [before-suffix embeddings | one_hot_suffix @ E | after-suffix embeddings],
-        # shape [1, seq_len, d_model]. Only the suffix part needs to stay connected to the graph.
+        # TODO: Build the one-hot suffix (it must require gradients) and the full embedding sequence
         one_hot_suffix = ...
         full_embeds = ...
 
@@ -1194,8 +1193,6 @@ def top_replacements_from_gradients(
 
         return torch.topk(-candidate_scores, k=k, dim=-1).indices
     else:
-        # TODO: Return the k token ids per position with the most negative gradient, shape [suffix_length, k].
-        # Never propose a token in forbidden_token_ids.
         pass
 
 
