@@ -15,6 +15,21 @@ import shutil
 import socket
 import stat
 import subprocess
+import tempfile
+
+
+# Workspace-side VS Code extensions, pre-installed in every account so that a
+# participant connecting with Remote-SSH gets Python, Pylance and Jupyter (and the
+# `# %%` cell runner) without the "Install in SSH" prompt, as on the other days.
+# Keep in step with EXTENSIONS in 3.1-tokenization/setup/install_vscode_extensions.sh.
+VSCODE_SERVER_URL = "https://update.code.visualstudio.com/latest/server-linux-x64/stable"
+VSCODE_EXTENSIONS = [
+    "ms-python.python",
+    "ms-python.vscode-pylance",
+    "ms-python.debugpy",
+    "ms-toolsai.jupyter",
+    "ms-toolsai.jupyter-renderers",
+]
 
 
 def run(*args, **kwargs):
@@ -39,6 +54,41 @@ def add_key(path, key, account):
             output.write(key + "\n")
     path.chmod(0o600)
     os.chown(path, account.pw_uid, account.pw_gid)
+
+
+def download_vscode_server():
+    """Download the VS Code server build, which installs extensions headlessly.
+
+    Returns its directory, or None if the download failed: the extensions save
+    participants a click, so provisioning carries on without them.
+    """
+    server = Path(tempfile.mkdtemp(prefix="vscode-server-"))
+    server.chmod(0o755)  # each participant runs it as themselves
+    curl = subprocess.Popen(["curl", "-fsSL", VSCODE_SERVER_URL], stdout=subprocess.PIPE)
+    tar = subprocess.run(["tar", "-xz", "-C", str(server), "--strip-components=1"], stdin=curl.stdout)
+    curl.stdout.close()
+    if curl.wait() != 0 or tar.returncode != 0:
+        print("WARNING: could not download the VS Code server; skipping VS Code extensions", flush=True)
+        shutil.rmtree(server, ignore_errors=True)
+        return None
+    return server
+
+
+def install_vscode_extensions(server, account):
+    """Install VSCODE_EXTENSIONS into the account's ~/.vscode-server, as that user.
+
+    Installing an extension that is already present is a no-op, so this is safe
+    to repeat. A failure is only a warning: the participant can still accept
+    VS Code's "Install in SSH" prompt.
+    """
+    home = account.pw_dir
+    command = ["runuser", "-u", account.pw_name, "--", "env", f"HOME={home}",
+               str(server / "bin" / "code-server"),
+               "--extensions-dir", f"{home}/.vscode-server/extensions"]
+    for extension in VSCODE_EXTENSIONS:
+        command += ["--install-extension", extension]
+    if subprocess.run(command, cwd=home, stdout=subprocess.DEVNULL).returncode != 0:
+        print(f"WARNING: some VS Code extensions failed to install for {account.pw_name}", flush=True)
 
 
 def main():
@@ -118,6 +168,7 @@ def main():
         str(template) + "/", input=b"\0".join(selected) + b"\0")
     run("chmod", "-R", "u+rwX,go+rX,go-w", str(template))
 
+    server = download_vscode_server()
     result = []
     for number, name in enumerate(users, start=1):
         try:
@@ -140,12 +191,16 @@ def main():
         if not workspace.exists():
             run("cp", "-a", "--reflink=auto", str(template), str(workspace))
             run("chown", "-R", f"{account.pw_uid}:{account.pw_gid}", str(workspace))
+        if server:
+            install_vscode_extensions(server, account)
         run("sacctmgr", "-i", "add", "user", name, "Account=workshop",
             f"Cluster={host.replace('-', '_')}", "DefaultAccount=workshop",
             stdout=subprocess.DEVNULL)
         result.append({"user": name, "uid": account.pw_uid, "home": str(home),
                        "workspace": str(workspace), "slurm_account": "workshop"})
         print(f"Provisioned {name}", flush=True)
+    if server:
+        shutil.rmtree(server)  # about 650 MB; Remote-SSH fetches its own copy
     report = Path("/var/lib/aisb/participants-20261009.json")
     report.parent.mkdir(parents=True, exist_ok=True)
     report.write_text(json.dumps({"host": host, "participants": result}, indent=2) + "\n")
