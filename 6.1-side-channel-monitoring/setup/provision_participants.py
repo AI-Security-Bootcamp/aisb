@@ -15,6 +15,22 @@ import shutil
 import socket
 import stat
 import subprocess
+import tempfile
+
+
+# Workspace-side VS Code extensions, pre-installed in every account so that a
+# participant connecting with Remote-SSH gets Python, Pylance and Jupyter without
+# the "Install in SSH" prompt, as on the other days. On this host they are for
+# editing: 6.1's code still runs only as a Slurm job, never from VS Code.
+# Keep in step with EXTENSIONS in 3.1-tokenization/setup/install_vscode_extensions.sh.
+VSCODE_SERVER_URL = "https://update.code.visualstudio.com/latest/server-linux-x64/stable"
+VSCODE_EXTENSIONS = [
+    "ms-python.python",
+    "ms-python.vscode-pylance",
+    "ms-python.debugpy",
+    "ms-toolsai.jupyter",
+    "ms-toolsai.jupyter-renderers",
+]
 
 
 def run(*args, **kwargs):
@@ -39,6 +55,47 @@ def add_key(path, key, account):
             output.write(key + "\n")
     path.chmod(0o600)
     os.chown(path, account.pw_uid, account.pw_gid)
+
+
+def download_vscode_server():
+    """Download the VS Code server build, which installs extensions headlessly.
+
+    Returns its directory, or None if it could not be downloaded: the extensions
+    save participants a click, so provisioning carries on without them.
+    """
+    if not shutil.which("curl"):
+        # Not checked: a failed install is caught by the test below.
+        subprocess.run(["apt-get", "install", "-y", "--no-install-recommends", "curl"],
+                       env={**os.environ, "DEBIAN_FRONTEND": "noninteractive"})
+    if not shutil.which("curl"):
+        print("WARNING: curl is missing and could not be installed; skipping VS Code extensions", flush=True)
+        return None
+    server = Path(tempfile.mkdtemp(prefix="vscode-server-"))
+    server.chmod(0o755)  # each participant runs it as themselves
+    curl = subprocess.Popen(["curl", "-fsSL", VSCODE_SERVER_URL], stdout=subprocess.PIPE)
+    tar = subprocess.run(["tar", "-xz", "-C", str(server), "--strip-components=1"], stdin=curl.stdout)
+    curl.stdout.close()
+    if curl.wait() != 0 or tar.returncode != 0:
+        print("WARNING: could not download the VS Code server; skipping VS Code extensions", flush=True)
+        return None
+    return server
+
+
+def install_vscode_extensions(server, account):
+    """Install VSCODE_EXTENSIONS into the account's ~/.vscode-server, as that user.
+
+    Installing an extension that is already present is a no-op, so this is safe
+    to repeat. A failure is only a warning: the participant can still accept
+    VS Code's "Install in SSH" prompt.
+    """
+    home = account.pw_dir
+    command = ["runuser", "-u", account.pw_name, "--", "env", f"HOME={home}",
+               str(server / "bin" / "code-server"),
+               "--extensions-dir", f"{home}/.vscode-server/extensions"]
+    for extension in VSCODE_EXTENSIONS:
+        command += ["--install-extension", extension]
+    if subprocess.run(command, cwd=home, stdout=subprocess.DEVNULL).returncode != 0:
+        print(f"WARNING: some VS Code extensions failed to install for {account.pw_name}", flush=True)
 
 
 def main():
@@ -118,6 +175,7 @@ def main():
         str(template) + "/", input=b"\0".join(selected) + b"\0")
     run("chmod", "-R", "u+rwX,go+rX,go-w", str(template))
 
+    server = download_vscode_server()
     result = []
     for number, name in enumerate(users, start=1):
         try:
@@ -140,9 +198,16 @@ def main():
         if not workspace.exists():
             run("cp", "-a", "--reflink=auto", str(template), str(workspace))
             run("chown", "-R", f"{account.pw_uid}:{account.pw_gid}", str(workspace))
-        run("sacctmgr", "-i", "add", "user", name, "Account=workshop",
-            f"Cluster={host.replace('-', '_')}", "DefaultAccount=workshop",
-            stdout=subprocess.DEVNULL)
+        if server:
+            install_vscode_extensions(server, account)
+        # sacctmgr fails when asked to add a user who already has this Slurm
+        # account, so on a repeated run add only the users who lack it.
+        cluster = host.replace("-", "_")
+        existing = run("sacctmgr", "-nP", "show", "assoc", f"user={name}", "account=workshop",
+                       f"cluster={cluster}", "format=user", capture_output=True, text=True).stdout
+        if not existing.strip():
+            run("sacctmgr", "-i", "add", "user", name, "Account=workshop",
+                f"Cluster={cluster}", "DefaultAccount=workshop", stdout=subprocess.DEVNULL)
         result.append({"user": name, "uid": account.pw_uid, "home": str(home),
                        "workspace": str(workspace), "slurm_account": "workshop"})
         print(f"Provisioned {name}", flush=True)
