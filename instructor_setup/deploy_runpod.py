@@ -790,7 +790,12 @@ def pod_exec(
     return result.returncode
 
 
-def wait_for_ssh(pod_id: str, timeout: int = SSH_WAIT_TIMEOUT, ssh_key: str | None = None) -> bool:
+def wait_for_ssh(
+    pod_id: str,
+    timeout: int = SSH_WAIT_TIMEOUT,
+    ssh_key: str | None = None,
+    out_file: str | None = None,
+) -> bool:
     """Poll until sshd inside the pod accepts a connection.
 
     A pod publishes its port mappings as soon as it is *scheduled*, which is
@@ -808,12 +813,14 @@ def wait_for_ssh(pod_id: str, timeout: int = SSH_WAIT_TIMEOUT, ssh_key: str | No
         attempt += 1
         # Report every ~60s so a long image pull looks like progress, not a hang.
         if attempt % 6 == 0:
-            print(f"    still booting ({int(time.time() - start)}s elapsed)...", flush=True)
+            say(f"    still booting ({int(time.time() - start)}s elapsed)...", out_file)
         time.sleep(10)
     return False
 
 
-def save_jupyter_password(pod_id: str, ssh_key: str | None = None) -> None:
+def save_jupyter_password(
+    pod_id: str, ssh_key: str | None = None, out_file: str | None = None
+) -> None:
     """Save the pod's Jupyter password in JUPYTER_PASSWORD_FILE and print it.
 
     RunPod passes it to the container as an environment variable, so PID 1's
@@ -825,11 +832,13 @@ def save_jupyter_password(pod_id: str, ssh_key: str | None = None) -> None:
         f"chmod 600 {JUPYTER_PASSWORD_FILE}\n"
         f'echo "    Jupyter password (saved in {JUPYTER_PASSWORD_FILE}): $(cat {JUPYTER_PASSWORD_FILE})"\n'
     )
-    if pod_exec(pod_id, script, timeout=30, ssh_key=ssh_key) != 0:
-        print("    WARNING: could not save the Jupyter password on the pod", file=sys.stderr)
+    if pod_exec(pod_id, script, timeout=30, ssh_key=ssh_key, out_file=out_file) != 0:
+        say("    WARNING: could not save the Jupyter password on the pod", out_file, error=True)
 
 
-def install_git_key(pod_id: str, key_path: str, ssh_key: str | None = None) -> bool:
+def install_git_key(
+    pod_id: str, key_path: str, ssh_key: str | None = None, out_file: str | None = None
+) -> bool:
     """Install a private SSH key on the pod and configure it for github.com.
 
     Writes the key to ~/.ssh/id_github, adds an SSH config entry binding it
@@ -867,10 +876,10 @@ def install_git_key(pod_id: str, key_path: str, ssh_key: str | None = None) -> b
         "ssh-keyscan -t rsa,ecdsa,ed25519 github.com >> ~/.ssh/known_hosts 2>/dev/null || true\n"
         "chmod 600 ~/.ssh/known_hosts\n"
     )
-    if pod_exec(pod_id, script, timeout=60, ssh_key=ssh_key) != 0:
-        print("    FAILED to install git key", file=sys.stderr)
+    if pod_exec(pod_id, script, timeout=60, ssh_key=ssh_key, out_file=out_file) != 0:
+        say("    FAILED to install git key", out_file, error=True)
         return False
-    print("    Installed git SSH key for github.com")
+    say("    Installed git SSH key for github.com", out_file)
     return True
 
 
@@ -879,6 +888,7 @@ def clone_repo(
     repo_url: str = GIT_REPO_URL,
     dest: str = GIT_CLONE_DIR,
     ssh_key: str | None = None,
+    out_file: str | None = None,
 ) -> bool:
     """Clone (or pull) the bootcamp repo on the pod using the configured git key."""
     import subprocess
@@ -909,19 +919,19 @@ def clone_repo(
     # here so one unlucky pod fails gracefully (and prints the resume hint via
     # provision_pods) instead of crashing the whole deploy with a traceback.
     try:
-        rc = pod_exec(pod_id, script, timeout=CLONE_TIMEOUT, ssh_key=ssh_key)
+        rc = pod_exec(pod_id, script, timeout=CLONE_TIMEOUT, ssh_key=ssh_key, out_file=out_file)
     except subprocess.TimeoutExpired:
-        print(
+        say(
             f"    TIMED OUT cloning after {CLONE_TIMEOUT}s (slow network to "
             f"GitHub?). The pod is fine; retry with --provision, or terminate "
             f"and recreate to land on a different host.",
-            file=sys.stderr,
+            out_file, error=True,
         )
         return False
     if rc != 0:
-        print("    FAILED to clone repo", file=sys.stderr)
+        say("    FAILED to clone repo", out_file, error=True)
         return False
-    print(f"    Cloned {repo_url} -> {dest}")
+    say(f"    Cloned {repo_url} -> {dest}", out_file)
     return True
 
 
@@ -968,7 +978,12 @@ def reset_pod_script(repo_dir: str = GIT_CLONE_DIR) -> str:
     return pod_script_command(RESET_POD_SCRIPT, repo_dir, RESET_BACKUP_DIR, GIT_MAIN_BRANCH)
 
 
-def reset_pod(pod_id: str, repo_dir: str = GIT_CLONE_DIR, ssh_key: str | None = None) -> bool:
+def reset_pod(
+    pod_id: str,
+    repo_dir: str = GIT_CLONE_DIR,
+    ssh_key: str | None = None,
+    out_file: str | None = None,
+) -> bool:
     """Hand a used pod over to a new day or a new pair (--provision --reset).
 
     Stops leftover Python processes, moves uncommitted work in the clone to
@@ -978,12 +993,13 @@ def reset_pod(pod_id: str, repo_dir: str = GIT_CLONE_DIR, ssh_key: str | None = 
     """
     import subprocess
     try:
-        rc = pod_exec(pod_id, reset_pod_script(repo_dir), timeout=CLONE_TIMEOUT, ssh_key=ssh_key)
+        rc = pod_exec(pod_id, reset_pod_script(repo_dir), timeout=CLONE_TIMEOUT,
+                      ssh_key=ssh_key, out_file=out_file)
     except subprocess.TimeoutExpired:
-        print(f"    TIMED OUT resetting the pod after {CLONE_TIMEOUT}s", file=sys.stderr)
+        say(f"    TIMED OUT resetting the pod after {CLONE_TIMEOUT}s", out_file, error=True)
         return False
     if rc != 0:
-        print(f"    FAILED to reset the pod (exit {rc})", file=sys.stderr)
+        say(f"    FAILED to reset the pod (exit {rc})", out_file, error=True)
         return False
     return True
 
@@ -1713,6 +1729,92 @@ def _setup_pods_parallel(
     return sorted(failed, key=lambda p: p["name"])
 
 
+def wait_and_clone_pod(
+    pod: dict,
+    git_private_key: str | None,
+    ssh_key: str | None = None,
+    reset: bool = False,
+    out_file: str | None = None,
+) -> str | None:
+    """Phase 1 for one pod: wait for it, install the git key, clone the repo.
+
+    Returns None on success, otherwise a short reason the pod was not cloned.
+    Without git_private_key the pod is only waited for and its connection
+    details printed. With reset=True, reset_pod runs before the clone.
+    Progress goes to the console, or to out_file when several pods run at once.
+    """
+    pod_id = pod["id"]
+    ready_pod = wait_for_pod(pod_id, out_file=out_file)
+    print_connection_info(ready_pod, ssh_key=ssh_key, out_file=out_file)
+
+    if not git_private_key:
+        return None
+
+    say(f"\n  Waiting for sshd on {pod_id} (image pull can take minutes)...", out_file)
+    if not wait_for_ssh(pod_id, ssh_key=ssh_key, out_file=out_file):
+        say(f"    SSH never came up within {SSH_WAIT_TIMEOUT}s; skipping clone/setup.",
+            out_file, error=True)
+        return "SSH never came up"
+    say("    SSH ready!", out_file)
+
+    save_jupyter_password(pod_id, ssh_key=ssh_key, out_file=out_file)
+    if not install_git_key(pod_id, git_private_key, ssh_key=ssh_key, out_file=out_file):
+        return "git key install failed"
+    if reset and not reset_pod(pod_id, ssh_key=ssh_key, out_file=out_file):
+        return "reset failed"
+    if not clone_repo(pod_id, ssh_key=ssh_key, out_file=out_file):
+        return "clone failed"
+    return None
+
+
+def _clone_pods_parallel(
+    pods: list[dict],
+    git_private_key: str | None,
+    ssh_key: str | None,
+    reset: bool,
+) -> dict[str, str]:
+    """Run wait_and_clone_pod on every pod at once.
+
+    Returns {pod id: why it was not cloned} for the pods that failed. Each
+    pod's output goes to its own log file, as in _setup_pods_parallel, so one
+    pod on a host that is still pulling the image no longer holds up the rest.
+    """
+    import concurrent.futures
+    import tempfile
+
+    log_dir = tempfile.mkdtemp(prefix="aisb_clone_")
+    log_paths = {p["id"]: os.path.join(log_dir, f"{p['name']}_{p['id']}.log") for p in pods}
+    print("  Per-pod logs (streaming live to disk; each holds the pod's Jupyter password):")
+    for pod in pods:
+        print(f"    {pod['name']:<18} {log_paths[pod['id']]}")
+    print(f"  Tail any of them, e.g.  tail -f {log_paths[pods[0]['id']]}", flush=True)
+
+    problems: dict[str, str] = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(pods)) as executor:
+        futures = {
+            executor.submit(wait_and_clone_pod, p, git_private_key, ssh_key=ssh_key,
+                            reset=reset, out_file=log_paths[p["id"]]): p
+            for p in pods
+        }
+        for future in concurrent.futures.as_completed(futures):
+            pod = futures[future]
+            try:
+                problem = future.result()
+            # Exception: e.g. an SSH command timed out. SystemExit: graphql()
+            # gave up on the RunPod API (it has printed why). Neither may take
+            # the other pods' results down with it.
+            except (Exception, SystemExit) as e:
+                say(f"    FAILED: {type(e).__name__}: {e}", log_paths[pod["id"]], error=True)
+                problem = f"phase 1 failed ({type(e).__name__})"
+            print(f"  finished: {pod['name']} ({pod['id']}) -- {problem or 'ok'}", flush=True)
+            if problem:
+                problems[pod["id"]] = problem
+                for line in _tail(log_paths[pod["id"]], PARALLEL_FAIL_TAIL_LINES):
+                    print(f"    {line}", end="")
+    print(f"  Logs in {log_dir}")
+    return problems
+
+
 def provision_pods(
     pods: list[dict],
     git_private_key: str | None,
@@ -1732,8 +1834,9 @@ def provision_pods(
     Safe to re-run against pods that are already partly provisioned: the clone
     step pulls instead of cloning, and setup_pod.sh is itself idempotent.
 
-    Phase 2 runs on every pod at once when there is more than one (parallel),
-    which keeps a 12-pod fleet to a few minutes instead of about an hour.
+    Both phases run on every pod at once when there is more than one
+    (parallel), which keeps a 12-pod fleet to a few minutes instead of about an
+    hour, and stops one slow-booting pod from delaying the clone on the others.
 
     With reset=True, phase 1 first runs reset_pod on each pod, for a fleet that
     is being handed over to a new day or a new pair.
@@ -1742,43 +1845,23 @@ def provision_pods(
 
     print(f"\n{'='*70}")
     print(f"  PHASE 1/2: waiting for {len(pods)} pod(s) and cloning the repo")
+    if parallel and len(pods) > 1:
+        print("  (all pods at once)")
     print(f"{'='*70}")
 
-    cloned_pods = []
-    unreachable_pods = []  # every pod listed here goes into the resume command
-    phase1_status: dict[str, str] = {}  # {pod id: why it was not cloned}
-    for pod in pods:
-        ready_pod = wait_for_pod(pod["id"])
-        print_connection_info(ready_pod, ssh_key=ssh_key)
-
-        if not git_private_key:
-            continue
-
-        print(f"\n  Waiting for sshd on {pod['id']} (image pull can take minutes)...")
-        if not wait_for_ssh(pod["id"], ssh_key=ssh_key):
-            print(
-                f"    SSH never came up within {SSH_WAIT_TIMEOUT}s; skipping clone/setup.",
-                file=sys.stderr,
-            )
-            unreachable_pods.append(pod)
-            phase1_status[pod["id"]] = "SSH never came up"
-            continue
-        print("    SSH ready!")
-
-        save_jupyter_password(pod["id"], ssh_key=ssh_key)
-        if not install_git_key(pod["id"], git_private_key, ssh_key=ssh_key):
-            unreachable_pods.append(pod)
-            phase1_status[pod["id"]] = "git key install failed"
-            continue
-        if reset and not reset_pod(pod["id"], ssh_key=ssh_key):
-            unreachable_pods.append(pod)
-            phase1_status[pod["id"]] = "reset failed"
-            continue
-        if clone_repo(pod["id"], ssh_key=ssh_key):
-            cloned_pods.append(pod)
-        else:
-            unreachable_pods.append(pod)
-            phase1_status[pod["id"]] = "clone failed"
+    # {pod id: why it was not cloned}, for the pods phase 1 failed on.
+    if parallel and len(pods) > 1:
+        phase1_status = _clone_pods_parallel(pods, git_private_key, ssh_key, reset)
+    else:
+        phase1_status = {}
+        for pod in pods:
+            problem = wait_and_clone_pod(pod, git_private_key, ssh_key=ssh_key, reset=reset)
+            if problem:
+                phase1_status[pod["id"]] = problem
+    # Every pod listed here goes into the resume command.
+    unreachable_pods = [p for p in pods if p["id"] in phase1_status]
+    # Without a git key the pods are only waited for and listed, never cloned.
+    cloned_pods = [p for p in pods if git_private_key and p["id"] not in phase1_status]
 
     # Every reachable pod is now cloned, so re-fetch and print the same listing
     # that --list produces, sorted by pod name. Doing it here means the
@@ -1858,18 +1941,26 @@ def provision_pods(
         print(f"{'='*70}", flush=True)
 
 
-def wait_for_pod(pod_id: str, timeout: int = 300) -> dict:
-    print(f"  Waiting for pod {pod_id}...", end="", flush=True)
+def wait_for_pod(pod_id: str, timeout: int = 300, out_file: str | None = None) -> dict:
+    """Poll until RunPod reports the pod's port mappings, and return the pod.
+
+    On the console this draws a line of progress dots. With out_file (several
+    pods waited for at once) it writes whole lines to that file instead.
+    """
+    live = out_file is None
+    if live:
+        print(f"  Waiting for pod {pod_id}...", end="", flush=True)
     start = time.time()
     while time.time() - start < timeout:
         pod = get_pod(pod_id)
         if pod and pod.get("runtime") and pod["runtime"].get("ports"):
             if any(p["privatePort"] == 8888 for p in pod["runtime"]["ports"]):
-                print(" running!")
+                say(" running!" if live else f"  Pod {pod_id} is running", out_file)
                 return pod
-        print(".", end="", flush=True)
+        if live:
+            print(".", end="", flush=True)
         time.sleep(5)
-    print(" timeout!")
+    say(" timeout!" if live else f"  Timed out waiting for pod {pod_id}", out_file)
     return get_pod(pod_id)
 
 
@@ -1912,7 +2003,15 @@ def derive_public_key(private_key_path: str) -> str:
     return result.stdout.strip()
 
 
-def print_connection_info(pod: dict, ssh_key: str | None = None) -> None:
+def print_connection_info(
+    pod: dict, ssh_key: str | None = None, out_file: str | None = None
+) -> None:
+    """Print a pod's Jupyter, terminal and SSH details (to out_file, if given)."""
+    say("\n".join(connection_info_lines(pod, ssh_key=ssh_key)), out_file)
+
+
+def connection_info_lines(pod: dict, ssh_key: str | None = None) -> list[str]:
+    """The lines print_connection_info prints for one pod."""
     pod_id = pod["id"]
     # A pod that is still booting has runtime: null (not an empty object), so
     # `.get("runtime", {})` still hands back None -- guard explicitly or --list
@@ -1921,24 +2020,27 @@ def print_connection_info(pod: dict, ssh_key: str | None = None) -> None:
     ssh_flags = _ssh_opts_flagstr(ssh_key or "<path-to-key>")
 
     jupyter_url = f"https://{pod_id}-8888.proxy.runpod.net"
-    print(f"\n  Pod: {pod['name']} ({pod_id})")
-    print(f"  Status: {pod.get('desiredStatus', 'unknown')}")
-    print(f"  Jupyter:  {jupyter_url}")
-    print(f"  Password: on the pod, in {JUPYTER_PASSWORD_FILE}")
-    print(f"  Terminal: https://www.runpod.io/console/pods/{pod_id}/terminal")
+    lines = [
+        f"\n  Pod: {pod['name']} ({pod_id})",
+        f"  Status: {pod.get('desiredStatus', 'unknown')}",
+        f"  Jupyter:  {jupyter_url}",
+        f"  Password: on the pod, in {JUPYTER_PASSWORD_FILE}",
+        f"  Terminal: https://www.runpod.io/console/pods/{pod_id}/terminal",
+    ]
     # A flagged host will go down and take the pod with it, so make that
     # impossible to miss in the handout listing.
     maint = pod_maintenance(pod)
     if maint:
         start, note = maint
         end = (pod.get("machine") or {}).get("maintenanceEnd") or "?"
-        print(f"  *** MAINTENANCE: host down {start} -> {end}")
+        lines.append(f"  *** MAINTENANCE: host down {start} -> {end}")
         if note:
-            print(f"      {note[:100]}")
+            lines.append(f"      {note[:100]}")
     for p in ports:
         if p["privatePort"] == 22 and p["isIpPublic"]:
-            print(f"  SSH:      ssh root@{p['ip']} -p {p['publicPort']} {ssh_flags}")
+            lines.append(f"  SSH:      ssh root@{p['ip']} -p {p['publicPort']} {ssh_flags}")
             break
+    return lines
 
 
 def pod_ssh_endpoint(pod: dict) -> tuple[str, int] | None:
@@ -2137,8 +2239,9 @@ def main():
         "--parallel",
         action=argparse.BooleanOptionalAction,
         default=True,
-        help="With more than one pod, run setup (phase 2 of creating or "
-             "--provision) and --test-solutions on all pods concurrently (the "
+        help="With more than one pod, run the clone and the setup (phases 1 and "
+             "2 of creating or --provision) and --test-solutions on all pods "
+             "concurrently (the "
              "default). Each pod's output is captured to its own log file and a "
              "summary is printed at the end (live streaming is off, since "
              "interleaved output is unreadable). Pass --no-parallel to run pods "
