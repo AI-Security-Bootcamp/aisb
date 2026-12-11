@@ -27,6 +27,7 @@ from pathlib import Path
 import re
 import secrets
 import sys
+import threading
 import time
 from typing import NamedTuple
 
@@ -347,6 +348,12 @@ def gpu_extra_setup_commands(days: list[str] | None) -> list[str] | None:
 # devel image can take the better part of ten. Budget for the cold case --
 # giving up early skips the clone and setup phases on an otherwise fine pod.
 SSH_WAIT_TIMEOUT = 900
+
+# Set when the operator presses Ctrl-C while phase 1 runs on several pods at
+# once. The worker threads check it between steps and while they wait, so they
+# stop within seconds instead of polling a pod for up to SSH_WAIT_TIMEOUT and
+# then cloning onto it after the run was meant to be over.
+STOP_REQUESTED = threading.Event()
 
 # How long to allow for the repo clone/pull. The repo is small (~50 MB .git) and
 # clones in seconds on a healthy host, but a degraded network path to GitHub can
@@ -807,14 +814,14 @@ def wait_for_ssh(
     """
     start = time.time()
     attempt = 0
-    while time.time() - start < timeout:
+    while time.time() - start < timeout and not STOP_REQUESTED.is_set():
         if pod_exec(pod_id, "true", timeout=15, ssh_key=ssh_key, quiet=True) == 0:
             return True
         attempt += 1
         # Report every ~60s so a long image pull looks like progress, not a hang.
         if attempt % 6 == 0:
             say(f"    still booting ({int(time.time() - start)}s elapsed)...", out_file)
-        time.sleep(10)
+        STOP_REQUESTED.wait(10)  # a sleep that ends early on Ctrl-C
     return False
 
 
@@ -1751,7 +1758,11 @@ def wait_and_clone_pod(
         return None
 
     say(f"\n  Waiting for sshd on {pod_id} (image pull can take minutes)...", out_file)
-    if not wait_for_ssh(pod_id, ssh_key=ssh_key, out_file=out_file):
+    ssh_up = wait_for_ssh(pod_id, ssh_key=ssh_key, out_file=out_file)
+    if STOP_REQUESTED.is_set():
+        # Ctrl-C: change nothing more on the pod, whether or not sshd came up.
+        return "interrupted"
+    if not ssh_up:
         say(f"    SSH never came up within {SSH_WAIT_TIMEOUT}s; skipping clone/setup.",
             out_file, error=True)
         return "SSH never came up"
@@ -1767,6 +1778,14 @@ def wait_and_clone_pod(
     return None
 
 
+# Lines of a pod's phase 1 log that the operator needs even when the pod
+# succeeded: its Jupyter password, and any warning.
+PHASE1_NOTABLE = ("Jupyter password", "WARNING")
+
+# How often the parallel phase 1 reports which pods it is still waiting for.
+PHASE1_HEARTBEAT = 60
+
+
 def _clone_pods_parallel(
     pods: list[dict],
     git_private_key: str | None,
@@ -1778,39 +1797,69 @@ def _clone_pods_parallel(
     Returns {pod id: why it was not cloned} for the pods that failed. Each
     pod's output goes to its own log file, as in _setup_pods_parallel, so one
     pod on a host that is still pulling the image no longer holds up the rest.
+    The console gets one line per finished pod, followed by that pod's Jupyter
+    password and warnings, or by the tail of its log if it failed.
     """
     import concurrent.futures
     import tempfile
 
     log_dir = tempfile.mkdtemp(prefix="aisb_clone_")
     log_paths = {p["id"]: os.path.join(log_dir, f"{p['name']}_{p['id']}.log") for p in pods}
-    print("  Per-pod logs (streaming live to disk; each holds the pod's Jupyter password):")
+    print("  Per-pod logs (streaming live to disk):")
     for pod in pods:
         print(f"    {pod['name']:<18} {log_paths[pod['id']]}")
     print(f"  Tail any of them, e.g.  tail -f {log_paths[pods[0]['id']]}", flush=True)
 
     problems: dict[str, str] = {}
+    STOP_REQUESTED.clear()
+    start = time.time()
     with concurrent.futures.ThreadPoolExecutor(max_workers=len(pods)) as executor:
         futures = {
             executor.submit(wait_and_clone_pod, p, git_private_key, ssh_key=ssh_key,
                             reset=reset, out_file=log_paths[p["id"]]): p
             for p in pods
         }
-        for future in concurrent.futures.as_completed(futures):
-            pod = futures[future]
-            try:
-                problem = future.result()
-            # Exception: e.g. an SSH command timed out. SystemExit: graphql()
-            # gave up on the RunPod API (it has printed why). Neither may take
-            # the other pods' results down with it.
-            except (Exception, SystemExit) as e:
-                say(f"    FAILED: {type(e).__name__}: {e}", log_paths[pod["id"]], error=True)
-                problem = f"phase 1 failed ({type(e).__name__})"
-            print(f"  finished: {pod['name']} ({pod['id']}) -- {problem or 'ok'}", flush=True)
-            if problem:
-                problems[pod["id"]] = problem
-                for line in _tail(log_paths[pod["id"]], PARALLEL_FAIL_TAIL_LINES):
-                    print(f"    {line}", end="")
+        pending = set(futures)
+        try:
+            while pending:
+                done, pending = concurrent.futures.wait(
+                    pending, timeout=PHASE1_HEARTBEAT,
+                    return_when=concurrent.futures.FIRST_COMPLETED,
+                )
+                if not done:
+                    # Nothing finished for a while (a host pulling the image
+                    # takes minutes): show that the run is alive.
+                    names = ", ".join(sorted(futures[f]["name"] for f in pending))
+                    print(f"  still waiting ({int(time.time() - start)}s elapsed): {names}",
+                          flush=True)
+                for future in done:
+                    pod = futures[future]
+                    log_path = log_paths[pod["id"]]
+                    try:
+                        problem = future.result()
+                    # Exception: e.g. an SSH command timed out. SystemExit:
+                    # graphql() gave up on the RunPod API (it has printed
+                    # why). Neither may take the other pods' results down.
+                    except (Exception, SystemExit) as e:
+                        say(f"    FAILED: {type(e).__name__}: {e}", log_path, error=True)
+                        problem = f"phase 1 failed ({type(e).__name__})"
+                    print(f"  finished: {pod['name']} ({pod['id']}) -- {problem or 'ok'}",
+                          flush=True)
+                    if problem:
+                        problems[pod["id"]] = problem
+                        lines = _tail(log_path, PARALLEL_FAIL_TAIL_LINES)
+                    else:
+                        lines = [line for line in _tail(log_path, 10**6)
+                                 if any(mark in line for mark in PHASE1_NOTABLE)]
+                    for line in lines:
+                        print(f"    {line}", end="")
+        except KeyboardInterrupt:
+            # Tell the workers to stop; leaving the `with` block then waits for
+            # them, which takes seconds: each one checks the flag between steps.
+            STOP_REQUESTED.set()
+            print("\n  Interrupted -- stopping phase 1 on the remaining pods...",
+                  file=sys.stderr, flush=True)
+            raise
     print(f"  Logs in {log_dir}")
     return problems
 
@@ -1955,7 +2004,7 @@ def wait_for_pod(pod_id: str, timeout: int = 300, out_file: str | None = None) -
     if live:
         print(f"  Waiting for pod {pod_id}...", end="", flush=True)
     start = time.time()
-    while time.time() - start < timeout:
+    while time.time() - start < timeout and not STOP_REQUESTED.is_set():
         pod = get_pod(pod_id)
         if pod and pod.get("runtime") and pod["runtime"].get("ports"):
             if any(p["privatePort"] == 8888 for p in pod["runtime"]["ports"]):
@@ -1963,8 +2012,8 @@ def wait_for_pod(pod_id: str, timeout: int = 300, out_file: str | None = None) -
                 return pod
         if live:
             print(".", end="", flush=True)
-        time.sleep(5)
-    say(" timeout!" if live else f"  Timed out waiting for pod {pod_id}", out_file)
+        STOP_REQUESTED.wait(5)  # a sleep that ends early on Ctrl-C
+    say(" timeout!" if live else f"  WARNING: timed out waiting for pod {pod_id}", out_file)
     return get_pod(pod_id)
 
 

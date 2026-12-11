@@ -200,8 +200,7 @@ List pods (with SSH/Jupyter connection strings) at any time:
 python instructor_setup/deploy_runpod.py --list --ssh-key ~/.ssh/aisb_key
 ```
 
-Each pod has its own Jupyter password, printed during provisioning (into the pod's
-phase 1 log file when several pods are provisioned at once) and saved on the
+Each pod has its own Jupyter password, printed during provisioning and saved on the
 pod in `/workspace/jupyter-password.txt` for participants to read over SSH.
 
 ### Checking the pods (`--check`)
