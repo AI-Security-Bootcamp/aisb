@@ -5,17 +5,22 @@ submit an exclusive GPU/scope job, obtain unclipped ADC samples, retain the actu
 probe scale, and associate activity with CUDA execution. It is provided
 infrastructure, not an additional participant coding exercise.
 
-The single-node Slurm cluster on each host uses partition `capture`, one `gpu` resource,
-one `scope` resource, five-minute default jobs, and a 30-minute maximum. Scope
-ownership is serialized by scheduling plus the SDK adapter's cooperative lock.
-Munge authenticates scheduler traffic; local MariaDB/slurmdbd provide `sacct`.
-The setup blocks scheduler/database control ports on non-loopback interfaces.
+The capture host is `amodo-gigabyte-4` (machine 4): an H200 NVL, an analog-only
+PicoScope 5464E, and an RCP120XS current probe at 50 mV/A on channel A.
+
+The host runs a single-node Slurm cluster with partition `capture`, one `gpu`
+resource, one `scope` resource, five-minute default jobs, and a 30-minute maximum.
+Scope ownership is serialized by scheduling plus the SDK adapter's cooperative
+lock. Munge authenticates scheduler traffic; local MariaDB/slurmdbd provide
+`sacct`. The setup blocks scheduler/database control ports on non-loopback
+interfaces.
 
 ## Provision a prepared H200/Pico host
 
 The vendor-provided NVIDIA driver, Pico `libpsospa.so`, and Python 3.14 are already
-installed. Preserve the driver and kernel. Do not reboot these hosts as part of
-provisioning; the first host has a reported SSD enumeration issue.
+installed. Preserve the driver and kernel. Do not reboot the host as part of
+provisioning: these rented hosts have had SSD enumeration problems that needed a
+provider-assisted power cycle.
 
 Install `slurm-wlm slurmdbd munge mariadb-server git rsync python3-venv nftables`.
 Clone this repo into `/home/tenant/aisb`. Create
@@ -25,11 +30,10 @@ black, and libcst. Cache `Qwen/Qwen3-0.6B` at
 `/home/tenant/experiments/pico-access/model/Qwen3-0.6B` before class. Model loading
 inside the exercise is local-only.
 
-Configure the correct probe on each host:
+Configure Slurm and the probe scale:
 
 ```bash
-sudo python3 setup/configure_host.py --probe RCP60XS   # amodo-gigabyte-5
-# Use --probe RCP120XS on amodo-gigabyte-3.
+sudo python3 setup/configure_host.py --probe RCP120XS
 ```
 
 The script derives CPU/memory topology from `slurmd -C`, declares a stable scope
@@ -43,8 +47,7 @@ described below, without administrative sudo access.
 
 ## Participant accounts
 
-Machine 4 (provisioned December 9) has `participant-1` through
-`participant-20`, with UIDs 2101–2120.
+The host has `participant-1` through `participant-20`, with UIDs 2101–2120.
 Each has a mode-0700 home, a writable source copy at `~/aisb`, and a Slurm
 association with default account `workshop`. The copies contain the exercise
 files, without the administrator's credentials or Git metadata. Existing
@@ -70,22 +73,19 @@ cd ~/aisb/6.1-side-channel-monitoring
 source /home/tenant/envs/power-inference/bin/activate
 ```
 
-The December 9 provisioning installed the `aisb-london-day0` cohort key in all
-20 accounts. Its fingerprint is
+The accounts accept the `aisb-london-day0` cohort key, fingerprint
 `SHA256:5969CZ5tIOcbBUeX+qRWWz+ppHhcVrmUltiJSCALJqc`. Anyone holding its private
 key can select any participant account; use separate keys if identities must be
 restricted to their assigned users. No participant has sudo access.
 
-The provisioning record is at `/var/lib/aisb/participants-20261009.json`; the
-source template is `/opt/aisb/participant-template-20261009`. The script keeps
-these October file names when it runs on a later date.
-See the [participant SSH instructions](../README.md#connecting-to-the-gpu-servers)
+The script writes its record to `/var/lib/aisb/participants-20261009.json` and
+copies from the template `/opt/aisb/participant-template-20261009`. See the
+[participant SSH instructions](../README.md#connecting-to-the-gpu-servers)
 for the Funnel connection example.
 
-Validation on December 9: `participant-1` and `participant-2` logged in through
-public Funnel and submitted the full exercise script at the same moment. Slurm
-ran the two jobs one after the other; both completed in 30–31 seconds, and each
-user saw only its own job in `squeue --me`.
+Before handing out access, check a participant SSH login and a short exclusive
+GPU/scope job. Two participants submitting at the same moment should run one
+after the other, and each should see only its own job in `squeue --me`.
 
 ## Acceptance test
 
@@ -114,7 +114,9 @@ above three. NVIDIA power/utilization is logged independently at a requested
 The output includes raw scope recordings, CUDA/Perfetto traces, `validation.json`,
 `analysis.npz`, `nvidia-driver.csv`, and `validation.png`. A successful script plus
 Slurm `COMPLETED` / `0:0` is the acceptance criterion. A weak or absent current
-response is a failure even if CUDA itself runs.
+response is a failure even if CUDA itself runs. A passing run takes under a minute
+and records about 1.05 billion unclipped samples at 0.4 ns, with 28 decoder-layer
+spans in the trace.
 
 `--publish /home/tenant/side-channel-data` additionally creates a separate, fresh
 viewer catalog from the profiled recording. It contains only raw samples, a
@@ -126,24 +128,24 @@ python viewer/serve.py --host HOST_TAILSCALE_IP --port 6008 \
   --traces /home/tenant/side-channel-data/traces
 ```
 
-For a persistent service on the second host, create a small NumPy environment at
-`/home/tenant/envs/pico` and install the supplied service:
+For a persistent service, create a small NumPy environment at
+`/home/tenant/envs/pico` and install the supplied service, bound to the host's
+Tailscale address:
 
 ```bash
-echo 'AISB_VIEWER_HOST=100.106.202.30' | sudo tee /etc/aisb/viewer.env
+printf 'AISB_VIEWER_HOST=%s\n' "$(tailscale ip -4)" | sudo tee /etc/aisb/viewer.env
 sudo install -m 644 setup/aisb-waveform-viewer.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now aisb-waveform-viewer
 ```
 
-The service only reads the prepared catalog and binds to the Tailscale address.
-The first host already has a viewer on port 6008; preserve it rather than
-installing a second service on that port. After publishing a new catalog, restart
-the corresponding viewer to load it.
+The service only reads the prepared catalog. After publishing a new catalog,
+restart it to load the catalog.
 
-Both probes measure nominal AC current, not total DC GPU power. The RCP60XS uses
-100 mV/A. Exact conductor coverage is still unconfirmed. Its scope has no verified
-timing calibration yet, so the merger marks it uncalibrated and the viewer says so.
+The probe measures nominal AC current, not total DC GPU power. Exact conductor
+coverage is unconfirmed. The scope has no verified timing calibration, so the
+merger marks it uncalibrated and the viewer says so. Do not copy another
+instrument's timing offset.
 
 ### Investigate a missing signal
 
@@ -171,118 +173,32 @@ count are checked against the SDK timebase and requested duration.
 
 Inspect `rms.png`, `envelope.png`, and `lag-search.png` alongside `report.json`.
 The script searches lags of ±20 seconds; the largest noise correlation alone is
-not evidence of an offset. Look for all three unequal bursts at a consistent lag,
-and compare with an identical capture on the known-working first instrument.
+not evidence of an offset. Look for all three unequal bursts at a consistent lag.
 Readiness timing bounds gross acquisition delay but does not calibrate sample zero.
 At this lower sample rate, the 30 MHz probe signal can alias: the 10 ms RMS and
 min/max bins describe the retained native samples, not all high-frequency energy
 or extrema. Raw ADC samples are retained for further inspection.
 
-### Verification on October 8, 2026
-
-Both hosts passed the eight viewer tests and executed the generated training
-reference, including the current-conversion and optimizer-update tests. Both
-produced 1.05 billion unclipped samples at 0.4 ns and a trace with 28 GPU layer
-spans. Hardware acceptance additionally requires a workload-dependent signal:
-
-| Host | Probe | Idle / active median 0.1 ms RMS | Hardware acceptance |
-| --- | --- | --- | --- |
-| amodo-gigabyte-3 | RCP120XS, 50 mV/A | 0.323 / 4.659 A | Passed; Slurm job 2, 38 seconds |
-| amodo-gigabyte-5 | RCP60XS, 100 mV/A | 0.138 / 0.142 A | Failed; Slurm job 1, 39 seconds |
-
-The second host's additional four-channel test reached 411 W in NVIDIA telemetry,
-but no channel showed a corresponding response. Physical probe power, cable, and
-conductor placement need checking. The viewer on port 6008 exposes this diagnostic
-capture as **probe check required**, with uncalibrated timing. Acceptance artifacts
-are under `/home/tenant/side-channel-runs/acceptance-20261008`; the second host's
-saved-data analysis and four-channel diagnostic are in `analysis-20261008` and
-`channels-20261008` alongside it. All validation allocations requested five minutes
-and finished in under a minute; neither queue had a remaining job.
-
-The later 60-second sweep tested the synchronization-delay hypothesis. Machine 5
-job 3 used 199.808 kS/s, reached 594 W, and returned all samples without overflow.
-Channel A stayed at 14.95 / 14.98 mV idle/active RMS of the retained samples.
-Channel B showed a small repeatable decrease during load, near the noise level;
-this does not establish probe placement or calibrated current. A ±20-second lag
-search found no delayed large channel-A response.
-
-The first machine's control succeeded at 99.968 kS/s (job 4), with channel A
-increasing from 17.68 to 152.96 mV and correlation 0.9924 at zero lag. Both scopes
-first reported completion about 60.010 seconds after `RunBlock` returned. These
-observations do not support a many-second synchronization delay. Both successful
-jobs took 68 seconds. The first machine's initial attempt failed during USB data
-download after a device disconnect; `slurmd` alone was restarted while idle to
-refresh its device registration, and the smaller transfer succeeded without a
-reboot. Raw results remain in `long-sweep-20261008-182816` on machine 5 and
-`long-sweep-control-retry-20261008-1834` on machine 3 under `side-channel-runs`.
-
-## Participant access from the US
-
-The October 8 check found roughly 500 ms to the London DERP relay, changing NAT
-mapping, and relayed connections between the instrument hosts. A direct ping from
-the second host to 1.1.1.1 was 26–78 ms. Private-LAN communication between the
-hosts failed. These are observations from that check, not a latency guarantee.
-
-First ask the provider for a routable/public address or an outbound tunnel path
-that avoids the current relay. Tailscale's [performance guide](https://tailscale.com/docs/reference/troubleshooting/poor-performance-tailnet)
-explains why direct connections generally perform better. Changing DNS or making
-the same slow backend public will not remove transatlantic round trips.
-
-Tailscale is the primary access route, with the existing Cloudflare Tunnels at
-`gpu3.aisb.dev` and `gpu5.aisb.dev` retained as backups. See
-[Cloudflare backup instructions](CLOUDFLARE.md). The backup requires client-side
-`cloudflared`; it does not need a paid website plan. The unsuccessful Spectrum
-attempt's Pro subscription is scheduled to return to Free on November 8, 2026.
-
-Latency is the priority for interactive sessions. A 40-echo sample from the
-workspace on October 8 used persistent authenticated SSH connections, with
-42-byte requests, three warmup echoes, and no PTY:
-
-| Route | Median RTT | 95th percentile |
-| --- | --- | --- |
-| Workspace to machine 3 over public Funnel | 429 ms | 563 ms |
-| Workspace to machine 5 over public Funnel | 428 ms | 529 ms |
-| Workspace to machine 3 over private Tailscale | 422 ms | 522 ms |
-| Workspace to machine 5 over private Tailscale | 424 ms | 494 ms |
-| Workspace to machine 3 over Cloudflare | 430 ms | 482 ms |
-| Workspace to machine 5 over Cloudflare | 435 ms | 525 ms |
-
-The six routes were measured concurrently after public Funnel verification.
-Funnel did not show a material median latency improvement in this sample.
-These are workspace measurements, not measurements from the US venue. In an
-earlier sample, reaching machine 5 through Cloudflare and machine 3 had a median
-of 1,069 ms. The machine 3-to-5 link used London DERP and took 419–565 ms in three Tailscale pings;
-the additional bastion hop therefore matters. Prefer separate connections to
-each machine for latency. Ordinary Internet ICMP from machine 3 to 1.1.1.1 took
-25–44 ms in a separate sample. Different protocols and destinations prevent
-attributing all SSH delay to one component, but the slow relay path deserves
-investigation rather than assuming geographic distance explains everything.
+## Participant access
 
 [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel) provides
-public access without a participant VPN client. It needs an
-OpenSSL TLS wrapper in SSH's ProxyCommand; SSH port forwarding then works
-normally. **Funnel is configured on both GPU hosts with persistent TLS port 443
-forwarding to local SSH.** The `tag:server` node-attribute rule now permits both
-hosts. **Both public routes passed authenticated SSH and viewer forwarding
-checks**, with certificate and SSH host-key verification. Public DNS records
-appeared around 23:09 UTC; some recursive resolvers retained cached empty
-answers briefly afterward. See [Funnel setup and connection commands](FUNNEL.md).
+public SSH access without a participant VPN client. It forwards TLS port 443 to
+the host's local SSH port and needs an OpenSSL TLS wrapper in SSH's ProxyCommand;
+SSH port forwarding then works normally. See
+[Funnel setup and connection commands](FUNNEL.md).
 
-Use `benchmark_ssh.py --config PATH --output results.json HOST [HOST ...]` to
-repeat the small-message measurement from the actual participant venue. SSH
-host aliases and identities belong in the supplied config file. The script
-records connection/process startup separately from steady-state echo RTT.
+The host is in the UK, so expect SSH round trips of several hundred milliseconds
+from the US. Use `benchmark_ssh.py --config PATH --output results.json HOST [HOST ...]`
+to measure small-message latency from the participant venue. SSH host aliases and
+identities belong in the supplied config file. The script records
+connection/process startup separately from steady-state echo RTT.
 
-The loopback viewer forwarders remain available independently of the chosen
-SSH transport. Forward `127.0.0.1:6008` on the selected host with `ssh -L`; keep
-Slurm and database ports private.
+The viewer can also be reached through ordinary SSH forwarding to server loopback:
+forward `127.0.0.1:6008` with `ssh -L` (the `aisb-viewer-forward` socket provides
+that endpoint). Keep Slurm and database ports private.
 
-Host the CPU-only viewer and completed data near participants in the US, with
-HTTPS and event authentication. Transfer each completed recording once, then serve
-zoom/RMS queries and trace downloads from that copy. Editing can also happen in
-a US workspace, with code synchronized and jobs submitted asynchronously to the
-UK hosts. The physical acquisition stays in Sheffield; moving the viewer and
-editing session removes repeated UK round trips from those interactions.
-Publish the small Perfetto archive first (about 6.4 MB for this run), then copy the
-2.1 GB raw waveform in the background. The viewer already supports trace-only
-catalog entries while the raw samples are unavailable.
+To cut repeated transatlantic round trips, host the CPU-only viewer and completed
+data near participants, with HTTPS and authentication. Copy each completed
+recording once: the small Perfetto archive first, then the 2.1 GB raw waveform in
+the background. The viewer supports trace-only catalog entries while the raw
+samples are unavailable.
