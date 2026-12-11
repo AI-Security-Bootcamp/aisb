@@ -9,7 +9,8 @@ viewers retain every original 0.4 ns sample.
 
 ## Conditions and observations
 
-Captured with an H200 NVL, a PicoScope 5464E, and an RCP120XS probe (50 mV/A). Each condition contains one uninterrupted 420 ms
+Captured on 2026-10-10 on machine 3, with an H200 NVL, PicoScope 5464E, and
+RCP120XS probe (50 mV/A). Each condition contains one uninterrupted 420 ms
 recording of one training cycle. Times below cover the synchronized, profiled
 phase, including host overhead; they are not kernel-only timings.
 
@@ -62,6 +63,45 @@ All captures passed backend-operation counts, expected 28-or-0 GPU branch spans,
 and gradient-presence checks. Bypassed branches received no gradients. The scope
 reported no overflow, and CUDA work fit inside each acquisition window. Unit
 tests independently check identity/gradient behavior, including skipped norms.
+
+## Reproduce on the instrument host
+
+These scripts adapt the existing instrument-host runner; they do not require
+participants to replace their exercise or training loop. Review the paths in
+the Slurm scripts before reuse. Capture directories are intentionally not
+overwritten.
+
+The recorded run used `/home/tenant/experiments/attention-ablation-20261010/`:
+
+1. Copy this directory's scripts into `src/`, create `logs/`, and use the
+   existing `power-inference` environment and local Qwen3-0.6B checkpoint.
+2. Copy `workshop/capture/capture.py` and its `probe.json` into `src/`. For this
+   host's existing managed lock file, change its lock open mode from `a` to
+   `r+` in that isolated copy. The lock must already exist with the configured
+   shared ownership/permissions. Keep the original helper directory on
+   `PYTHONPATH`, as shown in `capture.sbatch`.
+3. On this run, the system NVML library had updated ahead of the loaded NVIDIA
+   driver. `nvml-compat/` contained only the matching `libnvidia-ml.so.1` extracted
+   from the cached 595.91.07 package; the job's `LD_LIBRARY_PATH` selected it.
+   This did not replace system libraries or require a reboot. If the host's
+   library and loaded driver agree, remove that compatibility override.
+4. Run `preflight.py` for every variant inside a GPU Slurm allocation, and run
+   `test_workload.py` in the same Python environment. `AISB_ATTENTION_VARIANT`
+   selects the condition. A fresh output directory is required per run.
+5. Submit `capture.sbatch`. Its six-element array runs serially (`%1`), requesting
+   GPU and scope exclusively, with a five-minute limit per job. Actual recorded
+   jobs used about 15 seconds each. Do not acquire from the login shell.
+6. Once all capture jobs finish, run `export_results.py <experiment-root>` with
+   the existing `pico` environment. This CPU-only step produces viewer bundles,
+   validated Perfetto traces, and `comparison.json`. Exporting after acquisition
+   keeps these CPU reductions out of the measurement window.
+
+`preflight.sbatch` records the five non-baseline preflights used here; the
+efficient baseline was checked separately. `capture.sbatch` includes all six.
+The raw files are each 2.10 GB and stay outside Git. The Cloudflare
+[preparation/deployment instructions](../../viewer/cloudflare/README.md) describe
+publishing bundles with a fresh capture ID and R2 prefix. The public comparison
+page's data is in `viewer/static/attention-comparison.json`.
 
 References: PyTorch [SDPA backend selection](https://docs.pytorch.org/docs/stable/generated/torch.nn.attention.sdpa_kernel.html),
 the [SDPA tutorial](https://docs.pytorch.org/tutorials/intermediate/scaled_dot_product_attention_tutorial.html),
