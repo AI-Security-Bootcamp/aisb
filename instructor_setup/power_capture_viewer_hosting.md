@@ -1,5 +1,8 @@
 # Cloudflare archive hosting
 
+The deployment code is in `6.1-side-channel-monitoring/viewer/cloudflare/` on
+`main`; run the commands below from that directory.
+
 The public viewer is **https://waveforms.aisb.dev/**, with
 **https://aisb-waveforms.pages.dev/** as its Pages address. This hosts twelve
 archived recordings independently of the GPU servers: the original six and six
@@ -195,7 +198,7 @@ multi-gigabyte ADC files. Use a fresh object prefix for a changed dataset.
 Capture IDs are immutable: assign a new ID when replacing a recording so cached
 waveforms and downloads cannot be confused with its previous version.
 
-From this directory, after copying the generated catalog locally:
+From `6.1-side-channel-monitoring/viewer/cloudflare/`, after copying the generated catalog locally:
 
 ```bash
 python build.py --catalog /path/to/export/catalog.json

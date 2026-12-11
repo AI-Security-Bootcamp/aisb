@@ -4,13 +4,12 @@ This guide sets up the capture host `amodo-gigabyte-4` and its waveform/Perfetto
 viewer for [Section 6.1](../6.1-side-channel-monitoring/README.md). Run workstation
 commands locally and server commands as `tenant`; use `sudo` only where shown.
 
-The exercise and capture code participants use is in
-`6.1-side-channel-monitoring/` on `main`. The host setup scripts, systemd units,
-and diagnostics are in [`power_capture/`](power_capture/) on `aisb-instructor`,
-which participant copies leave out. The same folder holds the
-[hosted viewer's deployment](power_capture/viewer_hosting/README.md), the
-[viewer code conventions](power_capture/viewer_maintenance.md), and the
-[attention-ablation capture scripts](power_capture/attention_ablation/README.md)
+All code is in `6.1-side-channel-monitoring/` on `main`: the exercise, and in
+`setup/` the host scripts, systemd units, and diagnostics. The instructions for
+using them are here on `aisb-instructor`, together with the
+[hosted viewer's deployment](power_capture_viewer_hosting.md), the
+[viewer code conventions](power_capture_viewer_maintenance.md), and
+[how to re-run the attention-ablation captures](power_capture_attention_ablation.md)
 behind the hosted attention comparison.
 
 ## Hardware, access, and expected result
@@ -144,7 +143,7 @@ configuration: they can change.
 
 From the US, expect SSH round trips of several hundred milliseconds. To measure
 them from the participant venue, run
-`power_capture/benchmark_ssh.py --config ~/.ssh/config --output latency.json HOST`
+`6.1-side-channel-monitoring/setup/benchmark_ssh.py --config ~/.ssh/config --output latency.json HOST`
 on a workstation. It records connection startup separately from steady-state
 echo latency; avoid bulk transfers while it runs.
 
@@ -156,22 +155,17 @@ a GitHub private key on the capture host:
 
 ```bash
 set -o pipefail
-git fetch origin main aisb-instructor
-# The exercise and capture code, from main.
+git fetch origin main
 git archive --format=tar origin/main -- \
   6.1-side-channel-monitoring 6.2-swarm-analysis aisb_utils build-instructions.sh \
   .gitignore CLAUDE.md AGENTS.md |
   ssh -i ~/.ssh/aisb_capture -o IdentitiesOnly=yes tenant@100.115.194.124 \
-    'mkdir -p /home/tenant/aisb && tar -xf - -C /home/tenant/aisb'
-# The host setup scripts, from aisb-instructor.
-git archive --format=tar origin/aisb-instructor -- instructor_setup/power_capture |
-  ssh -i ~/.ssh/aisb_capture -o IdentitiesOnly=yes tenant@100.115.194.124 \
-    'tar -xf - -C /home/tenant/aisb && git -C /home/tenant/aisb init'
+    'mkdir -p /home/tenant/aisb && tar -xf - -C /home/tenant/aisb && git -C /home/tenant/aisb init'
 ```
 
 This creates a source snapshot with a local Git directory, which the participant
 provisioner uses to enumerate files; it is not a clone with an upstream remote.
-The provisioner leaves `instructor_setup/` out of participant copies.
+An existing authorized clone of the updated `main` at the same path also works.
 Keep `aisb_utils` and `build-instructions.sh`: the exercise's generated reference
 depends on them. For an existing installation, preserve local edits and captured
 data before updating its source.
@@ -227,8 +221,8 @@ Keep model downloads and package installation outside Slurm allocations.
 On a dedicated instrument host with no active jobs:
 
 ```bash
-cd /home/tenant/aisb
-sudo python3 instructor_setup/power_capture/configure_host.py --probe RCP120XS
+cd /home/tenant/aisb/6.1-side-channel-monitoring
+sudo python3 setup/configure_host.py --probe RCP120XS
 sinfo -o '%N %P %t %G %l'
 cat /etc/aisb/probe.json
 ls -l /dev/aisb-scope
@@ -286,7 +280,7 @@ source /home/tenant/envs/power-inference/bin/activate
 export HF_HUB_OFFLINE=1
 export MPLCONFIGDIR=/home/tenant/.cache/matplotlib
 cd /home/tenant/aisb/6.1-side-channel-monitoring
-python -u /home/tenant/aisb/instructor_setup/power_capture/validate_hardware.py \
+python -u setup/validate_hardware.py \
   --output "$AISB_RUN_DIR" --publish "$AISB_PUBLISH_DIR"
 SBATCH
 
@@ -330,7 +324,7 @@ cd /home/tenant/aisb/6.1-side-channel-monitoring
 AISB_VIEWER_IP=$(tailscale ip -4)
 printf 'AISB_VIEWER_HOST=%s\n' "$AISB_VIEWER_IP" |
   sudo tee /etc/aisb/viewer.env >/dev/null
-sudo install -m 644 ../instructor_setup/power_capture/aisb-waveform-viewer.service /etc/systemd/system/
+sudo install -m 644 setup/aisb-waveform-viewer.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now aisb-waveform-viewer
 ```
@@ -356,8 +350,8 @@ To support ordinary SSH forwarding to server loopback as well:
 ```bash
 printf 'AISB_VIEWER_UPSTREAM=%s:6008\n' "$AISB_VIEWER_IP" |
   sudo tee /etc/aisb/viewer-forward.env >/dev/null
-sudo install -m 644 ../instructor_setup/power_capture/aisb-viewer-forward.socket \
-  ../instructor_setup/power_capture/aisb-viewer-forward.service /etc/systemd/system/
+sudo install -m 644 setup/aisb-viewer-forward.socket \
+  setup/aisb-viewer-forward.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now aisb-viewer-forward.socket
 curl --fail http://127.0.0.1:6008/api/catalog
@@ -403,15 +397,15 @@ intended cohort public key installed at a local path on the server, and no
 active capture jobs:
 
 ```bash
-cd /home/tenant/aisb
-sudo python3 instructor_setup/power_capture/provision_participants.py --public-key /path/to/participants.pub
+cd /home/tenant/aisb/6.1-side-channel-monitoring
+sudo python3 setup/provision_participants.py --public-key /path/to/participants.pub
 ```
 
 The script writes its record to `/var/lib/aisb/participants-20261009.json` and
 copies from the template `/opt/aisb/participant-template-20261009`; these file
 names are fixed in the script.
 
-The script runs only on `amodo-gigabyte-4`. It creates `participant-1` through
+The script refuses to run on a host outside its allowlist. It creates `participant-1` through
 `participant-20`, copies the exercise source without instructor setup files or
 credentials, grants access to the shared environment/model, and adds Slurm
 associations. It preserves existing participant workspaces and does not grant
@@ -543,7 +537,7 @@ connection, then the raw `.npy` files for full resolution.
 Run these from `/home/tenant/aisb/6.1-side-channel-monitoring`, each in an
 exclusive job with `--gres=gpu:1,scope:1` like the acceptance test.
 
-`../instructor_setup/power_capture/diagnose_channels.py --output NEW-DIRECTORY`
+`setup/diagnose_channels.py --output NEW-DIRECTORY`
 records all four channels during four short GPU load pulses. It writes the raw
 ADC array, a plot in millivolts, and NVIDIA driver readings; using volts avoids
 assuming which channel has the probe. If no channel responds, check
@@ -557,7 +551,7 @@ To plot an already captured acceptance run without another GPU job, pass
 status 1. Publication does not mean the hardware passed.
 
 For a suspected multi-second synchronization error, run
-`../instructor_setup/power_capture/long_sweep.py --output NEW-DIRECTORY`. It
+`setup/long_sweep.py --output NEW-DIRECTORY`. It
 captures all four channels for 60 seconds at about 5 µs intervals: 10 seconds
 idle, unequal 2/4/6-second GPU bursts with 5-second gaps, and 28 seconds of
 trailing idle. It records both NVIDIA power APIs, utilization, host clock

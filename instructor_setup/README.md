@@ -16,8 +16,7 @@ Slurm, probe validation, and the waveform/Perfetto viewer.
 | `install_vscode_extensions.sh` | `aisb_utils/` | the pod or VM | Pre-install the VS Code *server* extensions (Python, Pylance, Jupyter) so Remote-SSH works on first connect |
 | `deploy_gcp.py` | `instructor_setup/` | your laptop | Create, check, replace, test, and delete the Day 2 GCP VMs |
 | `gcp_vm_setup.sh` | `instructor_setup/` | each GCP VM, at boot | Everything a Day 2 VM needs; reports progress back to `deploy_gcp.py` |
-| `configure_host.py`, `provision_participants.py`, `validate_hardware.py` | `instructor_setup/power_capture/` | the 6.1 capture host | Configure Slurm and the probe, create the participant accounts, and run the acceptance test; see the [power-capture guide](power_capture_setup.md) |
-| `viewer_hosting/` | `instructor_setup/power_capture/` | your laptop | Build and deploy the hosted waveform viewer at waveforms.aisb.dev |
+| `configure_host.py`, `provision_participants.py`, `validate_hardware.py` | `6.1-side-channel-monitoring/setup/` | the 6.1 capture host | Configure Slurm and the probe, create the participant accounts, and run the acceptance test; see the [power-capture guide](power_capture_setup.md) |
 
 See [3.1-tokenization/setup/README.md](../3.1-tokenization/setup/README.md) for how the
 pod-side scripts fit together and which invariants they depend on.
