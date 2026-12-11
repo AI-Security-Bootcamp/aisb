@@ -1,9 +1,12 @@
 % Day 6 intro talk: Infrastructure Security
-% ~20 minutes, ~14 slides. Speaker notes in \note{} (build with
+% ~20 minutes, 15 slides. Speaker notes in \note{} (build with
 % \setbeameroption{show notes on second screen} or show notes, if wanted).
 %
-% Goal: give the background people need and frame the two labs,
-% without telling them what they will find.
+% Purpose: get participants ready for today's labs. Give the background
+% they need, a threat model to hang the work on, and the logistics.
+% AI verification and compute governance have their own talk; this one
+% only nods to them.
+%
 % Things deliberately NOT on the slides (they are the labs' payoff):
 %   - what the probe can and cannot see (AC vs DC, return-path cancellation)
 %   - which model structure is visible in the waveform (layers, batch size)
@@ -19,6 +22,9 @@
 
 \usepackage{graphicx}
 \graphicspath{{../6.1-side-channel-monitoring/resources/}}
+
+% CONFIRM before presenting: number of pairs sharing the one scope.
+\newcommand{\npairs}{Twelve}
 
 \title{Day 6: Watching the infrastructure}
 \subtitle{What the hardware leaks, and what the agents left behind}
@@ -41,17 +47,15 @@
 \begin{frame}{Some situations}
   \begin{itemize}
     \item<1-> You rent 8 GPUs from a cloud provider.
-    \item<2-> Two governments agree to cap the size of training runs.
-    \item<3-> A lab's weights are secret. The power cable isn't.
-    \item<4-> An agent's transcript runs to over a thousand pages.
-    \item<5-> Agents left over 14,000 edits across public wikis.
+    \item<2-> A lab's weights are secret. The power cable isn't.
+    \item<3-> An agent's transcript runs to over a thousand pages.
+    \item<4-> Agents left over 14,000 edits across public wikis.
   \end{itemize}
   \note{
-    One question per click. Take one or two answers each, move on.
+    One question per click. One or two answers each, then move on. Keep this under 4 minutes.
     \begin{itemize}
-      \item Rent GPUs: what can the provider tell about what you're running?
-      \item Treaty: how would either side check, without seeing the code?
-      \item Power cable: what would you want to learn from it, and how close would you need to get?
+      \item Rent GPUs: what can the provider tell about what you're running, without logging into your box?
+      \item Power cable: what would you want to learn from it? How close would you need to get?
       \item Transcript: who reads it? How long would that take?
       \item Wikis: where would you even start?
     \end{itemize}
@@ -60,35 +64,36 @@
 
 % ---------------------------------------------------------------------------
 % Visual to talk over while introducing the day aloud.
-\begin{frame}{From the wall socket to the transistor}
+\begin{frame}{From the wall socket to the chip}
   \centering
   \includegraphics[height=0.75\textheight]{ti-traditional-server-power.png}
   \note{
     \begin{itemize}
       \item Talk over this; introduce the day aloud.
-      \item Days 1--5 were mostly about the model: its inputs, weights, training.
-      \item Today it's the stuff around the model: the hardware it runs on, and the logs it leaves.
-      \item Two questions, one per lab: what can an observer learn from physics? And once something has happened, how do you work out what?
-      \item Point at the chain: mains, PSU, 12\,V, regulators, sub-1\,V at the chip. Every stage is somewhere you could clip a probe on.
+      \item Days 1--5 were mostly about the model: inputs, weights, training.
+      \item Today is the stuff around the model: the hardware it runs on, and the records it leaves.
+      \item Two labs, two questions. What can an observer learn from physics? And once something has happened, how do you work out what?
+      \item Point at the chain: mains, PSU, 12\,V, regulators, sub-1\,V at the chip. Every stage is a place you could clip a probe on.
       \item Don't say yet what you can see at which stage. That's the first exercise.
     \end{itemize}
   }
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{Why this matters for catastrophic risk}
+\begin{frame}{The day}
   \begin{itemize}
-    \item Compute is the most physical, most countable input to frontier AI
-    \item Verifying what compute was used for, without trusting the operator
-    \item Leaks the operator didn't intend: architecture, workload, secrets
-    \item Agents acting at a scale no human team reads in real time
+    \item 6.1 Power side channels \hfill 2\,h, needs the scope
+    \item 6.2 Agent transcript \hfill 60--90\,min, no GPU
+    \item 6.2 Wiki communications \hfill 60--90\,min, no GPU
   \end{itemize}
+  \vfill
+  Half the room starts on 6.2.
   \note{
     \begin{itemize}
-      \item Compute governance proposals (export controls, reporting thresholds, hardware-enabled mechanisms) all need someone to check what chips are doing.
-      \item A side channel is an attack when someone else holds the probe, and a verification tool when an inspector does. Same physics. They'll see both today.
-      \item The agent side: if something goes wrong with many agents at once, the post-mortem has to be done by machines too. The question is how much you can trust that.
-      \item Optional: mention tomorrow (7.2, 7.3) goes further down the stack: container escapes, GPU RowHammer.
+      \item One scope, \npairs{} pairs. If everyone starts 6.1 at once, the queue eats the morning.
+      \item Split the room now: odd pairs start 6.1, even pairs start 6.2, swap after lunch. (Adjust to your schedule.)
+      \item The two 6.2 exercises are independent. Do either first.
+      \item All three run on the shared GPU server over SSH. SSH config is in the 6.1 README. If you haven't set it up, do it during the break, not during your scope slot.
     \end{itemize}
   }
 \end{frame}
@@ -102,9 +107,27 @@
   \note{
     \begin{itemize}
       \item Two hours, in pairs, on real hardware.
-      \item They train a small open model for one step and record the current while it happens.
+      \item They train a small open model for one step and record the current while it runs.
       \item Then they line the recording up against a profiler trace and see how much of the model they can read off it.
       \item Don't say what they'll recover.
+    \end{itemize}
+  }
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Who holds the probe?}
+  \begin{itemize}
+    \item The cloud provider
+    \item A neighbour on the same power feed
+    \item An insider with a screwdriver
+    \item An inspector, by agreement
+  \end{itemize}
+  \note{
+    \begin{itemize}
+      \item Ask: for each one, where can they physically measure, and what are they after?
+      \item Provider: owns the PDUs and the BMC already. Neighbour: only an aggregate feed. Insider: can get right up to the card. Inspector: invited in, but the operator chooses what runs while they watch.
+      \item The last one is the verification use. There's a separate talk on that, so one sentence here: same physics, different person holding the probe.
+      \item Keep these in mind during the lab. Our probe sits closer than most of them would get, so ask yourself how much would survive further upstream.
     \end{itemize}
   }
 \end{frame}
@@ -113,32 +136,34 @@
 \begin{frame}{The setup}
   \begin{itemize}
     \item One GPU server
-    \item A Rogowski coil around the GPU's supply cable
+    \item A Rogowski coil around a supply cable
     \item An oscilloscope: 2.5 billion samples a second
     \item A 0.42\,s recording is 2.1\,GB
   \end{itemize}
   \note{
     \begin{itemize}
-      \item Rogowski coil: flexible loop, clips around a conductor, no need to cut anything. Explain how it works in one sentence (changing current, induced voltage, integrator). Don't say what that implies for what it measures; they find out in 6.1.1.
-      \item Scope digitises the probe's voltage into integer ADC counts. Converting back to amps is their first function.
-      \item 2.1\,GB: they'll need to delete old runs. Shared disk.
+      \item Rogowski coil: a flexible loop that closes around a conductor. Nothing gets cut or spliced. One sentence on how it works: changing current, induced voltage, integrator. Don't say what that implies; they find out in 6.1.1.
+      \item The scope turns the probe's voltage into integer ADC counts. Converting back to amps is their first function.
+      \item 2.1\,GB: delete old runs. The disk is shared.
     \end{itemize}
   }
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{Background you'll need}
+\begin{frame}{What you should already have}
   \begin{itemize}
-    \item Sample rate is not bandwidth
-    \item What happens in one training step: forward, backward, optimizer
-    \item The CPU and the GPU are not on the same schedule
+    \item One training step from memory
+    \item What a batch, forward and backward pass do to the GPU
+    \item The two hardware primers in the README
   \end{itemize}
+  \vfill
+  And one to think about: when your Python line returns, is the GPU done?
   \note{
-    Checks against the README prerequisites. Ask the room:
+    These match the 6.1 README prerequisites. Quick hands-up check.
     \begin{itemize}
-      \item Sample rate vs bandwidth: if the scope samples at 2.5\,GS/s and the probe tops out at 30\,MHz, what's the fastest event you can see? (Tek primer in the reading.)
-      \item Training step: can everyone write \texttt{zero\_grad}, forward, loss, \texttt{backward}, \texttt{step} from memory? If not, the PyTorch optimisation-loop page is linked.
-      \item CPU/GPU: just plant it. ``When your Python line returns, is the GPU done?'' Don't answer. It's the crux of 6.1.3.
+      \item Training step: \texttt{zero\_grad}, forward, loss, \texttt{backward}, \texttt{step}. If anyone hesitates, the PyTorch optimisation-loop page is linked.
+      \item Primers: TI on server power delivery, Tektronix on oscilloscope basics. If they skipped them, read the scope one first; sample rate vs bandwidth matters in the first hour.
+      \item The Python question: don't answer it. It's the crux of 6.1.3.
     \end{itemize}
   }
 \end{frame}
@@ -150,38 +175,36 @@
     \item Record one training step
     \item Record it again with a profiler running
     \item Put both on one timeline
-    \item Read the model off the waveform
+    \item Make one claim about the model from the waveform alone
   \end{enumerate}
   \note{
     \begin{itemize}
-      \item The profiler trace is the answer key. The waveform is what an attacker or inspector would have.
-      \item Step 5 deliberately vague. Let them decide what ``read'' means.
-      \item Tell them to annotate their guesses on the plot \emph{before} they look at the profiler. Otherwise they'll only ever see what the profiler told them was there.
+      \item The profiler trace is the answer key. The waveform is all the people on the previous slide would have.
+      \item Step 5 is the deliverable: a claim and the evidence for it. Let them decide what to claim.
+      \item Mark your guesses on the overview plot \emph{before} you open the profiler trace. Otherwise you only ever see what the profiler told you was there.
     \end{itemize}
   }
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{Logistics}
+\begin{frame}{Rules for the scope}
   \begin{itemize}
-    \item One oscilloscope. Twelve pairs.
-    \item Everything goes through Slurm: \texttt{sbatch}, \texttt{squeue}, \texttt{sacct}
+    \item Everything goes through Slurm
     \item Never run the script directly
-    \item No access? Pre-captured traces are linked in the README
+    \item One job per pair at a time
+    \item No access? Pre-captured traces are in the README
   \end{itemize}
   \note{
     \begin{itemize}
-      \item Check the pair count and update the line.
-      \item Running outside Slurm overlaps someone else's recording and quietly ruins it. Both of you get nonsense and neither knows why.
-      \item One job pending per pair at a time. \texttt{sbatch} saves the command, not the file, so don't edit while queued.
-      \item SSH config is in the 6.1 README. Do it now if you haven't.
-      \item Viewer: ui.perfetto.dev for traces; waveforms.aisb.dev for the prepared recordings.
+      \item Running outside Slurm overlaps another pair's recording and quietly ruins it. Both pairs get nonsense and neither knows why. That includes the VS Code Run button.
+      \item \texttt{sbatch} saves the command, not a copy of the file. Don't edit the script while your job is queued.
+      \item Viewers: ui.perfetto.dev for traces; waveforms.aisb.dev for the prepared recordings.
     \end{itemize}
   }
 \end{frame}
 
 % ===========================================================================
-\section{6.2 Swarm incident response}
+\section{6.2 Agent incident response}
 
 \begin{frame}{6.2: After the incident}
   \centering
@@ -189,26 +212,27 @@
   \Large What did they do, and why?
   \note{
     \begin{itemize}
-      \item Two independent exercises, 60--90 min each. Pick an order; either works on its own.
-      \item Transcript: one Claude agent, reasoning plus tool calls plus results.
-      \item Wiki: public edits from collusion.wiki. Only what agents posted; no private messages.
-      \item Both are real published datasets. Don't summarise the incidents; reading the reports is the last step of each exercise.
+      \item Transcript: one Claude agent's reasoning, tool calls and results.
+      \item Wiki: public edits from collusion.wiki. Only what the agents posted; no private channels.
+      \item Both are real, published datasets. Don't summarise the incidents. Reading the published reports is the last step of each exercise, and comparing against them is the point.
+      \item Required reading: the methodology appendix of METR's OpenAI / Hugging Face investigation, and Chase's agent incident response playbook. Both linked in the 6.2 README.
     \end{itemize}
   }
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{It's log triage}
+\begin{frame}{Not quite log triage}
   \begin{itemize}
-    \item The logs are in English
-    \item The actor narrates what it's doing
-    \item There are far too many of them
+    \item The subject explains itself as it goes
+    \item There's far too much to read
+    \item Your triage tool is the same kind of system you're investigating
   \end{itemize}
   \note{
     \begin{itemize}
-      \item The one nod to their day job: they've all done IR on logs too big to read.
-      \item Narration: the agent writes down its reasoning. Leave hanging whether that's the real reason. They decide in 6.2.5.
-      \item Too many: one transcript is 1000+ pages; the wiki is 14,000+ edits. So: use LLMs to read, humans to check.
+      \item The one nod to their day job. Everyone here has done IR on more logs than they could read.
+      \item Explains itself: the agent writes down its reasoning. Leave open whether that's the real reason. They decide in the reconstruction step.
+      \item Too much: one transcript is over a thousand pages; the wiki is over 14,000 edits. So LLMs do the reading and humans do the checking.
+      \item Same kind of system: leave it there. Let them think about what that implies.
     \end{itemize}
   }
 \end{frame}
@@ -220,30 +244,15 @@
     \item Summarise chunks into activities
     \item Merge activities into a codebook
     \item Label every record
-    \item Go back to the evidence and tell the story
+    \item Go back to the evidence and tell three stories
   \end{enumerate}
   \note{
     \begin{itemize}
-      \item A simplified version of METR's method in their OpenAI / Hugging Face incident write-up. The methodology appendix is required reading.
+      \item A simplified version of METR's method.
       \item Step 1 isn't optional. Ten minutes by hand gives you something to check the model against.
-      \item Codebook: same idea as qualitative coding in social science. Flat labels, definitions, exclusions, plus \texttt{other} and \texttt{insufficient\_context} as escape hatches.
-      \item Every claim carries record IDs. If a label can't point at evidence, it doesn't count.
-    \end{itemize}
-  }
-\end{frame}
-
-% ---------------------------------------------------------------------------
-\begin{frame}{Keep in mind}
-  \begin{itemize}
-    \item What does a summary drop?
-    \item Who checks the classifier?
-    \item What isn't in the data at all?
-  \end{itemize}
-  \note{
-    Questions only; don't answer them. They come back in the reconstruction step.
-    \begin{itemize}
-      \item Practical: calls are cached, run in parallel, and cost real money. The progress bar shows spend. Try prompts on one chunk before running the lot.
-      \item No GPU needed; runs on the same server over SSH, outside Slurm.
+      \item Codebook: qualitative coding, as in the social sciences. Flat labels with definitions and exclusions, plus \texttt{other} and \texttt{insufficient\_context} as escape hatches.
+      \item Every claim carries record IDs. A story that can't point at records doesn't count.
+      \item Calls are cached and cost real money. Try a prompt on one chunk before you run the lot. The progress bar shows spend.
     \end{itemize}
   }
 \end{frame}
@@ -254,17 +263,17 @@
   \begin{enumerate}
     \item What does an idle GPU look like on this probe?
     \item Which part of a training step is loudest?
-    \item What will the agents turn out to have been doing?
+    \item Will the agent's stated reasoning explain what it did?
   \end{enumerate}
   \vfill
   \centering
-  Check your answers at the end of the day.
+  We'll check at the end of the day.
   \note{
     \begin{itemize}
       \item Pairs write these on paper now. One minute.
-      \item Collect a few guesses for (2) aloud; no comment on who's right.
-      \item Optional: revisit at the end-of-day wrap-up and see who was furthest off.
-      \item Then: SSH in, first idle capture. Go.
+      \item Take a few guesses for (2) aloud. Don't say who's right.
+      \item At the wrap-up, read some back.
+      \item Then: 6.1 pairs, submit your idle capture. 6.2 pairs, open the transcript.
     \end{itemize}
   }
 \end{frame}
