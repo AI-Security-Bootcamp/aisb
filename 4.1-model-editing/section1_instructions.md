@@ -8,7 +8,8 @@ LoRA-based safety-removal exercise for comparison. Each exercise demonstrates
 a distinct class of attack on a deployed model and what it looks like end-to-end.
 
 At the bootcamp, use the prepared GPU machine and the
-[Day 0 connection guide](../day0-setup/README.md#connecting-to-your-runpod-machine).
+[Day 0 connection guide](../day0-setup/README.md#connecting-to-your-runpod-machine),
+and open the folder `/workspace/aisb` in VS Code.
 For your own GPU host, see the [self-study setup](../README.md#self-study).
 
 **Hugging Face token.** Optional Section 4.4 uses a gated model
