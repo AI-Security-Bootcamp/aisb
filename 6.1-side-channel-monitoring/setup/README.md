@@ -5,7 +5,7 @@ submit an exclusive GPU/scope job, obtain unclipped ADC samples, retain the actu
 probe scale, and associate activity with CUDA execution. It is provided
 infrastructure, not an additional participant coding exercise.
 
-The two independent Slurm clusters use partition `capture`, one `gpu` resource,
+The independent, single-node Slurm clusters use partition `capture`, one `gpu` resource,
 one `scope` resource, five-minute default jobs, and a 30-minute maximum. Scope
 ownership is serialized by scheduling plus the SDK adapter's cooperative lock.
 Munge authenticates scheduler traffic; local MariaDB/slurmdbd provide `sacct`.
@@ -43,7 +43,8 @@ described below, without administrative sudo access.
 
 ## Participant accounts
 
-Both hosts have `participant-1` through `participant-20`, with UIDs 2101–2120.
+Machines 3 and 5 (provisioned October 9) and machine 4 (provisioned
+December 9) have `participant-1` through `participant-20`, with UIDs 2101–2120.
 Each has a mode-0700 home, a writable source copy at `~/aisb`, and a Slurm
 association with default account `workshop`. The copies contain the exercise
 files, without the administrator's credentials or Git metadata. Existing
@@ -76,9 +77,10 @@ key can select any participant account; use separate keys if identities must be
 restricted to their assigned users. No participant has sudo access.
 
 Provisioning records are at `/var/lib/aisb/participants-20261009.json` on each
-host; the source template is `/opt/aisb/participant-template-20261009`.
+host; the source template is `/opt/aisb/participant-template-20261009`. The
+script keeps that October file name when it runs on a later date.
 See the [participant SSH instructions](../README.md#connecting-to-the-gpu-servers)
-for Funnel and Cloudflare connection examples.
+for the Funnel connection example.
 
 Validation on October 9 authenticated all 40 logins through public Funnel and
 completed one Slurm job per login (`COMPLETED`, exit `0:0`). Each job checked its
