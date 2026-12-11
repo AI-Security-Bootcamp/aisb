@@ -19,7 +19,7 @@
 # Shared by every host a participant connects to: RunPod pods run it from
 # 3.1-tokenization/setup/setup_pod.sh or instructor_setup/deploy_runpod.py, GCP
 # VMs from instructor_setup/gcp_vm_setup.sh, and the Day 6 server from
-# instructor_setup/power_capture/provision_participants.py.
+# 6.1-side-channel-monitoring/setup/provision_participants.py.
 #
 # Usage:
 #   install_vscode_extensions.sh            install for the user running it
