@@ -3,7 +3,7 @@
 Instructor workflow for provisioning RunPod pods for the bootcamp. Day 2 runs
 on GCP VMs instead; see [GCP VMs (Day 2)](#gcp-vms-day-2).
 
-For Day 6.1's dedicated H200/PicoScope machine, use the
+For Day 6.1's dedicated H200/PicoScope machines, use the
 [power-capture host setup guide](power_capture_setup.md), including SSH/Tailscale,
 Slurm, probe validation, and the waveform/Perfetto viewer.
 
@@ -16,7 +16,6 @@ Slurm, probe validation, and the waveform/Perfetto viewer.
 | `install_vscode_extensions.sh` | `aisb_utils/` | the pod or VM | Pre-install the VS Code *server* extensions (Python, Pylance, Jupyter) so Remote-SSH works on first connect |
 | `deploy_gcp.py` | `instructor_setup/` | your laptop | Create, check, replace, test, and delete the Day 2 GCP VMs |
 | `gcp_vm_setup.sh` | `instructor_setup/` | each GCP VM, at boot | Everything a Day 2 VM needs; reports progress back to `deploy_gcp.py` |
-| `configure_host.py`, `provision_participants.py`, `validate_hardware.py` | `6.1-side-channel-monitoring/setup/` | the 6.1 capture host | Configure Slurm and the probe, create the participant accounts, and run the acceptance test; see the [power-capture guide](power_capture_setup.md) |
 
 See [3.1-tokenization/setup/README.md](../3.1-tokenization/setup/README.md) for how the
 pod-side scripts fit together and which invariants they depend on.

@@ -1,16 +1,11 @@
 # H200 and PicoScope setup for the power side-channel lab
 
-This guide sets up the capture host `amodo-gigabyte-4` and its waveform/Perfetto
-viewer for [Section 6.1](../6.1-side-channel-monitoring/README.md). Run workstation
-commands locally and server commands as `tenant`; use `sudo` only where shown.
+This guide restores the capture host and waveform/Perfetto viewer for
+[Section 6.1](../6.1-side-channel-monitoring/README.md) on `amodo-gigabyte-4`. Run workstation commands
+locally and server commands as `tenant`; use `sudo` only where shown.
 
-All code is in `6.1-side-channel-monitoring/` on `main`: the exercise, and in
-`setup/` the host scripts, systemd units, and diagnostics. The instructions for
-using them are here on `aisb-instructor`, together with the
-[hosted viewer's deployment](power_capture_viewer_hosting.md), the
-[viewer code conventions](power_capture_viewer_maintenance.md), and
-[how to re-run the attention-ablation captures](power_capture_attention_ablation.md)
-behind the hosted attention comparison.
+Capture/runtime code lives on `main`; this instructor guide lives on
+`aisb-instructor`.
 
 ## Hardware, access, and expected result
 
@@ -29,12 +24,12 @@ behind the hosted attention comparison.
 The provider supplied the GPU driver, native PicoSDK, Python, and Tailscale.
 If those are missing, resolve that prerequisite before following this guide.
 Preserve the supplied driver and kernel. **Do not reboot as part of setup**:
-these rented hosts have had SSD enumeration problems that needed a
+these rented hosts have previously had SSD enumeration problems requiring a
 provider-assisted power cycle.
 
-Confirm the probe model and conductor placement physically: each model has its
-own scale (the RCP60XS is **100 mV/A**), and `configure_host.py` records the
-one you name. These probes measure an AC-current component; their output is not total GPU
+Confirm the probe model and conductor placement physically. Each probe model has
+its own scale (the RCP60XS is **100 mV/A**), so name the installed one.
+These probes measure an AC-current component; their output is not total GPU
 DC power. A different scope also needs its own timing calibration.
 
 The end state has two separate parts:
@@ -92,35 +87,15 @@ is needed for the direct SSH route.
 
 ### Optional public SSH through Tailscale Funnel
 
-Participants connect this way, and it also serves an instructor who has not
-joined the tailnet. A tailnet administrator first grants the server Funnel
-capability: in the [tailnet policy editor](https://login.tailscale.com/admin/acls/file),
-merge this object into the `nodeAttrs` array (create the array if it is missing),
-keeping its other entries:
-
-```json
-{
-  "target": ["tag:server"],
-  "attr": ["funnel"]
-}
-```
-
-This grants Funnel to every device tagged `tag:server`. To limit it to this host,
-Tailscale also accepts
-[IP addresses as node-attribute targets](https://tailscale.com/docs/reference/targets-and-selectors#ip-address).
-Then, on the server:
+Use this when an instructor or participant needs access without joining the
+tailnet. The tailnet administrator must enable Funnel for the server; the
+[Funnel runbook](../6.1-side-channel-monitoring/setup/FUNNEL.md) covers that policy.
+On the server:
 
 ```bash
 sudo tailscale funnel --bg --tls-terminated-tcp=443 tcp://127.0.0.1:22
 tailscale funnel status
 ```
-
-If the command prints an enablement URL, complete that administrator step first.
-Use `--tls-terminated-tcp`, not raw `--tcp`: the public side must speak TLS, and
-the SSH server speaks SSH. Do not enable Proxy Protocol for the unmodified SSH
-server. No reboot or SSH daemon change is needed. To remove the mapping, run
-`sudo tailscale funnel --tls-terminated-tcp=443 off`; avoid `funnel reset` if other
-mappings exist.
 
 On a normal workstation outside the tailnet, wrap SSH in TLS:
 
@@ -134,18 +109,6 @@ Verify the SSH host-key fingerprint with the operator on first connection. Funne
 changes the transport, not SSH authentication. HTTP-only outbound proxies may
 reject this TLS-wrapped SSH stream; use the authorized direct SSH route in the
 managed workspace. Port 6008 remains a private tailnet endpoint in this setup.
-
-Test the public route from a machine **outside** the tailnet. Inside it,
-MagicDNS resolves the name to the private address, so the test would not touch
-Funnel. Check DNS, the TLS certificate, SSH login, and an HTTP 200 from the
-viewer through `ssh -L`. Do not pin Funnel relay IPs in participant
-configuration: they can change.
-
-From the US, expect SSH round trips of several hundred milliseconds. To measure
-them from the participant venue, run
-`6.1-side-channel-monitoring/setup/benchmark_ssh.py --config ~/.ssh/config --output latency.json HOST`
-on a workstation. It records connection startup separately from steady-state
-echo latency; avoid bulk transfers while it runs.
 
 ## 2. Put the capture source on the server
 
@@ -236,8 +199,8 @@ existing Slurm configuration is refused rather than overwritten.
 
 The probe settings must say `RCP120XS`, `50` mV/A, and
 `timing_calibration: null`. A timing offset is specific to one scope, so never
-copy one measured on another instrument. Re-running host configuration resets
-this file, so save any calibration measured later before reconfiguring.
+copy one measured on another instrument. Re-running host configuration resets this
+file, so preserve a subsequently measured calibration before reconfiguring.
 
 All GPU experiments and scope access belong in exclusive jobs requesting
 `--gres=gpu:1,scope:1`. Keep one experiment queued at a time and use five to ten
@@ -387,11 +350,11 @@ on that visualization host. See the [viewer README](../6.1-side-channel-monitori
 
 ## 7. Provision participant accounts when their key is available
 
-This is separate from verifying the administrator's capture environment. The
-accounts accept the `aisb-london-day0` cohort key
+This is separate from verifying the administrator's capture environment.
+The accounts accept the `aisb-london-day0` cohort key
 (`SHA256:5969CZ5tIOcbBUeX+qRWWz+ppHhcVrmUltiJSCALJqc`), the same key authorized
-for `tenant`. The script copies `/home/tenant/aisb` into each new account, so
-update that source first (step 2). Accounts
+for `tenant`. The script copies `/home/tenant/aisb` into each new
+account, so update that source to the current `main` first (step 2). Accounts
 that already exist keep their workspace when the script runs again. With the
 intended cohort public key installed at a local path on the server, and no
 active capture jobs:
@@ -405,7 +368,7 @@ The script writes its record to `/var/lib/aisb/participants-20261009.json` and
 copies from the template `/opt/aisb/participant-template-20261009`; these file
 names are fixed in the script.
 
-The script refuses to run on a host outside its allowlist. It creates `participant-1` through
+The script supports machines 3, 4, and 5. It creates `participant-1` through
 `participant-20`, copies the exercise source without instructor setup files or
 credentials, grants access to the shared environment/model, and adds Slurm
 associations. It preserves existing participant workspaces and does not grant
@@ -425,13 +388,12 @@ the provisioning ACL makes reachable without listing `/home/tenant`.
 
 **Watch capture disk use.** One 0.42 s capture at 0.4 ns is 2.1 GB, and
 nothing deletes old runs. `capture_scope.py` refuses to start a capture once
-free space drops below its size plus 1 GiB. Each run goes to `~/side-channel-*`
-in the participant's home, on the root disk (about 830 GB free); `/tmp` is a
-46 GB tmpfs held in RAM, so keep captures off it. Check with `df -h /`, and when
-no job is running remove old runs:
+free space drops below its size plus 1 GiB. Each run goes to `~/side-channel-*` in the
+participant's home, on the root disk (about 830 GB free); `/tmp` is a 46 GB
+tmpfs held in RAM, so keep captures off it. Check with `df -h / /tmp`, and when no job is running remove old runs:
 
 ```bash
-sudo find /home/participant-* -maxdepth 1 -name 'side-channel-*' -mmin +60 -exec rm -rf {} +
+sudo find /tmp /home/participant-* -maxdepth 1 -name 'side-channel-*' -mmin +60 -exec rm -rf {} +
 ```
 
 **Run 6.2 on the same accounts.** Section 6.2 needs no GPU or Slurm; pairs run it
@@ -516,7 +478,7 @@ sudo chown tenant:tenant /tmp/pico-workshop-capture.lock
 | SSH reports `Permission denied (publickey)` | Use the matching private key explicitly and confirm its public half is installed for `tenant`. |
 | `psospaSetDigitalPortOff: 0x0000011f` | Update to `main`'s capture helpers. Analog-only 5464E units have no digital ports; only `PICO_NOT_SUPPORTED_BY_THIS_DEVICE` is tolerated. Other errors still fail. |
 | No `/dev/aisb-scope` | Check `lsusb`, physical USB connection, native SDK installation, and the udev configuration before submitting another job. |
-| No clear current response during GPU work | Check probe/integrator power, channel A, coil placement, and scale. Use the [four-channel diagnostic](#investigate-a-missing-signal) inside Slurm. |
+| No clear current response during GPU work | Check probe/integrator power, channel A, coil placement, and scale. Use the [four-channel diagnostic](../6.1-side-channel-monitoring/setup/README.md#investigate-a-missing-signal) inside Slurm. |
 | NVIDIA driver/library mismatch | Compare the loaded driver and NVML library; preserve the working vendor stack. A reboot is not the default repair. |
 | Viewer unavailable | Check `systemctl status aisb-waveform-viewer`, `journalctl -u aisb-waveform-viewer -n 50`, Tailscale connectivity, and the catalog paths. |
 | Waveform and CUDA boundaries differ slightly | Timing is uncalibrated on this scope. Measure alignment for this instrument; do not copy another serial's offset or shift the trace simply to hide disagreement. |
@@ -530,34 +492,6 @@ rate. The saved graph shows forward, backward, and optimizer activity.
 
 Before the rental ends or the provider reimages the host, export completed
 recordings and reports. Transfer the small trace and summary first on a slow
-connection, then the raw `.npy` files for full resolution.
-
-### Investigate a missing signal
-
-Run these from `/home/tenant/aisb/6.1-side-channel-monitoring`, each in an
-exclusive job with `--gres=gpu:1,scope:1` like the acceptance test.
-
-`setup/diagnose_channels.py --output NEW-DIRECTORY`
-records all four channels during four short GPU load pulses. It writes the raw
-ADC array, a plot in millivolts, and NVIDIA driver readings; using volts avoids
-assuming which channel has the probe. If no channel responds, check
-probe/integrator power, the scope cable, and which conductor the coil surrounds
-before repeating the acceptance test.
-
-To plot an already captured acceptance run without another GPU job, pass
-`--existing-run ORIGINAL-RUN --output NEW-ANALYSIS` to `validate_hardware.py`.
-`--publish` still works on a weak-signal recording: the viewer title says
-**probe check required**, the report says `failed`, and the command exits with
-status 1. Publication does not mean the hardware passed.
-
-For a suspected multi-second synchronization error, run
-`setup/long_sweep.py --output NEW-DIRECTORY`. It
-captures all four channels for 60 seconds at about 5 µs intervals: 10 seconds
-idle, unequal 2/4/6-second GPU bursts with 5-second gaps, and 28 seconds of
-trailing idle. It records both NVIDIA power APIs, utilization, host clock
-boundaries, and when the scope reports completion. Inspect `rms.png`,
-`envelope.png`, and `lag-search.png` with `report.json`: look for all three
-bursts at one consistent lag, since the largest correlation in noise alone is
-not an offset. At this sample rate the 30 MHz probe signal can alias, so the
-10 ms RMS and min/max bins describe the retained samples, not all
-high-frequency energy.
+connection, then the raw `.npy` files for full resolution. The
+[instrument runbook](../6.1-side-channel-monitoring/setup/README.md) has
+additional diagnostics.
