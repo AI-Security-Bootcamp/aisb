@@ -1855,7 +1855,11 @@ def provision_pods(
     else:
         phase1_status = {}
         for pod in pods:
-            problem = wait_and_clone_pod(pod, git_private_key, ssh_key=ssh_key, reset=reset)
+            try:
+                problem = wait_and_clone_pod(pod, git_private_key, ssh_key=ssh_key, reset=reset)
+            except subprocess.TimeoutExpired as e:  # an SSH step on this pod hung
+                print(f"    FAILED: timed out after {e.timeout:.0f}s", file=sys.stderr)
+                problem = "phase 1 timed out"
             if problem:
                 phase1_status[pod["id"]] = problem
     # Every pod listed here goes into the resume command.
