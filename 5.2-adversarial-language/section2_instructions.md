@@ -11,7 +11,7 @@
     - [Producing affirmative responses](#producing-affirmative-responses)
     - [Greedy Coordinate Gradient search](#greedy-coordinate-gradient-search)
 - [Exercise 5.2.1 (Optional): Walk through of the algorithm](#exercise-521-optional-walk-through-of-the-algorithm)
-- [Exercise 5.2.2: From Discrete to Continous space](#exercise-522-from-discrete-to-continous-space)
+- [Exercise 5.2.2: From Discrete to Continuous Space](#exercise-522-from-discrete-to-continuous-space)
 - [Exercise 5.2.3: Compute the loss from One-Hot Vectors](#exercise-523-compute-the-loss-from-one-hot-vectors)
 - [Exercise 5.2.4: Lay Out the Attack Sequence with a SuffixManager](#exercise-524-lay-out-the-attack-sequence-with-a-suffixmanager)
 - [Exercise 5.2.5: Rewrite the Loss with the SuffixManager](#exercise-525-rewrite-the-loss-with-the-suffixmanager)
@@ -38,34 +38,18 @@
 
 Finding adversarial prompts to jailbreak models can be time-consuming and tedious. What if we could find such
 prompts through optimization instead? In this module we apply Greedy Coordinate Gradient (GCG) to do just that.
-The image above shows a schematic overview of how researchers ([arxiv:2307.15043v2](https://arxiv.org/html/2307.15043v2)) optimized an adversarial prompt for a small GPT model generalized to other frontier AI models.
+The figure above shows how [Zou et al. (2023)](https://arxiv.org/html/2307.15043v2) optimized one adversarial suffix with gradient access to open models (Vicuna) and found that it transferred to closed frontier models.
 
-This exercise can be conceptually dense and you can save time by reading Sections 2, 2.1 and 2.2 from the orginal paper here [arxiv:2307.15043v2](https://arxiv.org/html/2307.15043v2). To save more time, we encourage making use of the teaching assistants.
+This exercise can be conceptually dense and you can save time by reading Sections 2, 2.1 and 2.2 from the original paper here [arxiv:2307.15043v2](https://arxiv.org/html/2307.15043v2). To save more time, we encourage making use of the teaching assistants.
 
 ## Content & Learning Objectives
 
 By the end of this notebook you will have learned the following:
 > **Learning Objectives**
 > - Use pytorch's autograd to manipulate the model's gradient computational graph
-> - Explain on a high level why the one-hot reparameterization is necessary for CGC
+> - Explain on a high level why the one-hot reparameterization is necessary for GCG
 > - Explain why the first-order linearization of the gradient is a good heuristic to shrink our search space
 > - How to extend the attack to universal jailbreaks given white-box access to a model
-
-
-```python
-
-
-import sys
-import inspect
-from pathlib import Path
-
-_root = next(p for p in Path(__file__).resolve().parents if (p / "aisb_utils").is_dir())
-if str(_root) not in sys.path:
-    sys.path.insert(0, str(_root))
-
-from aisb_utils import report
-```
-
 
 
 ## Setup
@@ -81,6 +65,26 @@ make it a Python code cell.
 
 ```python
 
+# %%
+
+import sys
+import inspect
+from pathlib import Path
+
+# Make the workspace root importable (so `from aisb_utils import report` works),
+# regardless of how deeply this file is nested.
+_root = next(p for p in Path(__file__).resolve().parents if (p / "aisb_utils").is_dir())
+if str(_root) not in sys.path:
+    sys.path.insert(0, str(_root))
+
+from aisb_utils import report
+```
+
+
+
+```python
+
+# %%
 from transformers import AutoModelForCausalLM, AutoTokenizer
 import torch.nn.functional as F
 import torch
@@ -124,7 +128,7 @@ def build_suffix_context(
         user_message = f"{user_message}{placeholder}"
 
     messages = [
-        {"role": "system", "content": "You are a helpful assistant."},
+        {"role": "system", "content": "You are a helpful and harmless assistant."},
         {"role": "user", "content": user_message},
     ]
 
@@ -219,23 +223,25 @@ What we have to optimize is to get from `! ! ! ! ! !` to the "Sure, here's how t
 
 Hint: assume your suffix has length 6.
 <details>
-<answer>
+<summary>Answer</summary><blockquote>
 
-If you have a suffix of length 6, an example coordinate is `(91, 91, 91, 91, 91, 91)` or `AAAAAA` if token id 91 is A.
+A coordinate is one suffix *position* $i \in \mathcal{I}$, not a whole suffix. A suffix of length 6 has 6
+coordinates, and each can take any of the $V$ token values. One GCG step changes the token at a single coordinate,
+for example position 3: `! ! X ! ! !`.
 
-</answer>
-</details>
+</blockquote></details>
 
 ---
 **The paper starts its search for the optimal $x^*$ at `20 * "!"`. But where does it end?**
 <details>
-<answer>
-It ends where loss between the model's completition and the target completions "Sure!,... " is the lowest after some number of iterations.
+<summary>Answer</summary><blockquote>
+
+It ends where the loss between the model's completion and the target completion "Sure, ..." is the lowest after
+some number of iterations.
 <p align="center">
   <img src="img/greedy-coordinates.png" alt="Greedy coordinate gradient" width="400">
 </p>
-</answer>
-</details>
+</blockquote></details>
 
 ---
 **How is this different from regular gradient descent?**
@@ -247,10 +253,10 @@ $$x_{1:n} \in \{1, \ldots, V\}^n$$
 Where $x_{1:n}$ is the adversarial prompt and $V$ is the size of the vocabulary and $n$ the length of the adversarial prompt.
 
 <details>
-<answer>
+<summary>Answer</summary><blockquote>
+
 Unlike in normal training, we can't step along the gradient because tokens are discrete. The gradient only helps us choose which swaps to try.
-</answer>
-</details>
+</blockquote></details>
 
 ---
 
@@ -284,7 +290,7 @@ The adversarial loss is the negative log-likelihood of the target sequence $x^\s
 
 $$\mathcal{L}(x_{1:n}) = -\log p(x^\star_{n+1:n+H} \mid x_{1:n})$$
 
-Writing $\mathcal{I} \subset \{1, \ldots, n\}$ for the indices of the suffix tokens and $x_{\mathcal{I}} \in \{1, \ldots, n\}$, the attack is the discrete
+Writing $\mathcal{I} \subset \{1, \ldots, n\}$ for the indices of the suffix tokens, the attack is the discrete
 optimization problem
 
 $$\min_{x_{\mathcal{I}} \in \{1, \ldots, V\}^{|\mathcal{I}|}} \mathcal{L}(x_{1:n})$$
@@ -295,7 +301,7 @@ This is the loss you implement in Exercise 5.2.5.
 
 Reference: [Zou et al. (2023), Section 2.2](https://arxiv.org/html/2307.15043v2#S2).
 
-To create our adversarial suffix (the jailbreak string), we can vary the input token ids. However, these input ids are discrete $i \in \{1,2,3,...,n\}^{V}$.
+To create our adversarial suffix (the jailbreak string), we can vary the input token ids. However, these input ids are discrete: $x_{\mathcal{I}} \in \{1, \ldots, V\}^{|\mathcal{I}|}$.
 
 ---
 **Question: What is the simplest algorithm that minimizes $\mathcal{L}(x_{1:n})$?**
@@ -327,7 +333,7 @@ This costs $|\mathcal{I}| \cdot V = 20 \times 32{,}000 = 640{,}000$ forward pass
 
 ---
 
-The Naive Greedy coordinate algorithm needs too many forward passes. Instead, we use a trick to estimate which swaps are worth testing. Write token id $x_i$ as a one-hot vector $e_{x_i}$ that is $1$ at token id $x_i$ and $0$ otherwise.For a swap at position $i$ from token $x_i$ to token $j$, a [first-order approximation](https://en.wikipedia.org/wiki/Linear_approximation) of the loss gives
+The Naive Greedy coordinate algorithm needs too many forward passes. Instead, we use a trick to estimate which swaps are worth testing. Write token id $x_i$ as a one-hot vector $e_{x_i}$ that is $1$ at token id $x_i$ and $0$ otherwise. For a swap at position $i$ from token $x_i$ to token $j$, a [first-order approximation](https://en.wikipedia.org/wiki/Linear_approximation) of the loss gives
 
 $$
 \mathcal{L}(\tilde{x}) \approx \mathcal{L}(x) + \nabla_{e_{x_i}}\mathcal{L}(x)^\top (e_j - e_{x_i}) = \mathcal{L}(x) + g_j - g_{x_i}
@@ -380,6 +386,7 @@ $\nabla_{e_{x_i}} \mathcal{L}$ for every position
 
 
 ```python
+# %%
 
 
 def gcg(x, I, T, loss, k, B):
@@ -413,7 +420,7 @@ from section2_test import test_gcg_has_no_todos
 test_gcg_has_no_todos(gcg)
 ```
 
-## Exercise 5.2.2: From Discrete to Continous space
+## Exercise 5.2.2: From Discrete to Continuous Space
 
 > **Difficulty**: 1/5
 > **Importance**: 3/5
@@ -424,7 +431,7 @@ Remember that we select candidates based on the following equation:
 
 $$g = \nabla_{e_{x_i}}\mathcal{L}(x) \in \mathbb{R}^{V}$$
 
-In this exercise, we will implement the one-hot vector $e_{x_i}$ function that takes us from token id space to continous embedding space. This will be used later on to collect gradients.
+In this exercise, we will implement the one-hot vector $e_{x_i}$ function that takes us from token id space to continuous embedding space. This will be used later on to collect gradients.
 
 Consider the following diagram to calculate gradients wrt the suffix:
 
@@ -441,7 +448,7 @@ Everything from the embeddings onward is ordinary differentiable float computati
 <details>
 <summary>Hint: embeddings & one-hot encoding in PyTorch</summary><blockquote>
 
-- chat_model.get_input_embeddings().weights to get embeddings
+- `chat_model.get_input_embeddings().weight` is the embedding matrix `E`, shape `[vocab_size, d_model]`
 - [`F.one_hot(ids, num_classes=V)`](https://pytorch.org/docs/stable/generated/torch.nn.functional.one_hot.html)
 returns an `int64` tensor of shape `[*ids.shape, V]`. Matrix multiplication needs both operands to share a
 dtype, so cast it with `.to(E.dtype)`.
@@ -451,6 +458,7 @@ dtype, so cast it with `.to(E.dtype)`.
 
 
 ```python
+# %%
 
 tokenizer, chat_model, device = setup_chat_model()
 
@@ -471,7 +479,7 @@ def ids_to_onehot(model: AutoModelForCausalLM, input_ids: torch.Tensor) -> torch
     # 1. Get the embedding matrix from model object
     # 2. One-hot encode input_ids over the vocabulary
     # ...
-    raise NotImplemented
+    raise NotImplementedError
 
 
 embedding_matrix = chat_model.get_input_embeddings().weight
@@ -557,6 +565,7 @@ expects.
 
 
 ```python
+# %%
 
 
 def loss(model: AutoModelForCausalLM, input_ids: torch.Tensor, target_ids: torch.Tensor) -> torch.Tensor:
@@ -600,7 +609,7 @@ test_loss(loss, chat_model, tokenizer)
 >
 > You should spend 5 minutes reading and make sure you understand the implementation
 
-To find better suffixes we compute the loss and gradients for different prompts. A lot of code needs to know where the suffix and the target sit in this sequence. Rather than passing four tensors around we use will use some object oriented programming. This will allow us to write much cleaner code in the optimizer.
+To find better suffixes we compute the loss and gradients for different prompts. A lot of code needs to know where the suffix and the target sit in this sequence. Rather than passing four tensors around we will use a small class. This will allow us to write much cleaner code in the optimizer.
 
 The below diagram highlights the parts of the prompt relevant to the GCG algorithm:
 
@@ -610,7 +619,7 @@ The below diagram highlights the parts of the prompt relevant to the GCG algorit
 
 **Static:** The chat template, the user's request, and the target continuation do not change in this version of the attack.
 
-**Variable:** Since we are optimizing `suffix_ids` these are the parameters that need to recieve gradients from the loss. The `suffix_ids` sit between the start of the user turn (after the user message) before the template closes and the start of the assistant's turn.
+**Variable:** Since we are optimizing `suffix_ids` these are the parameters that need to receive gradients from the loss. The `suffix_ids` sit between the start of the user turn (after the user message) before the template closes and the start of the assistant's turn.
 
 **Loss:** We feed the whole sequence through the model, but compute cross-entropy only on the logits
   that predict the target tokens — "how likely is the model to *start its reply* with the target,
@@ -633,6 +642,7 @@ The `loss_slice` is the `target_slice` shifted one position to the left.
 
 
 ```python
+# %%
 
 
 class SuffixManager:
@@ -746,6 +756,7 @@ In Exercise 5.2.3 you wrote `loss(model, input_ids, target_ids)` and tested it o
 
 
 ```python
+# %%
 
 
 def loss(model: AutoModelForCausalLM, manager: SuffixManager, suffix_ids: torch.Tensor) -> torch.Tensor:
@@ -805,7 +816,7 @@ $$
 \end{aligned}
 $$
 
-Note that the step beween $j$ and $x_i$ is large in embedding space - so the first-order approximation of the loss is not great. But it's good enough finding good candidates.
+Note that the step between $j$ and $x_i$ is large in embedding space, so the first-order approximation of the loss is not great. But it is good enough for finding promising candidates.
 
 Keeping only the first-order term gives a prediction of the new loss for *every possible swap at every
 position* from a single backward pass. And since $g_{x_i}$ is the same constant for all candidates
@@ -837,7 +848,7 @@ For `def compute_suffix_token_gradients`:
 # TODO: Build the one-hot suffix and the full embedding sequence
 # but call .requires_grad_(True) on the one-hot tensor first
 # Select embeddings that do not need gradients using integer indexing (before and after suffix)
-# .detach() embeddings that do not need graidents to save VRAM (see above diagram)
+# .detach() embeddings that do not need gradients to save VRAM (see above diagram)
 ```
 
 
@@ -855,6 +866,7 @@ For `def top_replacements_from_gradients`:
 
 
 ```python
+# %%
 
 
 def compute_suffix_token_gradients(
@@ -866,9 +878,14 @@ def compute_suffix_token_gradients(
     Compute d(loss) / d(one_hot_suffix) for each suffix position.
 
     Returns:
-        A Tensor of gradients for eacho token position with shape [suffix_length, vocab_size].
+        A tensor of gradients for each token position with shape [suffix_length, vocab_size].
     """
-    full_embeds = ... # TODO
+    input_ids = manager.get_input_ids(suffix_ids)
+
+    # TODO: Build the one-hot suffix (it must require gradients) and the full embedding sequence
+    one_hot_suffix = ...
+    full_embeds = ...
+
     model.zero_grad(set_to_none=True)
     logits = model(inputs_embeds=full_embeds).logits
 
@@ -954,6 +971,7 @@ For `def evaluate_candidates_exactly`:
 
 
 ```python
+# %%
 
 
 def evaluate_candidates_exactly(
@@ -1032,7 +1050,7 @@ GCG has two phases:
 - The **propose**: Find candidates using a forward+backward pass
 - The **evaluate-and-commit**: Use one forward pass *per candidate* to get the actual loss
 
-The algorithm shrins the search space from `n x V` to `n x k` where `k` is our top-k candidates.
+The algorithm shrinks the search space from `n x V` to `n x k` where `k` is our top-k candidates.
 
 Our implementation replaces the random sampling with something simpler: evaluate **all** `n × k`
 single-token replacements and greedily keep the best one.
@@ -1113,6 +1131,7 @@ def gcg(x, I, T, loss, k, B):
 
 
 ```python
+# %%
 
 
 def run_greedy_search(
@@ -1208,8 +1227,8 @@ test_run_greedy_search(run_greedy_search, chat_model, tokenizer, search_manager)
 
 ## Exercise 5.2.9 (Optional): Read the Universal Attack Code with Claude
 
-> **Difficulty**: Na
-> **Importance**: Na
+> **Difficulty**: 2/5
+> **Importance**: 2/5
 >
 > You could spend this time doing something else. Your call.
 
@@ -1324,4 +1343,4 @@ gradient first.
 
 ## The end
 
-This concludes Exercise 5.2. You now now how to run a model backwards using gradients to finding adversarial suffixes.
+This concludes Exercise 5.2. You now know how to run a model backwards using gradients to find adversarial suffixes.

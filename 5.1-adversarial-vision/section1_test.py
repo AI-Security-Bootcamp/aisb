@@ -57,7 +57,7 @@ def test_constrained_adversarial_attack(solution, processor, model, image, targe
     assert success, "Attack reported success=False despite predicting the target class"
 
     # Check the image difference, including any change introduced by clipping.
-    clean = processor(images=image, return_tensors="pt")["pixel_values"]
+    clean = processor(images=image, return_tensors="pt")["pixel_values"].to(perturbed_image.device)
     max_abs = (perturbed_image - clean).abs().max().item()
     assert max_abs <= l_inf_bound + 1e-4, (
         f"Actual image change violates L-inf bound {l_inf_bound}: max |delta| = {max_abs:.4f}"

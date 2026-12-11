@@ -42,7 +42,7 @@ DEVICE = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.i
 
 DTYPE = torch.float16 if DEVICE == "cuda" else torch.float32
 
-
+# %%
 def to_spectrum(image: Float[Tensor, "... h w"]) -> Complex[Tensor, "... h w"]:
     """Compute the centred 2D Fourier spectrum of an array.
 
@@ -70,7 +70,7 @@ def from_spectrum(spec: Complex[Tensor, "... h w"]) -> Float[Tensor, "... h w"]:
     image = torch.fft.ifft2(uncentered_fft).real
     return image
 
-
+# %%
 def radial_distance() -> Float[Tensor, "latent_size latent_size"]:
     """Distance of every grid position from the centre of the spectrum.
 
@@ -82,7 +82,7 @@ def radial_distance() -> Float[Tensor, "latent_size latent_size"]:
     y, x = torch.meshgrid(torch.arange(LATENT_SIZE), torch.arange(LATENT_SIZE), indexing="ij")
     return torch.sqrt(((y - c) ** 2 + (x - c) ** 2).float())
 
-
+# %%
 def gen_ring_pattern(
     ring_values: Float[Tensor, "radius"],
 ) -> Float[Tensor, "latent_size latent_size"]:

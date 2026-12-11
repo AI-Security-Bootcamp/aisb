@@ -17,6 +17,11 @@ import stat
 import subprocess
 
 
+# Pre-installs the workspace-side VS Code extensions (Python, Pylance, Jupyter).
+# Shared with the pods and VMs of the other days.
+VSCODE_EXTENSIONS_SCRIPT = Path(__file__).resolve().parents[2] / "aisb_utils" / "install_vscode_extensions.sh"
+
+
 def run(*args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
 
@@ -39,6 +44,30 @@ def add_key(path, key, account):
             output.write(key + "\n")
     path.chmod(0o600)
     os.chown(path, account.pw_uid, account.pw_gid)
+
+
+def install_vscode_extensions(users):
+    """Pre-install the VS Code server extensions in every account.
+
+    A participant connecting with Remote-SSH then gets Python, Pylance and
+    Jupyter without the "Install in SSH" prompt, as on the other days. On this
+    host they are for editing: 6.1's code still runs only as a Slurm job, never
+    from VS Code.
+
+    They save participants a click, so nothing here stops provisioning: the
+    shared script warns and exits 0 when the download or an install fails, and
+    installing an extension that is already present is a no-op.
+    """
+    if not VSCODE_EXTENSIONS_SCRIPT.is_file():
+        print(f"WARNING: {VSCODE_EXTENSIONS_SCRIPT} is missing; skipping VS Code extensions", flush=True)
+        return
+    if not shutil.which("curl"):
+        # The script downloads with curl. Not checked: without curl it only warns.
+        subprocess.run(["apt-get", "install", "-y", "--no-install-recommends", "curl"],
+                       env={**os.environ, "DEBIAN_FRONTEND": "noninteractive"})
+    print("Installing VS Code extensions", flush=True)
+    # Its progress lines go to stdout; warnings, on stderr, stay visible.
+    subprocess.run(["bash", str(VSCODE_EXTENSIONS_SCRIPT), *users], stdout=subprocess.DEVNULL)
 
 
 def main():
@@ -140,9 +169,14 @@ def main():
         if not workspace.exists():
             run("cp", "-a", "--reflink=auto", str(template), str(workspace))
             run("chown", "-R", f"{account.pw_uid}:{account.pw_gid}", str(workspace))
-        run("sacctmgr", "-i", "add", "user", name, "Account=workshop",
-            f"Cluster={host.replace('-', '_')}", "DefaultAccount=workshop",
-            stdout=subprocess.DEVNULL)
+        # sacctmgr fails when asked to add a user who already has this Slurm
+        # account, so on a repeated run add only the users who lack it.
+        cluster = host.replace("-", "_")
+        existing = run("sacctmgr", "-nP", "show", "assoc", f"user={name}", "account=workshop",
+                       f"cluster={cluster}", "format=user", capture_output=True, text=True).stdout
+        if not existing.strip():
+            run("sacctmgr", "-i", "add", "user", name, "Account=workshop",
+                f"Cluster={cluster}", "DefaultAccount=workshop", stdout=subprocess.DEVNULL)
         result.append({"user": name, "uid": account.pw_uid, "home": str(home),
                        "workspace": str(workspace), "slurm_account": "workshop"})
         print(f"Provisioned {name}", flush=True)
@@ -150,6 +184,7 @@ def main():
     report.parent.mkdir(parents=True, exist_ok=True)
     report.write_text(json.dumps({"host": host, "participants": result}, indent=2) + "\n")
     print(f"Saved {report}", flush=True)
+    install_vscode_extensions(users)
 
 
 if __name__ == "__main__":
