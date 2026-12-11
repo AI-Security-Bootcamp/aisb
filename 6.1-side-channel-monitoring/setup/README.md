@@ -5,7 +5,7 @@ submit an exclusive GPU/scope job, obtain unclipped ADC samples, retain the actu
 probe scale, and associate activity with CUDA execution. It is provided
 infrastructure, not an additional participant coding exercise.
 
-The independent, single-node Slurm clusters use partition `capture`, one `gpu` resource,
+The single-node Slurm cluster on each host uses partition `capture`, one `gpu` resource,
 one `scope` resource, five-minute default jobs, and a 30-minute maximum. Scope
 ownership is serialized by scheduling plus the SDK adapter's cooperative lock.
 Munge authenticates scheduler traffic; local MariaDB/slurmdbd provide `sacct`.
@@ -43,8 +43,8 @@ described below, without administrative sudo access.
 
 ## Participant accounts
 
-Machines 3 and 5 (provisioned October 9) and machine 4 (provisioned
-December 9) have `participant-1` through `participant-20`, with UIDs 2101–2120.
+Machine 4 (provisioned December 9) has `participant-1` through
+`participant-20`, with UIDs 2101–2120.
 Each has a mode-0700 home, a writable source copy at `~/aisb`, and a Slurm
 association with default account `workshop`. The copies contain the exercise
 files, without the administrator's credentials or Git metadata. Existing
@@ -70,26 +70,22 @@ cd ~/aisb/6.1-side-channel-monitoring
 source /home/tenant/envs/power-inference/bin/activate
 ```
 
-The October 9 provisioning installed the supplied `aisb-day0-participants` key
-in all 20 accounts on each server. Its fingerprint is
-`SHA256:PcsZwBO1Rz8AdkYzG6bJpjHV1MmJXk/y1J+ipFkD/e4`. Anyone holding its private
+The December 9 provisioning installed the `aisb-london-day0` cohort key in all
+20 accounts. Its fingerprint is
+`SHA256:5969CZ5tIOcbBUeX+qRWWz+ppHhcVrmUltiJSCALJqc`. Anyone holding its private
 key can select any participant account; use separate keys if identities must be
 restricted to their assigned users. No participant has sudo access.
 
-Provisioning records are at `/var/lib/aisb/participants-20261009.json` on each
-host; the source template is `/opt/aisb/participant-template-20261009`. The
-script keeps that October file name when it runs on a later date.
+The provisioning record is at `/var/lib/aisb/participants-20261009.json`; the
+source template is `/opt/aisb/participant-template-20261009`. The script keeps
+these October file names when it runs on a later date.
 See the [participant SSH instructions](../README.md#connecting-to-the-gpu-servers)
 for the Funnel connection example.
 
-Validation on October 9 authenticated all 40 logins through public Funnel and
-completed one Slurm job per login (`COMPLETED`, exit `0:0`). Each job checked its
-user identity, writable workspace, shared model access, GPU visibility, scope
-device access, and the shared capture lock. A separate `participant-1` job on
-each host performed CUDA matrix multiplication and saved 25 million unclipped
-scope samples at 0.4 ns. This verifies participant access; it does not resolve
-the second machine's weak physical signal documented below. Participant SSH
-and viewer forwarding also passed through both Funnel and Cloudflare.
+Validation on December 9: `participant-1` and `participant-2` logged in through
+public Funnel and submitted the full exercise script at the same moment. Slurm
+ran the two jobs one after the other; both completed in 30–31 seconds, and each
+user saw only its own job in `squeue --me`.
 
 ## Acceptance test
 
