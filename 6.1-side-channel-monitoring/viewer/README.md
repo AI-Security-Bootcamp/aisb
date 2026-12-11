@@ -1,4 +1,4 @@
-# Waveform viewer
+# Archived waveform viewer
 
 This folder contains the waveform viewer's frontend, a portable NumPy backend,
 and six Perfetto traces. Run it without a GPU, oscilloscope, PyTorch, or PicoSDK.
