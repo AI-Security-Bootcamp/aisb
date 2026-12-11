@@ -18,7 +18,7 @@ Capture/runtime code lives on `main`; this instructor guide lives on
 | Scope | PicoScope 5464E, analog-only, serial `12844/0006` |
 | Native scope SDK | `/opt/picoscope/lib/libpsospa.so`, reported version 1.1.9.6000 |
 | Probe | RCP120XS on channel A, **50 mV/A** |
-| System | Ubuntu 26.04.1, Python 3.14.4 |
+| System | Ubuntu 26.04.1, Python 3.14.4, Slurm 25.11.2 |
 | Training environment | Torch 2.9.1+cu128, Transformers 4.55.4 |
 | Workload | Cached Qwen3-0.6B, 28 decoder layers, batch 8, sequence length 512 |
 
@@ -353,7 +353,8 @@ on that visualization host. See the [viewer README](../6.1-side-channel-monitori
 
 This is separate from verifying the administrator's capture environment.
 Machine 4 was provisioned on **December 9** with the `aisb-london-day0` cohort
-key; see the record below. The script copies `/home/tenant/aisb` into each new
+key (`SHA256:5969CZ5tIOcbBUeX+qRWWz+ppHhcVrmUltiJSCALJqc`), the same key already
+authorized for `tenant`; see the record below. The script copies `/home/tenant/aisb` into each new
 account, so update that source to the current `main` first (step 2). Accounts
 that already exist keep their workspace when the script runs again. With the
 intended cohort public key installed at a local path on the server, and no
@@ -363,6 +364,10 @@ active capture jobs:
 cd /home/tenant/aisb/6.1-side-channel-monitoring
 sudo python3 setup/provision_participants.py --public-key /path/to/participants.pub
 ```
+
+The script writes its record to `/var/lib/aisb/participants-20261009.json` and
+copies from the template `/opt/aisb/participant-template-20261009`. It keeps
+these October file names whatever date it runs on.
 
 The script supports machines 3, 4, and 5. It creates `participant-1` through
 `participant-20`, copies the exercise source without instructor setup files or

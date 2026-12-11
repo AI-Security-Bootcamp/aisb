@@ -5,7 +5,7 @@ submit an exclusive GPU/scope job, obtain unclipped ADC samples, retain the actu
 probe scale, and associate activity with CUDA execution. It is provided
 infrastructure, not an additional participant coding exercise.
 
-The independent, single-node Slurm clusters use partition `capture`, one `gpu` resource,
+The two independent Slurm clusters use partition `capture`, one `gpu` resource,
 one `scope` resource, five-minute default jobs, and a 30-minute maximum. Scope
 ownership is serialized by scheduling plus the SDK adapter's cooperative lock.
 Munge authenticates scheduler traffic; local MariaDB/slurmdbd provide `sacct`.
@@ -43,8 +43,7 @@ described below, without administrative sudo access.
 
 ## Participant accounts
 
-Machines 3 and 5 (provisioned October 9) and machine 4 (provisioned
-December 9) have `participant-1` through `participant-20`, with UIDs 2101–2120.
+Both hosts have `participant-1` through `participant-20`, with UIDs 2101–2120.
 Each has a mode-0700 home, a writable source copy at `~/aisb`, and a Slurm
 association with default account `workshop`. The copies contain the exercise
 files, without the administrator's credentials or Git metadata. Existing
@@ -76,15 +75,10 @@ in all 20 accounts on each server. Its fingerprint is
 key can select any participant account; use separate keys if identities must be
 restricted to their assigned users. No participant has sudo access.
 
-On machine 4, the December 9 provisioning installed the `aisb-london-day0`
-cohort key (`SHA256:5969CZ5tIOcbBUeX+qRWWz+ppHhcVrmUltiJSCALJqc`), the same key
-already authorized for `tenant`. As above, it opens all 20 participant accounts.
-
 Provisioning records are at `/var/lib/aisb/participants-20261009.json` on each
-host; the source template is `/opt/aisb/participant-template-20261009`. The
-script keeps that October file name when it runs on a later date.
+host; the source template is `/opt/aisb/participant-template-20261009`.
 See the [participant SSH instructions](../README.md#connecting-to-the-gpu-servers)
-for the Funnel connection example.
+for Funnel and Cloudflare connection examples.
 
 Validation on October 9 authenticated all 40 logins through public Funnel and
 completed one Slurm job per login (`COMPLETED`, exit `0:0`). Each job checked its
@@ -223,53 +217,6 @@ download after a device disconnect; `slurmd` alone was restarted while idle to
 refresh its device registration, and the smaller transfer succeeded without a
 reboot. Raw results remain in `long-sweep-20261008-182816` on machine 5 and
 `long-sweep-control-retry-20261008-1834` on machine 3 under `side-channel-runs`.
-
-### Machine 4 restoration on December 8, 2026
-
-The runtime compatibility fixes are on `main`. The
-[instructor setup guide](../../instructor_setup/power_capture_setup.md) exports
-capture code from that branch; the setup write-up is maintained on `aisb-instructor`.
-
-Administrator SSH to `tenant@100.115.194.124` was verified with an explicitly
-selected authorized identity. The public Funnel mapping remains TLS port 443
-to local SSH port 22; no WebSocket bridge is used. In a Fen-managed workspace,
-the operator must grant the SSH destination and the client must retain Fen's
-normal SSH routing. Disabling the client configuration with `-F /dev/null`
-does not test that managed route.
-
-Machine 4 has an H200 NVL (600 W cap, driver 595.112.07), an **analog-only**
-PicoScope 5464E (serial `12844/0006`, SDK driver 1.1.9.6000), and the confirmed
-RCP120XS probe at 50 mV/A. Its native SDK returns
-`PICO_NOT_SUPPORTED_BY_THIS_DEVICE` when asked to disable digital ports. The
-capture and diagnostic helpers tolerate only that documented response; other
-driver errors still stop acquisition. The vendor kernel, GPU driver, and SDK
-were preserved, and the host was not rebooted.
-
-The capture source is at `/home/tenant/aisb/6.1-side-channel-monitoring`, with
-the environment and model cache at the standard paths above. Installed versions
-include Python 3.14.4, Torch 2.9.1+cu128, Transformers 4.55.4, and Slurm 25.11.2.
-Package logs, the installed Python requirements, and the acceptance job script
-are in `/home/tenant/setup-20261208`. This restoration covers the administrator
-capture environment and viewer; participant accounts require the separate
-public-key provisioning step.
-
-Slurm job 3 passed the full acceptance test in **40 seconds**, with a five-minute
-limit. It recorded 1.05 billion unclipped samples at 0.4 ns and exported 4,802
-CUDA kernels and 28 decoder-layer spans. Median idle/active 0.1 ms current RMS
-was 0.376/8.939 A (23.8×); NVIDIA telemetry across the validation run ranged from
-71.19 to 207.919 W. These are AC probe-current and driver-power measurements,
-respectively, not interchangeable quantities. Timing is explicitly
-**uncalibrated** for this new scope; the old serial's offset was not transferred.
-
-Results are retained at `/home/tenant/side-channel-runs/acceptance-20261208`.
-The separate viewer catalog is `/home/tenant/side-channel-data`, served by
-`aisb-waveform-viewer.service` at
-[machine 4's Tailscale URL](http://amodo-gigabyte-4.pony-regulus.ts.net:6008/).
-`aisb-viewer-forward.socket` also provides server-loopback access for normal
-SSH local forwarding. The viewer retains the raw samples, while Perfetto
-contains CUDA annotations, 0.01/0.1 ms RMS, and the 0.1 ms min/max envelope.
-All 12 viewer tests passed, and the raw-sample and trace-download endpoints
-returned HTTP 200.
 
 ## Participant access from the US
 
