@@ -112,10 +112,10 @@ The steps for every day (SSH environment, default interpreter, extension retry) 
 `setup_pod.sh` itself comes from `main` and still downloads its model cache on every GPU
 profile.
 
-With more than one pod, setup runs on all of them at once, so a whole fleet takes about
-as long as one pod. Each pod's output goes to its own log file, listed at the start of
-phase 2; the tail of a failing pod's log is printed when it finishes. Pass
-`--no-parallel` for one pod at a time with live output.
+With more than one pod, each pod's output goes to its own log file, listed at the
+start of each phase; the tail of a failing pod's log is printed when it finishes. Pass
+`--no-parallel` for one pod at a time with live output. Pods are still created one at
+a time.
 
 The lightweight profile skips the GPU check and the model downloads, and invokes
 `install_vscode_extensions.sh` itself (on the full path `setup_pod.sh` does that).

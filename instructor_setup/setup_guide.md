@@ -403,7 +403,7 @@ python instructor_setup/deploy_gcp.py status      # verify nothing left
 | `--reset` | With `--provision`: stop leftover processes, move uncommitted work aside, return the clone to `main` |
 | `--pod <ID>` | Target a specific pod (repeatable) |
 | `--test-solutions` | Run reference solutions and report pass/fail |
-| `--parallel` / `--no-parallel` | Run test pods concurrently or sequentially |
+| `--parallel` / `--no-parallel` | With several pods, run the clone, the setup and `--test-solutions` on all at once (default) or one pod at a time |
 | `--skip <ID>` | Skip a section or exercise (e.g. `--skip 3.3.5`) |
 | `--section-timeout N` | Per-section timeout in seconds (default 1800) |
 | `--openrouter-key` | OpenRouter API key for API-only days |
