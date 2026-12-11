@@ -23,7 +23,8 @@ For image classifiers, these are images with small, often imperceptible perturba
 ## Setup
 
 At the bootcamp, connect to the prepared GPU machine using the
-[Day 0 guide](../day0-setup/README.md#connecting-to-your-runpod-machine).
+[Day 0 guide](../day0-setup/README.md#connecting-to-your-runpod-machine)
+and open the folder `/workspace/aisb` in VS Code.
 For your own GPU host, use the [self-study setup](../README.md#self-study).
 
 Create a file named `day5_answers.py` in the `5.1-adversarial-vision` directory. This will be your answer file for
