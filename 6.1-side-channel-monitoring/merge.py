@@ -2,8 +2,10 @@
 
 Requires numpy; no GPU or SDK. Set RUN below, then run `python merge.py`.
 Open RUN/perfetto.json.gz at ui.perfetto.dev.
-The calibration is a separate September 24 estimate for this instrument/settings,
-not a universal device constant. Set CALIBRATION = None for uncalibrated viewing.
+The default calibration is the estimate for the scope that recorded the
+pre-captured traces (serial 12669/0029, 0.4 ns / 420 ms), not a universal device
+constant. A provisioned host's /etc/aisb/probe.json replaces it with that host's
+own value. Set CALIBRATION = None for uncalibrated viewing.
 
 Every ADC sample contributes to centered 0.01 and 0.1 ms RMS, output every 1 us.
 INCLUDE_ENVELOPE adds extrema in 0.1 ms buckets. Raw samples stay in scope.npy.
