@@ -1,8 +1,9 @@
 # Viewer setup and maintenance
 
-Work in this directory. This is hosting infrastructure; the exercise's source of
-truth remains `../section1_solution.py`. Do not change the exercise when updating
-the viewer.
+The viewer code is in `6.1-side-channel-monitoring/viewer/` on `main`; run the
+commands below from there. The exercise's source of truth remains
+`6.1-side-channel-monitoring/section1_solution.py`. Do not change the exercise
+when updating the viewer.
 
 ## Start locally
 
@@ -17,8 +18,9 @@ python3 -m venv .venv
 Open **http://127.0.0.1:6008/**. The six archived Perfetto recordings work
 immediately. Raw waveform controls become available for each recording that has
 both `recordings/<id>/channel-a-adc.npy` and `recordings/<id>/summary.json`.
-The older downloaded 30–175 ms crop uses ID `reference`. Complete raw bundles
-and the **Import recording** control are documented in [README.md](README.md#import-a-raw-recording).
+A downloaded 30–175 ms crop uses ID `reference`. Complete raw bundles and the
+**Import recording** control are documented in the
+[viewer README](../../6.1-side-channel-monitoring/viewer/README.md#import-a-raw-recording).
 Imports preserve all samples and persist under `recordings/imports/`. They are
 enabled only for loopback listeners; shared listeners remain read-only.
 
@@ -31,7 +33,7 @@ of disk; raw data and Python environments are ignored by Git.
 ## Host on Tailscale
 
 The public archive is now hosted at **https://waveforms.aisb.dev/** using
-[Cloudflare Pages and US R2](cloudflare/README.md). It retains the original six captures
+[Cloudflare Pages and US R2](viewer_hosting/README.md). It retains the original six captures
 and six [attention/MLP comparison captures](https://waveforms.aisb.dev/attention-comparison.html),
 raw-sample zoom, original RMS arrays, calibration metadata, and Perfetto traces.
 The following Tailscale setup remains useful for local capture servers.
@@ -90,7 +92,7 @@ waveform, phase shading, FFT frequency, and audio on a common display timeline,
 labels the display as aligned, and preserves the recorded times
 in hover and the duration table. It must never change raw data, exported
 timestamps, or the stated clock-calibration uncertainty. See the fine RMS and
-alignment details in [cloudflare/README.md](cloudflare/README.md).
+alignment details in [viewer_hosting/README.md](viewer_hosting/README.md).
 
 ## Verify a change
 

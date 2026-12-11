@@ -219,8 +219,8 @@ and invalid ranges.
 ## Operations
 
 `waveforms.aisb.dev` is a proxied CNAME to `aisb-waveforms.pages.dev` and is
-registered as a custom domain on the Pages project. The original Tailscale
-viewer is retained as a fallback; SSH/Funnel configuration is independent.
+registered as a custom domain on the Pages project. SSH/Funnel configuration
+is independent of it.
 
 To retire this deployment, detach its custom domain, remove only that DNS record
 and Pages project, and delete only the corresponding `waveform-viewer/` object

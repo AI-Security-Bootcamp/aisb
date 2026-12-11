@@ -15,7 +15,7 @@ async function check(engine) {
       const module = route.request().url().endsWith('.mjs');
       return route.fulfill({
         contentType: module ? 'text/javascript' : 'text/html',
-        body: module ? fs.readFileSync(path.join(__dirname, '../static/spring-slider.mjs'), 'utf8') : `
+        body: module ? fs.readFileSync(path.join(__dirname, '../../../6.1-side-channel-monitoring/viewer/static/spring-slider.mjs'), 'utf8') : `
           <input id="slider" type="range" min="-1" max="1" step="0.01" value="0"
             style="width:400px;margin:50px">
           <script type="module">

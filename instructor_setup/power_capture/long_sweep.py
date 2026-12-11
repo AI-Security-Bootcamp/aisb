@@ -25,7 +25,8 @@ import numpy as np
 import pynvml
 import torch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+# Import the capture helpers from the 6.1 section folder.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "6.1-side-channel-monitoring"))
 from capture_scope import SIGNATURES, disable_digital_ports, f64, i16, probe_settings, u32, u64
 
 

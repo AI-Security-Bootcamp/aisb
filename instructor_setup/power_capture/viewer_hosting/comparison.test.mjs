@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { displayTime, recordedTime, matchForward, validTransform, matchPeakPairs, highestSample } from "../static/comparison-math.mjs";
+import { displayTime, recordedTime, matchForward, validTransform, matchPeakPairs, highestSample } from "../../../6.1-side-channel-monitoring/viewer/static/comparison-math.mjs";
 
 test("manual shift/stretch is invertible and pivots around forward start", () => {
   const transform = { scale: 1.7, shift: -3.8 }, start = 38.4;

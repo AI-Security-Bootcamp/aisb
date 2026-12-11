@@ -15,7 +15,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import torch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+# Import the capture helpers from the 6.1 section folder.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "6.1-side-channel-monitoring"))
 from capture_scope import SIGNATURES, disable_digital_ports, i16, u32, u64, f64
 from merge import centered_rms
 from validate_hardware import monitor

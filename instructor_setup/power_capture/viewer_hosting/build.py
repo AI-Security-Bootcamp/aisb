@@ -5,6 +5,8 @@ from pathlib import Path
 import shutil
 
 ROOT = Path(__file__).resolve().parent
+# The frontend lives with the participant viewer in the 6.1 section folder.
+VIEWER_STATIC = ROOT.parents[2] / "6.1-side-channel-monitoring" / "viewer" / "static"
 
 
 def build(catalog, output):
@@ -16,7 +18,7 @@ def build(catalog, output):
         # exact metadata JSON for downloads while using parsed fields to plot.
         capture["summary_json"] = json.dumps(capture["summary"], ensure_ascii=False, separators=(",", ":"))
     output.mkdir(parents=True, exist_ok=True)
-    for path in (ROOT.parent / "static").iterdir():
+    for path in VIEWER_STATIC.iterdir():
         if path.is_file():
             shutil.copy2(path, output / path.name)
     for name in ("_worker.js", "waveform.mjs"):

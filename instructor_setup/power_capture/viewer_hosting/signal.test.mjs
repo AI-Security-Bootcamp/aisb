@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fft, decimateLowpass, prepareAnalysis, audioSamples, spectrum, mixTimeline } from "../static/signal-analysis.mjs";
-import { estimateAlignment } from "../static/auto-alignment.mjs";
-import { validatePreset } from "../static/comparison-presets.mjs";
+import { fft, decimateLowpass, prepareAnalysis, audioSamples, spectrum, mixTimeline } from "../../../6.1-side-channel-monitoring/viewer/static/signal-analysis.mjs";
+import { estimateAlignment } from "../../../6.1-side-channel-monitoring/viewer/static/auto-alignment.mjs";
+import { validatePreset } from "../../../6.1-side-channel-monitoring/viewer/static/comparison-presets.mjs";
 
 test("FFT resolves a known sine with calibrated amplitude and removes DC", () => {
   const rate = 65536, n = 16384, frequency = 4096;

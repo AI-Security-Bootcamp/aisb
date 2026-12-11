@@ -20,7 +20,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pynvml
 
-SECTION = Path(__file__).resolve().parents[1]
+# The 6.1 exercise code (merge.py, the generated reference) lives in the
+# section folder; this script lives in instructor_setup/power_capture/.
+SECTION = Path(__file__).resolve().parents[2] / "6.1-side-channel-monitoring"
 sys.path.insert(0, str(SECTION))
 import merge
 

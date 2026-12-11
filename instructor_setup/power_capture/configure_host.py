@@ -139,9 +139,6 @@ WantedBy=multi-user.target
     probe = {"probe": args.probe, "sensitivity_mV_per_A": 50 if args.probe == "RCP120XS" else 100,
              "quantity": "AC current; not total DC power", "conductor": "unconfirmed",
              "timing_calibration": None}
-    if host == "amodo-gigabyte-3":
-        probe["timing_calibration"] = {"offset_us": 109.812, "uncertainty_us": 100,
-                                      "interval_ns": .4, "duration_s": .42, "serial": "12669/0029"}
     write("/etc/aisb/probe.json", json.dumps(probe, indent=2) + "\n")
     run("systemctl", "daemon-reload")
     run("systemctl", "enable", "--now", "aisb-slurm-firewall")

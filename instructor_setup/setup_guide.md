@@ -291,7 +291,7 @@ python instructor_setup/deploy_runpod.py \
 
 ## 6. Day 6 — lab servers and RunPod
 
-- **6.1 (power side channels)** runs on the bootcamp's own GPU servers with the
+- **6.1 (power side channels)** runs on the bootcamp's own GPU server with the
   measurement hardware. Follow the
   [H200/PicoScope setup guide](power_capture_setup.md) to restore SSH/Tailscale,
   Slurm, capture validation, and the waveform/Perfetto viewer. Participant-facing
