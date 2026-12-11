@@ -1,8 +1,7 @@
 # H200 and PicoScope setup for the power side-channel lab
 
 This guide restores the capture host and waveform/Perfetto viewer for
-[Section 6.1](../6.1-side-channel-monitoring/README.md). It records the setup
-verified on **December 8, 2026**, on `amodo-gigabyte-4`. Run workstation commands
+[Section 6.1](../6.1-side-channel-monitoring/README.md) on `amodo-gigabyte-4`. Run workstation commands
 locally and server commands as `tenant`; use `sudo` only where shown.
 
 Capture/runtime code lives on `main`; this instructor guide lives on
@@ -10,7 +9,7 @@ Capture/runtime code lives on `main`; this instructor guide lives on
 
 ## Hardware, access, and expected result
 
-| Component | Verified configuration |
+| Component | Configuration |
 | --- | --- |
 | SSH | `tenant@100.115.194.124`, authorized Ed25519 key, passwordless sudo |
 | Tailscale name | `amodo-gigabyte-4.pony-regulus.ts.net` |
@@ -28,8 +27,8 @@ Preserve the supplied driver and kernel. **Do not reboot as part of setup**:
 these rented hosts have previously had SSD enumeration problems requiring a
 provider-assisted power cycle.
 
-Confirm the probe model and conductor placement physically. The RCP60XS used on
-machine 5 is **100 mV/A**, so its scale must not be copied to an RCP120XS host.
+Confirm the probe model and conductor placement physically. Each probe model has
+its own scale (the RCP60XS is **100 mV/A**), so name the installed one.
 These probes measure an AC-current component; their output is not total GPU
 DC power. A different scope also needs its own timing calibration.
 
@@ -84,7 +83,7 @@ Keep the normal SSH client configuration; `-F /dev/null` bypasses configured
 routing and is not a test of the managed connection. Once the route works,
 `Permission denied (publickey)` is a separate authentication issue: explicitly
 select the installed key with `-i` and `IdentitiesOnly=yes`. No WebSocket bridge
-is required for the verified direct-SSH route.
+is needed for the direct SSH route.
 
 ### Optional public SSH through Tailscale Funnel
 
@@ -198,9 +197,9 @@ alias, and restricts scheduler/database control ports to loopback. The default
 job limit is **five minutes**, with a **30-minute maximum**. An unfamiliar
 existing Slurm configuration is refused rather than overwritten.
 
-On machine 4 the probe settings must say `RCP120XS`, `50` mV/A, and
-`timing_calibration: null`. Do not substitute machine 3's timing offset: it was
-measured for another instrument. Re-running host configuration resets this
+The probe settings must say `RCP120XS`, `50` mV/A, and
+`timing_calibration: null`. A timing offset is specific to one scope, so never
+copy one measured on another instrument. Re-running host configuration resets this
 file, so preserve a subsequently measured calibration before reconfiguring.
 
 All GPU experiments and scope access belong in exclusive jobs requesting
@@ -329,7 +328,7 @@ ssh -i ~/.ssh/aisb_capture -o IdentitiesOnly=yes \
 ```
 
 Open `http://localhost:6008` while that connection runs. A managed SSH wrapper
-may support remote commands without local forwarding; the verified private
+may support remote commands without local forwarding; the private
 Tailscale viewer URL is independent of that client feature.
 
 Keep visualization data outside the source checkout:
@@ -352,9 +351,9 @@ on that visualization host. See the [viewer README](../6.1-side-channel-monitori
 ## 7. Provision participant accounts when their key is available
 
 This is separate from verifying the administrator's capture environment.
-Machine 4 was provisioned on **December 9** with the `aisb-london-day0` cohort
-key (`SHA256:5969CZ5tIOcbBUeX+qRWWz+ppHhcVrmUltiJSCALJqc`), the same key already
-authorized for `tenant`; see the record below. The script copies `/home/tenant/aisb` into each new
+The accounts accept the `aisb-london-day0` cohort key
+(`SHA256:5969CZ5tIOcbBUeX+qRWWz+ppHhcVrmUltiJSCALJqc`), the same key authorized
+for `tenant`. The script copies `/home/tenant/aisb` into each new
 account, so update that source to the current `main` first (step 2). Accounts
 that already exist keep their workspace when the script runs again. With the
 intended cohort public key installed at a local path on the server, and no
@@ -366,37 +365,32 @@ sudo python3 setup/provision_participants.py --public-key /path/to/participants.
 ```
 
 The script writes its record to `/var/lib/aisb/participants-20261009.json` and
-copies from the template `/opt/aisb/participant-template-20261009`. It keeps
-these October file names whatever date it runs on.
+copies from the template `/opt/aisb/participant-template-20261009`; these file
+names are fixed in the script.
 
 The script supports machines 3, 4, and 5. It creates `participant-1` through
 `participant-20`, copies the exercise source without instructor setup files or
 credentials, grants access to the shared environment/model, and adds Slurm
 associations. It preserves existing participant workspaces and does not grant
 sudo. A shared cohort key permits access to all 20 accounts; do not substitute
-the administrator's private key. Validate a participant SSH login and a short
-exclusive GPU/scope job before handing out access.
+the administrator's private key.
+
+Before handing out access, log in as two participants through Funnel and submit
+the full exercise script from both at the same moment. Slurm should run the jobs
+one after the other, each finishing in about 30 seconds, and `squeue --me` should
+show each user only its own job. `merge.py` should then give each a trace with
+4,802 CUDA kernels and all 28 decoder-layer spans.
 
 Assign one account to each pair. Participants connect through Funnel as
 described in the [participant README](../6.1-side-channel-monitoring/README.md#connecting-to-the-gpu-servers).
 The shared environment and model stay at their `/home/tenant/...` paths, which
 the provisioning ACL makes reachable without listing `/home/tenant`.
 
-**December 9 record (machine 4).** The script created all 20 accounts, set the
-scope lock to `root:users` mode 0660, and added the `workshop` Slurm
-associations. `participant-1` and `participant-2` logged in through Funnel and
-submitted the full exercise script at the same moment. Slurm ran job 8 and then
-job 9; both completed in 30–31 s, and `squeue --me` showed each user only its own
-job. Both users then ran `merge.py` at the same time; each trace had 4,802 CUDA
-kernels and all 28 decoder-layer spans.
-
 **Watch capture disk use.** One 0.42 s capture at 0.4 ns is 2.1 GB, and
 nothing deletes old runs. `capture_scope.py` refuses to start a capture once
-free space drops below its size plus 1 GiB. Workspaces built from `main` after
-AI-Security-Bootcamp/aisb#118 write each run to `~/side-channel-*` in the
-participant's home, on the root disk (about 830 GB free). Older copies write to
-`/tmp`, which on machine 4 is a 46 GB tmpfs held in RAM and fills within a
-session. Check with `df -h / /tmp`, and when no job is running remove old runs:
+free space drops below its size plus 1 GiB. Each run goes to `~/side-channel-*` in the
+participant's home, on the root disk (about 830 GB free); `/tmp` is a 46 GB
+tmpfs held in RAM, so keep captures off it. Check with `df -h / /tmp`, and when no job is running remove old runs:
 
 ```bash
 sudo find /tmp /home/participant-* -maxdepth 1 -name 'side-channel-*' -mmin +60 -exec rm -rf {} +
@@ -450,11 +444,6 @@ OpenRouter. Three things make that work:
   Leave the system `python3` alone: a pair who runs 6.1 with `python3` instead
   of `sbatch` should get an import error, not a capture outside Slurm.
 
-**December 9 record (machine 4).** The two packages, the key (one shared key,
-mode 0600, owned by each participant) and the VS Code settings were installed
-for `participant-1` through `participant-20`. `participant-1` ran both 6.2 tracks
-end to end; both passed their tests.
-
 **Refresh workspaces after updating the source.** Provisioning again rebuilds
 the template at `/opt/aisb/participant-template-20261009` from
 `/home/tenant/aisb` but leaves existing workspaces alone. Copy the template over
@@ -481,7 +470,7 @@ sudo rm -rf /opt/aisb /var/lib/aisb /etc/tmpfiles.d/aisb-scope-lock.conf
 sudo chown tenant:tenant /tmp/pico-workshop-capture.lock
 ```
 
-## Troubleshooting and verification record
+## Troubleshooting
 
 | Symptom | Next check |
 | --- | --- |
@@ -494,21 +483,15 @@ sudo chown tenant:tenant /tmp/pico-workshop-capture.lock
 | Viewer unavailable | Check `systemctl status aisb-waveform-viewer`, `journalctl -u aisb-waveform-viewer -n 50`, Tailscale connectivity, and the catalog paths. |
 | Waveform and CUDA boundaries differ slightly | Timing is uncalibrated on this scope. Measure alignment for this instrument; do not copy another serial's offset or shift the trace simply to hide disagreement. |
 
-The December 8 acceptance run was Slurm **job 3**, completed in **40 seconds**
-under a five-minute allocation. It captured 1.05 billion unclipped samples at
-0.4 ns, 4,802 CUDA kernels, and all 28 decoder-layer spans. Median idle/active
-0.1 ms current RMS was **0.376/8.939 A** (23.8×). NVIDIA readings across the full
-validation run ranged from **71.19 to 207.919 W**; the requested 20 ms polling
-interval does not establish the driver's sensor update rate.
+A passing acceptance run takes about 40 seconds of its five-minute allocation.
+It captures 1.05 billion unclipped samples at 0.4 ns, 4,802 CUDA kernels, and
+all 28 decoder-layer spans. Median idle/active 0.1 ms current RMS is about
+0.38/8.9 A (over 20×), and NVIDIA readings range from about 70 to 210 W. The
+requested 20 ms polling interval does not establish the driver's sensor update
+rate. The saved graph shows forward, backward, and optimizer activity.
 
-The saved graph showed forward, backward, and optimizer activity. Timing remains
-explicitly **uncalibrated** for serial `12844/0006`. All 12 viewer tests and six
-scope-compatibility tests passed. The queue was idle at handoff.
-
-That run is in `/home/tenant/side-channel-runs/acceptance-20261208`; install logs,
-the dependency snapshot, and submitted job scripts are in
-`/home/tenant/setup-20261208`. Before the rental ends or the provider reimages the
-host, export completed recordings and reports. Transfer the small trace and
-summary first on a slow connection, then retain the raw `.npy` files for full
-resolution. The [instrument runbook](../6.1-side-channel-monitoring/setup/README.md)
-contains earlier-machine results and additional diagnostics.
+Before the rental ends or the provider reimages the host, export completed
+recordings and reports. Transfer the small trace and summary first on a slow
+connection, then the raw `.npy` files for full resolution. The
+[instrument runbook](../6.1-side-channel-monitoring/setup/README.md) has
+additional diagnostics.
