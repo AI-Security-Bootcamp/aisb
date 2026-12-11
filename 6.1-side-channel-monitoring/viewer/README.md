@@ -1,17 +1,13 @@
 # Archived waveform viewer
 
-This folder contains the frontend recovered from the port-6008 waveform viewer,
-a portable NumPy backend, and six Perfetto traces. Run it without a GPU,
-oscilloscope, PyTorch, or PicoSDK. See [agent.md](agent.md) for setup.
+This folder contains the waveform viewer's frontend, a portable NumPy backend,
+and six Perfetto traces. Run it without a GPU, oscilloscope, PyTorch, or PicoSDK.
 
 Use the [hosted viewer at waveforms.aisb.dev](https://waveforms.aisb.dev/), including
 [Baseline](https://waveforms.aisb.dev/?capture=reference) and
-[Granite MoE](https://waveforms.aisb.dev/?capture=granite-moe). Cloudflare Pages
-serves the site and API; the original six recordings and six
-[attention/MLP comparison captures](https://waveforms.aisb.dev/attention-comparison.html)
-live in the existing US R2 bucket.
+[Granite MoE](https://waveforms.aisb.dev/?capture=granite-moe), and six
+[attention/MLP comparison captures](https://waveforms.aisb.dev/attention-comparison.html).
 The hosted viewer does not require the GPU servers or a Tailscale connection.
-See [Cloudflare deployment](cloudflare/README.md) for maintenance.
 
 In the [attention comparison](https://waveforms.aisb.dev/attention-comparison):
 
@@ -46,9 +42,7 @@ original 1 µs output spacing. **Open in Perfetto** pins both tracks. The shorte
 RMS window changes smoothing, not the instrument's timing uncertainty.
 
 `serve.py` is the portable NumPy implementation for local viewing and imports.
-It implements the original frontend's HTTP interface. The original server is
-still available through [Tailscale Funnel on port 8443](https://amodo-gigabyte-3.pony-regulus.ts.net:8443/)
-as a fallback. Plotly loads from its CDN, with a bundled offline fallback.
+Plotly loads from its CDN, with a bundled offline fallback.
 
 ## Import a raw recording
 
@@ -84,7 +78,7 @@ after a server restart. Repeated imports receive separate IDs and do not replace
 existing recordings. `--imports /path/to/directory` selects another storage disk.
 Import is available when the server binds to `127.0.0.1` or `localhost`; shared
 network listeners remain read-only. The public viewer already has the original
-recordings. There is no need to send a downloaded bundle back to Sheffield.
+recordings.
 
 The overview shows exact min/max envelopes; close zoom reveals each raw sample.
 RMS windows include 0.01, 0.1, 0.5, and 2 ms. **Open in Perfetto** uses the
@@ -121,53 +115,20 @@ trace separately to get both RMS windows.
 | Qwen3-32B | One inference pass | 11.70 MB | [qwen3-32b-inference](traces/qwen3-32b-inference/trace.json.gz) |
 
 The revision adds a counter track without trimming the original execution trace.
-All are below GitHub's 100 MiB per-file limit, so they can share one commit.
-Separate commits would not bypass that limit. See GitHub's
-[large-file documentation](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github).
 Download URLs, exact sizes, and SHA-256 hashes are in
 [traces/manifest.json](traces/manifest.json). Capture settings and clock alignment
 are in each recording's `summary.json`.
 
-## Earlier cropped recording
-
-Raw ADC arrays are deliberately excluded from Git. The separately downloaded
-reference crop belongs in `recordings/reference/` and covers **30 ms inclusive
-to 175 ms exclusive** of the original recording. It retains **362,500,000 int16
-samples at 0.4 ns spacing**: 145 ms, approximately 725 MB. No samples are averaged
-or discarded within that interval.
-
-The crop's own `summary.json` shifts phase times and the acquisition origin by
-30 ms. `original-summary.json` preserves the original metadata. To relate the
-cropped waveform to the unchanged Perfetto trace:
-
-```text
-original waveform time (ms) = crop time (ms) + 30
-Perfetto time (ms) = crop time (ms) + 230.2919716796875
-```
+## Raw waveforms
 
 The viewer shows exact min/max envelopes at wide zoom and every ADC sample at
 close zoom. It computes RMS windows of 0.01, 0.1, 0.5, and 2 ms from approximately
 1 µs mean-square bins; every input sample contributes. At most 20,000 display
-points are returned per request. RMS edges use nearest-bin padding, so the
-recomputed RMS near the crop boundaries can differ from the original full trace.
-The existing clock calibration has approximately ±0.1 ms uncertainty.
+points are returned per request.
 
-Other recordings work in Perfetto without their raw ADC files. To enable their
-raw waveform views, install matching `channel-a-adc.npy` and `summary.json` files
-under `recordings/<recording-id>/`.
+Recordings work in Perfetto without their raw ADC files. To enable their raw
+waveform views, install matching `channel-a-adc.npy` and `summary.json` files
+under `recordings/<recording-id>/`. `--recordings` and `--traces` select other
+directories for raw recordings and traces.
 
-For new instrument recordings, `--traces /path/to/traces` selects a separate
-prepared catalog alongside `--recordings /path/to/recordings`. This keeps capture
-artifacts outside the source checkout. Each trace folder contains `summary.json`
-and `trace.json.gz`; the matching raw folder contains `channel-a-adc.npy` and its
-own `summary.json`. The host acceptance test can create this layout automatically.
-
-## Provenance
-
-The HTML, JavaScript, CSS, Plotly bundle, metadata, and traces were retrieved from
-`http://amodo-gigabyte-3.pony-regulus.ts.net:6008/` on 2026-09-29. The frontend was
-split into readable files, the outdated exercise link was removed, and missing
-raw recordings now have an explicit message. The original Perfetto launch
-handshake is retained. Plotly 3.1.1 loads from `https://cdn.plot.ly/plotly-3.1.1.min.js`,
-with the vendored copy as a fallback for local offline use. It retains its
-[MIT license](static/plotly-LICENSE.txt).
+The bundled Plotly copy keeps its [MIT license](static/plotly-LICENSE.txt).

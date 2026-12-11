@@ -3,8 +3,8 @@
 Edit the settings below, then run on the prepared GPU/PicoSDK host:
   python train.py
   python merge.py  # Set RUN in merge.py to match OUTPUT below.
-The merger includes a September 24 calibration estimate for this H200/Pico at
-0.4 ns / 420 ms. Recalibrate if the hardware or acquisition settings change.
+merge.py takes its timing calibration from the host's /etc/aisb/probe.json.
+Recalibrate if the hardware or acquisition settings change.
 Requires CUDA PyTorch and transformers; capture_scope also needs numpy and PicoSDK.
 """
 
