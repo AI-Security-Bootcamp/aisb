@@ -164,10 +164,29 @@ Grouped by area. Each line is a known requirement or gap, not yet a design.
 
 **Content**
 
-- Pipeline from the existing `*_solution.py` sources to notebooks and their
-  solutions files.
-- Real exercises run in their own environment as the kernel (tried for 2.2
-  only as far as imports).
+- `*_solution.py` stays the single source of truth. The build gains a notebook
+  target: it writes the `# %%` notebook and its solutions file directly from
+  the parsed solution file (prose strings become instruction cells, the
+  `SOLUTION` branch becomes the reference solution). This replaces converting
+  the generated markdown, which loses that information.
+- Authors need a way to state, per cell, what the interface now uses: exercise
+  name, instructor prompts, solution on or off, form fields and hidden code.
+  Proposed: metadata on the `# %%` line in the solution file, passed through.
+- Drop from the conventions once the notebook is the only way to work: the
+  "create `dayD_answers.py` and paste each block" setup text, and the rules
+  about which `# %%` lines survive into the instructions.
+- Keep for now: `*_test.py` (imported by notebook cells), `*_instructions.md`
+  as a readable copy, hints, ratings, scaffolds that run before being filled in.
+- CI: check each generated notebook runs as a scaffold without crashing and
+  passes its tests with the solutions substituted.
+- Solution files sit in the same checkout participants clone, inside the
+  folder the assistant can read. Either exclude them from the assistant's file
+  access or distribute built notebooks without them.
+- Each section's environment becomes the kernel for its notebook (tried for
+  2.2 only as far as imports).
+- Open: how exercises should change when the assistant does much of the
+  typing (more inputs, analysis and review; ratings were calibrated for
+  hand-coding).
 
 **Running it for a cohort**
 
