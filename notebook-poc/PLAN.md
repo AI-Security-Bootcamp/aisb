@@ -131,14 +131,24 @@ Grouped by area. Each line is a known requirement or gap, not yet a design.
 - The explain → how to fix → fix-on-request order (in PoC 2 already).
 - Review of assistant edits: diff, Revert, Keep, Keep all.
 - Reference solutions hidden from the assistant.
-- Suggested questions in the empty assistant panel. Their purpose: show what
-  the assistant is for, and model the intended way of using it (understanding
-  first). Proposed, not yet confirmed: starters about orientation, explaining
-  a cell, hints and checking one's own understanding; none that ask for the
-  work to be done; later, suggestions that depend on the focused cell's state
-  (failed, passing) and that instructors can set per notebook. Open: whether
-  the always-visible "Implement" shortcut should be made less prominent for
-  the same reason as peek solution.
+- Suggested questions: few, conservative, and shown in the notebook next to
+  the cell they apply to, not in the assistant panel (which may be closed).
+  Clicking one opens the panel and asks it about that cell. A well-written
+  exercise should not need orientation prompts, so there are none.
+  - On a cell that failed: "Why did this fail?", "What is this test
+    checking?" (when a test raised the failure), "I'm stuck: give me a hint,
+    not the solution."
+  - On an exercise cell that passes: "Review my solution: what weakness or
+    edge case did I miss?", "Ask me a few questions to check my
+    understanding."
+  - Instructor-written prompts: an instructor can attach one or a few
+    suggested prompts to an exercise (for example "What else can I try?" where
+    further experimentation makes sense). They appear with the others.
+  - No shortcut that asks the assistant to do the work ("Implement" is
+    removed). Doing it for the participant stays possible by asking in chat.
+  - To decide: how instructor prompts are written in the file; how a "passing"
+    exercise is recognised; whether the empty panel shows anything beyond a
+    one-line description.
 - Exercises whose deliverable is a file (for example 2.2's prompt text):
   assistant file edits exist behind a flag but are not shown in the UI.
 
@@ -190,3 +200,10 @@ Grouped by area. Each line is a known requirement or gap, not yet a design.
 - **Peek solution less prominent.** Keep the feature, but as shown it looks
   like an invitation to use it. Decided: always available, in a "more" menu;
   instructors can switch it off.
+- **Suggested questions.** Be conservative: a well-written exercise should not
+  need most of them. Keep "Why did this fail?", "What is this test checking?",
+  "I'm stuck: give me a hint, not the solution.", "Review my solution: what
+  weakness or edge case did I miss?" and "Ask me a few questions to check my
+  understanding." Show them in the main interface when the context fits, not
+  in the assistant panel. Let instructors add one or a few prompts per
+  exercise. Remove the "Implement" shortcut.
