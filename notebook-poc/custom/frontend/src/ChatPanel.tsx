@@ -31,6 +31,35 @@ const SUGGESTIONS = [
   "Run the notebook from the top and tell me what fails.",
 ];
 
+/** One-click prompts about the focused cell, always available above the message box. */
+const QUICK_ACTIONS = [
+  { label: "Explain", prompt: (cell: string) => `Explain cell:${cell} and what it is for. Do not change anything.` },
+  {
+    label: "Hint",
+    prompt: (cell: string) =>
+      `Give me a hint for cell:${cell}: the next step I should think about, not the solution. Do not edit the notebook.`,
+  },
+  { label: "Implement", prompt: (cell: string) => `Implement cell:${cell} and make its test pass.` },
+];
+
+/** The user's own message, with `cell:c05` mentions shown as the same chips the assistant uses. */
+function UserText({ text }: { text: string }) {
+  const parts = text.split(/(\bcell:c\d+)/g);
+  return (
+    <>
+      {parts.map((part, i) =>
+        part.startsWith("cell:c") ? (
+          <a key={i} className="cell-ref" data-cell={part.slice(5)}>
+            {part.slice(5)}
+          </a>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}
+
 function CellRefs({ ids }: { ids: string[] }) {
   return (
     <>
@@ -72,8 +101,12 @@ function describeTool(item: ToolItem): { icon: string; label: ReactNode } {
     case "Read":
       return { icon: "eye", label: `Read file ${String(input.file_path ?? "").split("/").pop()}` };
     case "Grep":
+      return { icon: "eye", label: `Searched files for "${input.pattern ?? ""}"` };
     case "Glob":
-      return { icon: "eye", label: `Searched files for ${input.pattern ?? ""}` };
+      return { icon: "eye", label: `Listed files matching ${input.pattern ?? "*"}` };
+    case "Edit":
+    case "Write":
+      return { icon: "pencil", label: `Edited file ${String(input.file_path ?? "").split("/").pop()}` };
     default:
       return { icon: "sparkle", label: item.name };
   }
@@ -180,7 +213,7 @@ export function ChatPanel(props: Props) {
             case "user":
               return (
                 <div key={item.id} className="bubble user">
-                  {item.text}
+                  <UserText text={item.text} />
                 </div>
               );
             case "assistant":
@@ -214,6 +247,12 @@ export function ChatPanel(props: Props) {
         {props.focusedCell && (
           <div className="context-chip" title="The assistant is told which cell you have selected">
             Context: <a className="cell-ref" data-cell={props.focusedCell}>{props.focusedCell}</a>
+            <span className="spacer" />
+            {QUICK_ACTIONS.map((action) => (
+              <button key={action.label} className="quick" disabled={running} onClick={() => send(action.prompt(props.focusedCell!))}>
+                {action.label}
+              </button>
+            ))}
           </div>
         )}
         <div className="input-row">

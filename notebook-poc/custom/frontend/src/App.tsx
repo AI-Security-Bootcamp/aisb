@@ -85,8 +85,16 @@ export function App() {
     setFlashId(id);
     clearTimeout(flashTimer.current);
     flashTimer.current = window.setTimeout(() => setFlashId(null), 1800);
-    scrollToCell(id, "center");
+    // Align the top of the cell, so the review bar of a long cell is in view.
+    scrollToCell(id, "start");
   };
+
+  // The "deleted" toast goes away on its own after a while.
+  useEffect(() => {
+    if (!state.lastDeleted) return;
+    const timer = window.setTimeout(actions.dismissDeleted, 12000);
+    return () => clearTimeout(timer);
+  }, [state.lastDeleted, actions]);
 
   const busy = state.kernelStatus === "busy";
   const pendingReviews = state.cells.filter((cell) => cell.agent_baseline !== null);
@@ -111,6 +119,15 @@ export function App() {
             }}
           >
             <Icon name="sparkle" size={13} /> {pendingReviews.length} to review
+          </button>
+        )}
+        {pendingReviews.length > 1 && (
+          <button
+            className="link review-all"
+            title="Accept every pending assistant edit"
+            onClick={() => pendingReviews.forEach((cell) => actions.resolveAgentEdit(cell.id, true))}
+          >
+            <Icon name="check" size={13} /> Keep all
           </button>
         )}
         {busy ? (
@@ -154,6 +171,17 @@ export function App() {
               </Fragment>
             ))}
           </div>
+          {state.lastDeleted && (
+            <div className="toast">
+              {state.lastDeleted.actor === "agent" ? "The assistant deleted" : "Deleted"} cell {state.lastDeleted.id}
+              <button className="link" onClick={() => actions.restoreCell(state.lastDeleted!.id)}>
+                <Icon name="undo" size={14} /> Undo
+              </button>
+              <button className="link" onClick={actions.dismissDeleted} title="Dismiss">
+                <Icon name="x" size={13} />
+              </button>
+            </div>
+          )}
         </main>
 
         {chatOpen && (

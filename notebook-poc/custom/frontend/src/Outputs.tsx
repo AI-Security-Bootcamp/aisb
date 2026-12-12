@@ -43,14 +43,25 @@ export const Outputs = memo(function Outputs({ outputs, onAskFix }: { outputs: O
           return <pre key={index} className={output.name} dangerouslySetInnerHTML={{ __html: ansiToHtml(output.text) }} />;
         }
         if (output.output_type === "error") {
+          // Lead with the one line that says what went wrong; the full
+          // traceback (often long) sits underneath and scrolls on its own.
           return (
             <div key={index} className="output-error">
-              <pre dangerouslySetInnerHTML={{ __html: ansiToHtml(output.traceback.join("\n")) }} />
-              {onAskFix && (
-                <button className="button agent" onClick={onAskFix}>
-                  <Icon name="sparkle" size={14} /> Ask the assistant to fix this
-                </button>
-              )}
+              <div className="error-head">
+                <span className="error-summary">
+                  <strong>{output.ename}</strong>
+                  {output.evalue && `: ${output.evalue}`}
+                </span>
+                {onAskFix && (
+                  <button className="button agent" onClick={onAskFix}>
+                    <Icon name="sparkle" size={14} /> Ask the assistant to fix this
+                  </button>
+                )}
+              </div>
+              <details open>
+                <summary>Traceback</summary>
+                <pre dangerouslySetInnerHTML={{ __html: ansiToHtml(output.traceback.join("\n")) }} />
+              </details>
             </div>
           );
         }

@@ -40,6 +40,8 @@ class NotebookSession:
         # Cells the user edited since the agent last looked; passed to the agent
         # as context so it does not overwrite work it has not seen.
         self.user_touched: set[str] = set()
+        # Deleted cells, most recent last, so a deletion can be undone.
+        self.trash: list[tuple[int, Cell]] = []
         self._listeners: set[Listener] = set()
         self._save_handle: asyncio.TimerHandle | None = None
         self._lint_handle: asyncio.TimerHandle | None = None
@@ -133,11 +135,29 @@ class NotebookSession:
         self._changed()
         return cell
 
-    def delete_cell(self, cell_id: str) -> None:
-        self.notebook.delete(cell_id)
+    def delete_cell(self, cell_id: str, actor: Actor) -> None:
+        position, cell = self.notebook.delete(cell_id)
         self.user_touched.discard(cell_id)
         self._broadcast_notebook()
+        # Offer an undo, except for empty cells and for scratch cells the agent
+        # added itself and is now cleaning up (the user never owned those).
+        agent_scratch = actor == "agent" and cell.agent_baseline == ""
+        if cell.source.strip() and not agent_scratch:
+            self.trash.append((position, cell))
+            self.broadcast({"type": "cell_deleted", "id": cell.id, "actor": actor})
         self._changed()
+
+    def restore_cell(self, cell_id: str) -> None:
+        """Undo a deletion: put the cell back where it was."""
+        for entry in reversed(self.trash):
+            position, cell = entry
+            if cell.id == cell_id:
+                self.trash.remove(entry)
+                cell.status = "idle"
+                self.notebook.restore(position, cell)
+                self._broadcast_notebook()
+                self._changed()
+                return
 
     def move_cell(self, cell_id: str, offset: int) -> None:
         self.notebook.move(cell_id, offset)

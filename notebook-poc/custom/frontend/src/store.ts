@@ -16,6 +16,8 @@ export interface State {
   chat: ChatItem[];
   agentRunning: boolean;
   savedAt: number | null;
+  /** The most recent deletion, shown as a toast with an Undo button. */
+  lastDeleted: { id: string; actor: "user" | "agent" } | null;
 }
 
 const initialState: State = {
@@ -29,6 +31,7 @@ const initialState: State = {
   chat: [],
   agentRunning: false,
   savedAt: null,
+  lastDeleted: null,
 };
 
 function updateCell(state: State, id: string, patch: Partial<Cell>): State {
@@ -90,6 +93,10 @@ function reducer(state: State, event: any): State {
       };
     case "chat_reset":
       return { ...state, chat: [] };
+    case "cell_deleted":
+      return { ...state, lastDeleted: { id: event.id, actor: event.actor } };
+    case "dismiss_deleted":
+      return { ...state, lastDeleted: null };
     case "agent_state":
       return { ...state, agentRunning: event.running };
     default:
@@ -105,6 +112,8 @@ export interface Actions {
   restart(): void;
   insertCell(after: string | null, cellType: "code" | "markdown", source?: string): Promise<string>;
   deleteCell(id: string): void;
+  restoreCell(id: string): void;
+  dismissDeleted(): void;
   moveCell(id: string, offset: number): void;
   resolveAgentEdit(id: string, keep: boolean): void;
   complete(code: string, cursor: number): Promise<{ matches: string[]; types: string[]; start: number; end: number }>;
@@ -178,6 +187,11 @@ export function useNotebook(onAgentTouch: (cellId: string) => void): [State, Act
       insertCell: async (after, cellType, source = "") =>
         (await request("insert_cell", { after, cell_type: cellType, source })).id,
       deleteCell: (id) => send("delete_cell", { id }),
+      restoreCell(id) {
+        send("restore_cell", { id });
+        dispatch({ type: "dismiss_deleted" });
+      },
+      dismissDeleted: () => dispatch({ type: "dismiss_deleted" }),
       moveCell: (id, offset) => send("move_cell", { id, offset }),
       resolveAgentEdit: (id, keep) => send("resolve_agent_edit", { id, keep }),
       complete: (code, cursor) => request("complete", { code, cursor }),

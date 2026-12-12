@@ -8,9 +8,11 @@
 //   - diagnostics (ruff, pushed from the server whenever the notebook changes)
 
 import {
+  acceptCompletion,
   autocompletion,
   closeBrackets,
   closeBracketsKeymap,
+  closeCompletion,
   completionKeymap,
   type CompletionContext,
   type CompletionResult,
@@ -66,8 +68,20 @@ export function CodeEditor(props: Props) {
   latest.current = props;
 
   useEffect(() => {
+    /** Drop suggestions that would insert exactly what is already typed. */
+    function withoutNoOps(result: CompletionResult | null, context: CompletionContext): CompletionResult | null {
+      if (!result) return null;
+      const typed = context.state.sliceDoc(result.from, context.pos);
+      const options = result.options.filter((option) => option.label !== typed);
+      return options.length > 0 ? { ...result, options } : null;
+    }
+
     /** Ask the kernel first; if it is busy or has nothing, fall back to static completion. */
     async function completions(context: CompletionContext): Promise<CompletionResult | null> {
+      return withoutNoOps(await rawCompletions(context), context);
+    }
+
+    async function rawCompletions(context: CompletionContext): Promise<CompletionResult | null> {
       if (!context.explicit && !context.matchBefore(/[\w.]$/)) return null;
       const complete = latest.current.complete;
       if (complete) {
@@ -104,10 +118,17 @@ export function CodeEditor(props: Props) {
       };
     });
 
+    const run = (editor: EditorView, advance: boolean) => {
+      closeCompletion(editor); // do not leave a suggestion list hanging over the output
+      latest.current.onRun(advance);
+      return true;
+    };
     const runKeys = Prec.highest(
       keymap.of([
-        { key: "Shift-Enter", run: () => (latest.current.onRun(true), true) },
-        { key: "Mod-Enter", run: () => (latest.current.onRun(false), true) },
+        { key: "Shift-Enter", run: (editor) => run(editor, true) },
+        { key: "Mod-Enter", run: (editor) => run(editor, false) },
+        // Tab accepts a suggestion when the list is open (as in Jupyter); otherwise it indents.
+        { key: "Tab", run: acceptCompletion },
       ]),
     );
 

@@ -67,7 +67,8 @@ before later cells see the new definition.
 When you reply, be brief and concrete: what you changed, what happened when it ran, and \
 anything the user should understand or decide. Explain the reasoning behind a solution \
 in a few sentences; the user is here to learn the material, and the code is in front of \
-them. Refer to cells as `cell:<id>` (for example `cell:c07`); the UI turns that into a \
+them. Your reply is shown in a narrow side panel, so use short paragraphs and lists rather \
+than tables. Refer to cells as `cell:<id>` (for example `cell:c07`); the UI turns that into a \
 link to the cell.
 """
 
@@ -211,7 +212,7 @@ def build_tools(session: NotebookSession) -> list:
         {"type": "object", "properties": {"cell_id": {"type": "string"}}, "required": ["cell_id"]},
     )
     async def delete_cell(args: dict) -> dict:
-        session.delete_cell(args["cell_id"])
+        session.delete_cell(args["cell_id"], actor="agent")
         return text(f"Deleted {args['cell_id']}.")
 
     @tool(

@@ -205,7 +205,10 @@ export const CellView = memo(function CellView(props: Props) {
         {solution !== null && (
           <SolutionPanel
             solution={solution}
-            onUse={() => actions.editSource(cell.id, solution)}
+            onUse={() => {
+              actions.editSource(cell.id, solution);
+              setSolution(null); // the cell now shows it; no need to show it twice
+            }}
             onHide={() => setSolution(null)}
           />
         )}

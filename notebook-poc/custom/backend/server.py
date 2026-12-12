@@ -118,7 +118,9 @@ def create_app(
             )
             return {"id": cell.id}
         elif op == "delete_cell":
-            session.delete_cell(message["id"])
+            session.delete_cell(message["id"], actor="user")
+        elif op == "restore_cell":
+            session.restore_cell(message["id"])
         elif op == "move_cell":
             session.move_cell(message["id"], message["offset"])
         elif op == "set_cell_type":

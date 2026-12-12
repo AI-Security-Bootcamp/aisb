@@ -97,8 +97,13 @@ class Notebook:
             self.cells.insert(self.index(after) + 1, cell)
         return cell
 
-    def delete(self, cell_id: str) -> None:
-        self.cells.remove(self.get(cell_id))
+    def delete(self, cell_id: str) -> tuple[int, Cell]:
+        """Remove a cell and return (its former position, the cell) so it can be restored."""
+        position = self.index(cell_id)
+        return position, self.cells.pop(position)
+
+    def restore(self, position: int, cell: Cell) -> None:
+        self.cells.insert(min(position, len(self.cells)), cell)
 
     def move(self, cell_id: str, offset: int) -> None:
         """Move a cell up (negative offset) or down (positive offset)."""

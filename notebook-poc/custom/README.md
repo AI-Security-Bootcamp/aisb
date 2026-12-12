@@ -41,7 +41,10 @@ to run cells in another environment, `--model`, `--no-file-tools`,
 - Editing help answered by the kernel and a linter, with no separate language
   server: syntax highlighting, completion that knows live variables, hover
   docs (signature and docstring), and ruff diagnostics as squiggles.
-- `Shift+Enter` runs and advances, `Ctrl/Cmd+Enter` runs in place.
+- Errors lead with the one-line cause; the traceback sits underneath.
+- `Shift+Enter` runs and advances, `Ctrl/Cmd+Enter` runs in place, `Tab`
+  accepts a completion.
+- Deleting a cell shows an Undo toast.
 - Autosave to a plain `# %%` Python file. Light and dark theme.
 
 **Assistant**
@@ -51,12 +54,16 @@ to run cells in another environment, `--model`, `--no-file-tools`,
 - Every action shows up twice: as a line in the chat trail ("Edited c05",
   "Ran c03, c05", each a link to the cell) and in the notebook itself.
 - A cell the assistant changed gets a violet review bar with **Show changes**
-  (diff), **Revert**, and **Keep**. The top bar counts cells still to review.
+  (diff), **Revert**, and **Keep**. The top bar counts cells still to review,
+  jumps to the next one, and has **Keep all**.
+- One-click prompts about the focused cell: **Explain**, **Hint** (a nudge, no
+  edits), and **Implement**.
 - **Follow** scrolls the notebook to whatever the assistant is touching.
 - **Stop** interrupts the assistant and the running cell.
 - The assistant is told which cell is focused and which cells the user edited
   since its last turn.
 - An error output offers "Ask the assistant to fix this".
+- If the assistant deletes one of your cells, the same Undo toast appears.
 
 **Peek solution** (the extension)
 
@@ -134,7 +141,11 @@ Driven in headless Chromium against a real Claude Code session:
 - The agent is refused when it tries to read the solutions file.
 - Completion, hover docs, lint squiggles, peek solution, markdown editing,
   keyboard run-and-advance, page reload (state and chat persist), dark mode.
-- A fresh `./run.sh` from a clean copy of this folder.
+- A full participant walkthrough of the demo: attempting an exercise by hand,
+  asking for a hint and a fix, letting the assistant complete all four
+  exercises, then restart and "Run all" with every test passing.
+- A fresh `./run.sh` from a clean copy of this folder, and reopening saved work.
+- `--allow-file-edits`: edits inside the notebook folder allowed, outside refused.
 - Saving round-trips the demo notebook byte for byte.
 
 Not tested: browsers other than Chromium, Windows, and long sessions.
