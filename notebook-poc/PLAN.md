@@ -86,6 +86,12 @@ Grouped by area. Each line is a known requirement or gap, not yet a design.
 - Autosave currently makes mistakes permanent within a second; undo and
   locking must cover that.
 
+**Notebook interface**
+
+- An easy-to-reach "run all before" action on every cell: run all code cells
+  above it. To decide: whether it also runs the cell itself, and whether it
+  should skip cells that are already up to date.
+
 **Form cells (input without showing code)**
 
 - Some exercises ask for an input, such as a monitor prompt. The participant
@@ -152,3 +158,5 @@ Grouped by area. Each line is a known requirement or gap, not yet a design.
 - **Form cells.** For inputs such as a monitor prompt, show a text box, Run
   and results; the executing code stays viewable, and instructors can hide it
   by default. Same file format and test functions underneath.
+- **Run all before.** Each cell needs an easy-to-reach button that runs all
+  cells above it.
