@@ -41,6 +41,8 @@ to run cells in another environment, `--model`, `--no-file-tools`,
 - Editing help answered by the kernel and a linter, with no separate language
   server: syntax highlighting, completion that knows live variables, hover
   docs (signature and docstring), and ruff diagnostics as squiggles.
+- Every code cell shows its run state in the gutter and on its left edge: not
+  run, ran, raised an error, or edited since it last ran.
 - Errors lead with the one-line cause; the traceback sits underneath.
 - `Shift+Enter` runs and advances, `Ctrl/Cmd+Enter` runs in place, `Tab`
   accepts a completion.

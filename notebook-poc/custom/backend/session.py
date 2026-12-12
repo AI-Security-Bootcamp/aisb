@@ -277,6 +277,7 @@ class NotebookSession:
         def on_start() -> None:
             cell.status = "running"
             cell.outputs = []
+            cell.executed_source = cell.source
             self._set_kernel_status("busy")
             self._broadcast_cell_state(cell)
 
@@ -306,6 +307,7 @@ class NotebookSession:
         await self.kernel.restart()
         for cell in self.notebook.cells:
             cell.outputs, cell.execution_count, cell.status = [], None, "idle"
+            cell.executed_source = None
         self._set_kernel_status("idle")
         self._broadcast_notebook()
 
@@ -325,6 +327,7 @@ class NotebookSession:
                 "execution_count": cell.execution_count,
                 "status": cell.status,
                 "run_by": cell.run_by,
+                "executed_source": cell.executed_source,
             }
         )
 

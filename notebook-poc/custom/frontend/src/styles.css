@@ -17,6 +17,7 @@
   --ok: #15803d;
   --error: #b42318;
   --error-soft: #fdf0ee;
+  --stale: #b45309;
   --added: #e3f6e8;
   --removed: #fde8e6;
   --shadow: 0 6px 24px rgba(30, 25, 15, 0.12);
@@ -50,6 +51,7 @@
     --ok: #4ade80;
     --error: #ff8b7d;
     --error-soft: #33201e;
+    --stale: #f5a524;
     --added: #1c3324;
     --removed: #3a2020;
     --shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
@@ -230,9 +232,22 @@ button:disabled { cursor: default; opacity: 0.4; }
   color: var(--faint);
   font: 11.5px var(--mono);
 }
+/* The button shows the cell's run state; on hover it becomes the play button. */
 .run-button .icon { display: none; }
-.cell:hover .run-button .icon, .cell.focused .run-button .icon { display: block; color: var(--accent); }
-.cell:hover .run-button .count, .cell.focused .run-button .count { display: none; }
+.run-button .run-status .icon { display: block; }
+.cell:hover .run-button > .icon, .cell.focused .run-button > .icon { display: block; color: var(--accent); }
+.cell:hover .run-button .run-status, .cell.focused .run-button .run-status { display: none; }
+.run-label { font-size: 10.5px; line-height: 1.1; color: var(--faint); white-space: nowrap; }
+
+/* Run state at a glance: a glyph and word in the gutter, and a rail on the cell's left edge. */
+.cell.code .code-frame { border-left-width: 3px; }
+.run-not-run .run-status { color: var(--faint); }
+.run-ran .run-status, .run-ran .run-label { color: var(--ok); }
+.cell.run-ran .code-frame { border-left-color: var(--ok) !important; }
+.run-failed .run-status, .run-failed .run-label { color: var(--error); }
+.cell.run-failed .code-frame { border-left-color: var(--error) !important; }
+.run-edited .run-status, .run-edited .run-label { color: var(--stale); }
+.cell.run-edited .code-frame { border-left-color: var(--stale) !important; border-left-style: dashed; }
 .run-button:hover { background: var(--accent-soft); }
 .run-button .queued { letter-spacing: 1px; }
 

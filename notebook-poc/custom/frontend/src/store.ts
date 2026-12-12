@@ -89,6 +89,7 @@ function reducer(state: State, event: any): State {
         execution_count: event.execution_count,
         status: event.status,
         run_by: event.run_by,
+        executed_source: event.executed_source,
       });
     case "kernel":
       return { ...state, kernelStatus: event.status };

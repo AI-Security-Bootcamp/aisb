@@ -197,6 +197,25 @@ export const CellView = memo(function CellView(props: Props) {
   const hasError = cell.outputs.some((output) => output.output_type === "error");
   const suggestions = isCode && !busy ? suggestionsFor(cell, hasError) : [];
 
+  // Has this cell run, and does what ran still match what is on screen?
+  const runState = !isCode
+    ? null
+    : cell.executed_source === null
+      ? "not-run"
+      : cell.executed_source !== cell.source
+        ? "edited"
+        : hasError
+          ? "failed"
+          : "ran";
+  const runLabels = { "not-run": "not run", edited: "edited", failed: "error", ran: `ran ${cell.execution_count ?? ""}` };
+  const runTitles = {
+    "not-run": "This cell has not been run yet",
+    edited: "Edited since it last ran: the output below is from the older version",
+    failed: "Ran and raised an error",
+    ran: "Ran without errors",
+  };
+  const runIcons = { "not-run": "circle", edited: "dot", failed: "x", ran: "check" };
+
   const classes = ["cell", cell.cell_type];
   if (focused) classes.push("focused");
   if (flash) classes.push("flash");
@@ -204,6 +223,7 @@ export const CellView = memo(function CellView(props: Props) {
   if (busy) classes.push("busy");
   if (byAgent) classes.push("by-agent");
   if (cell.locked) classes.push("locked");
+  if (runState) classes.push(`run-${runState}`);
 
   return (
     <div className={classes.join(" ")} data-cell-id={cell.id} onMouseDown={() => props.onFocus(cell.id)}>
@@ -220,11 +240,18 @@ export const CellView = memo(function CellView(props: Props) {
               <span className="queued">…</span>
             ) : (
               <>
-                <span className="count">{cell.execution_count ?? " "}</span>
+                <span className="run-status">
+                  <Icon name={runIcons[runState!]} size={14} filled={runState === "edited"} />
+                </span>
                 <Icon name="play" size={14} filled />
               </>
             )}
           </button>
+        )}
+        {runState && !busy && (
+          <span className="run-label" title={runTitles[runState]}>
+            {runLabels[runState]}
+          </span>
         )}
         <span className="cell-id" title="Cell id. You and the assistant can refer to the cell by it.">
           {cell.id}

@@ -47,7 +47,8 @@ A notebook-like tool for the bootcamp's hands-on exercises:
 
 Built in PoC 2 and shown in the mockup so far: explain-first help, questions
 offered next to cells, the reference solution in a "more" menu with a hint
-first, "Run above", locked instruction cells, and notebook-wide undo and redo.
+first, "Run above", locked instruction cells, notebook-wide undo and redo, and a
+visible run state on every code cell.
 Not built yet: form cells, the output work (C and A), sidecar persistence,
 stable cell ids, "reset to original".
 
@@ -94,6 +95,9 @@ Grouped by area. Each line is a known requirement or gap, not yet a design.
 
 **Notebook interface**
 
+- Every code cell shows whether it has run: not run, ran, raised an error, or
+  edited since it last ran (so its output is from an older version). Shown as
+  a glyph and a word in the gutter plus a coloured rail on the cell's edge.
 - An easy-to-reach "run all before" action on every cell: run all code cells
   above it. To decide: whether it also runs the cell itself, and whether it
   should skip cells that are already up to date.
@@ -213,3 +217,5 @@ Grouped by area. Each line is a known requirement or gap, not yet a design.
   understanding." Show them in the main interface when the context fits, not
   in the assistant panel. Let instructors add one or a few prompts per
   exercise. Remove the "Implement" shortcut.
+- **Run state.** Make it easier to tell whether a cell has already been
+  executed.

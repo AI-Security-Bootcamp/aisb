@@ -48,6 +48,9 @@ class Cell:
     # Instruction cells that came with the notebook cannot be edited, moved or
     # deleted by the participant or the assistant (unless in authoring mode).
     locked: bool = False
+    # The source this cell had when it last ran (None: not run in this kernel).
+    # Comparing it with `source` tells whether the cell was edited since.
+    executed_source: str | None = None
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -61,6 +64,7 @@ class Cell:
             "run_by": self.run_by,
             "agent_baseline": self.agent_baseline,
             "locked": self.locked,
+            "executed_source": self.executed_source,
         }
 
 

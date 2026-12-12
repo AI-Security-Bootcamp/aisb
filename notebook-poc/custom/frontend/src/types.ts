@@ -28,6 +28,8 @@ export interface Cell {
   /** Source before the agent's pending edit; null when there is nothing to review. */
   agent_baseline: string | null;
   has_solution?: boolean;
+  /** The source this cell last ran with; null if it has not run in this kernel. */
+  executed_source: string | null;
   /** Instruction cells that came with the notebook cannot be edited, moved or deleted. */
   locked: boolean;
 }
