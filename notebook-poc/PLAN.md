@@ -92,6 +92,13 @@ Grouped by area. Each line is a known requirement or gap, not yet a design.
   above it. To decide: whether it also runs the cell itself, and whether it
   should skip cells that are already up to date.
 
+- Peek solution stays, but must not look like an invitation. Proposed: move it
+  out of the cell's visible toolbar into a "more" menu, worded neutrally
+  ("Show reference solution"), and offer a hint first when it is opened, in
+  line with the order of help. To decide: whether it should also be gated
+  (for example only after the cell has been run), and whether instructors can
+  switch it off per exercise.
+
 **Form cells (input without showing code)** — agreed
 
 - Some exercises ask for an input, such as a monitor prompt. The participant
@@ -173,3 +180,5 @@ Grouped by area. Each line is a known requirement or gap, not yet a design.
   take inspiration from Colab's forms.
 - **Run all before.** Each cell needs an easy-to-reach button that runs all
   cells above it.
+- **Peek solution less prominent.** Keep the feature, but as shown it looks
+  like an invitation to use it.
