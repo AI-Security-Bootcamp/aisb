@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash",
+      "Edit",
+      "Write",
+      "NotebookEdit",
+      "Read(./.solutions/**)",
+      "Read(./agent.chat)"
+    ]
+  }
+}

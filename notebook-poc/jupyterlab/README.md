@@ -89,7 +89,7 @@ All of it is configuration; `run.sh` points Jupyter at this directory with
 | `config/lab-settings/overrides.json` | Defaults: `.py` opens with the jupytext notebook viewer, chat panel on the right, no status bar, no Tabs/Settings/Help menus, trimmed notebook and cell toolbars, kernel starts without a dialog, autosave every 5 s, language-server hover and as-you-type completion |
 | `config/custom/custom.css` | Theme variables and a few selectors: typography, a centred reading column, quiet cell chrome, styled blockquotes and `<details>` hints. Loaded through `c.LabApp.custom_css = True` |
 | `config/jupyter_server_config.py` | Port and bind address, wiring of the files above, agent settings, and showing the participant as "You" in the chat |
-| `config/claude/settings.json` | Claude Code deny rules (`Bash`, `Edit`, `Write`, `NotebookEdit`, reading `.solutions/`). `run.sh` copies it to `<notebook dir>/.claude/settings.json`, which is where Claude Code looks, unless a settings file already exists there |
+| `config/claude-code-settings.json` | Claude Code deny rules (`Bash`, `Edit`, `Write`, `NotebookEdit`, reading `.solutions/`). `run.sh` copies it to `<notebook dir>/.claude/settings.json`, which is where Claude Code looks, unless a settings file already exists there |
 
 JupyterLab was chosen over Notebook 7 because the chat panel needs a side area
 next to the document and Jupyter AI targets JupyterLab.
@@ -143,7 +143,7 @@ Driven with Playwright in headless Chromium against a copy of `../examples`
   solutions out of the notebook directory (not tested).
 - **The deny rules block every file edit**, so an exercise whose deliverable
   is a file (for example a prompt `.txt`) needs `Edit` removed from
-  `config/claude/settings.json`.
+  `config/claude-code-settings.json`.
 - **No revert for agent edits.** A cell the agent changed is highlighted, but
   the only way back is the editor's own undo.
 - **Outputs are lost on reload.** A `.py` notebook stores no outputs, so after

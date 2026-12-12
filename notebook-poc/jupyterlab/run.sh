@@ -54,7 +54,7 @@ fi
 # settings file is left alone.
 if [ ! -e "$NOTEBOOK_DIR/.claude/settings.json" ]; then
   mkdir -p "$NOTEBOOK_DIR/.claude"
-  cp "$POC_DIR/config/claude/settings.json" "$NOTEBOOK_DIR/.claude/settings.json"
+  cp "$POC_DIR/config/claude-code-settings.json" "$NOTEBOOK_DIR/.claude/settings.json"
 fi
 
 # --- Launch -------------------------------------------------------------------
