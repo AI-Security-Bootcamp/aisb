@@ -51,6 +51,8 @@ to run cells in another environment, `--model`, `--no-file-tools`,
 
 - Chat panel connected to Claude Code. It reads cells, edits them, inserts and
   deletes cells, and runs them in the same kernel the user uses.
+- It helps in a fixed order: explain what the user needs to understand, then
+  how to fix it, and edit the notebook only when asked to.
 - Every action shows up twice: as a line in the chat trail ("Edited c05",
   "Ran c03, c05", each a link to the cell) and in the notebook itself.
 - A cell the assistant changed gets a violet review bar with **Show changes**
@@ -62,7 +64,7 @@ to run cells in another environment, `--model`, `--no-file-tools`,
 - **Stop** interrupts the assistant and the running cell.
 - The assistant is told which cell is focused and which cells the user edited
   since its last turn.
-- An error output offers "Ask the assistant to fix this".
+- An error output offers "Ask the assistant to explain this".
 - If the assistant deletes one of your cells, the same Undo toast appears.
 
 **Peek solution** (the extension)

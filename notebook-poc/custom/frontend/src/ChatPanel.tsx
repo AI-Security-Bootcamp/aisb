@@ -27,7 +27,7 @@ type ToolItem = Extract<ChatItem, { kind: "tool" }>;
 
 const SUGGESTIONS = [
   "Explain what the focused cell is asking me to do.",
-  "Implement the focused exercise and make its test pass.",
+  "Give me a hint for the focused cell, not the solution.",
   "Run the notebook from the top and tell me what fails.",
 ];
 

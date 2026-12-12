@@ -216,8 +216,15 @@ export const CellView = memo(function CellView(props: Props) {
         {isCode && (
           <Outputs
             outputs={cell.outputs}
-            onAskFix={
-              hasError ? () => props.onAsk(`cell:${cell.id} raised an error. Find the cause and fix it.`, cell.id) : undefined
+            // Understanding comes first: the button asks for an explanation, not a fix.
+            onAskExplain={
+              hasError
+                ? () =>
+                    props.onAsk(
+                      `cell:${cell.id} raised an error. Explain what went wrong and what I need to understand to fix it myself. Do not change the notebook.`,
+                      cell.id,
+                    )
+                : undefined
             }
           />
         )}

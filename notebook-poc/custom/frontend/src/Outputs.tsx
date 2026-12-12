@@ -34,7 +34,7 @@ function RichOutput({ data, metadata }: Pick<Rich, "data" | "metadata">) {
   return <pre>{data["text/plain"] ?? ""}</pre>;
 }
 
-export const Outputs = memo(function Outputs({ outputs, onAskFix }: { outputs: Output[]; onAskFix?(): void }) {
+export const Outputs = memo(function Outputs({ outputs, onAskExplain }: { outputs: Output[]; onAskExplain?(): void }) {
   if (outputs.length === 0) return null;
   return (
     <div className="outputs">
@@ -52,9 +52,9 @@ export const Outputs = memo(function Outputs({ outputs, onAskFix }: { outputs: O
                   <strong>{output.ename}</strong>
                   {output.evalue && `: ${output.evalue}`}
                 </span>
-                {onAskFix && (
-                  <button className="button agent" onClick={onAskFix}>
-                    <Icon name="sparkle" size={14} /> Ask the assistant to fix this
+                {onAskExplain && (
+                  <button className="button agent" onClick={onAskExplain}>
+                    <Icon name="sparkle" size={14} /> Ask the assistant to explain this
                   </button>
                 )}
               </div>
