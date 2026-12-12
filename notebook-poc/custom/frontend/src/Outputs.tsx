@@ -4,7 +4,6 @@
 import { AnsiUp } from "ansi_up";
 import { memo } from "react";
 import { renderMarkdown, sanitizeHtml } from "./highlight";
-import { Icon } from "./icons";
 import type { Output } from "./types";
 
 const ansi = new AnsiUp();
@@ -34,7 +33,7 @@ function RichOutput({ data, metadata }: Pick<Rich, "data" | "metadata">) {
   return <pre>{data["text/plain"] ?? ""}</pre>;
 }
 
-export const Outputs = memo(function Outputs({ outputs, onAskExplain }: { outputs: Output[]; onAskExplain?(): void }) {
+export const Outputs = memo(function Outputs({ outputs }: { outputs: Output[] }) {
   if (outputs.length === 0) return null;
   return (
     <div className="outputs">
@@ -52,11 +51,6 @@ export const Outputs = memo(function Outputs({ outputs, onAskExplain }: { output
                   <strong>{output.ename}</strong>
                   {output.evalue && `: ${output.evalue}`}
                 </span>
-                {onAskExplain && (
-                  <button className="button agent" onClick={onAskExplain}>
-                    <Icon name="sparkle" size={14} /> Ask the assistant to explain this
-                  </button>
-                )}
               </div>
               <details open>
                 <summary>Traceback</summary>

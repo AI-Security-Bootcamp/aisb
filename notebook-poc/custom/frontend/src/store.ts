@@ -18,6 +18,10 @@ export interface State {
   savedAt: number | null;
   /** The most recent deletion, shown as a toast with an Undo button. */
   lastDeleted: { id: string; actor: "user" | "agent" } | null;
+  /** Instructor mode: instruction cells are editable. */
+  authoring: boolean;
+  canUndo: boolean;
+  canRedo: boolean;
 }
 
 const initialState: State = {
@@ -32,6 +36,9 @@ const initialState: State = {
   agentRunning: false,
   savedAt: null,
   lastDeleted: null,
+  authoring: false,
+  canUndo: false,
+  canRedo: false,
 };
 
 function updateCell(state: State, id: string, patch: Partial<Cell>): State {
@@ -53,10 +60,22 @@ function reducer(state: State, event: any): State {
         diagnostics: event.diagnostics,
         chat: event.chat,
         agentRunning: event.agent_running,
+        authoring: event.authoring,
+        canUndo: event.can_undo,
+        canRedo: event.can_redo,
       };
     case "notebook":
       // Structural change (insert / delete / move / restart): take the server's list.
-      return { ...state, cells: event.notebook.cells, kernelStatus: event.kernel_status, diagnostics: event.diagnostics };
+      return {
+        ...state,
+        cells: event.notebook.cells,
+        kernelStatus: event.kernel_status,
+        diagnostics: event.diagnostics,
+        canUndo: event.can_undo,
+        canRedo: event.can_redo,
+      };
+    case "history":
+      return { ...state, canUndo: event.can_undo, canRedo: event.can_redo };
     case "cell_source":
       // Our own edits are already in local state; applying the echo could
       // overwrite characters typed since it was sent.
@@ -112,6 +131,8 @@ export interface Actions {
   restart(): void;
   insertCell(after: string | null, cellType: "code" | "markdown", source?: string): Promise<string>;
   deleteCell(id: string): void;
+  undo(): void;
+  redo(): void;
   restoreCell(id: string): void;
   dismissDeleted(): void;
   moveCell(id: string, offset: number): void;
@@ -187,6 +208,14 @@ export function useNotebook(onAgentTouch: (cellId: string) => void): [State, Act
       insertCell: async (after, cellType, source = "") =>
         (await request("insert_cell", { after, cell_type: cellType, source })).id,
       deleteCell: (id) => send("delete_cell", { id }),
+      undo() {
+        flushAll(); // so the step being undone includes what was just typed
+        send("undo");
+      },
+      redo() {
+        flushAll();
+        send("redo");
+      },
       restoreCell(id) {
         send("restore_cell", { id });
         dispatch({ type: "dismiss_deleted" });

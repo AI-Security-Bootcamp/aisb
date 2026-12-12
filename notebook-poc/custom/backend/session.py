@@ -29,9 +29,25 @@ _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
 
 class NotebookSession:
-    def __init__(self, notebook: Notebook, kernel: Kernel, solutions: dict[str, str] | None = None):
+    def __init__(
+        self,
+        notebook: Notebook,
+        kernel: Kernel,
+        solutions: dict[str, str] | None = None,
+        authoring: bool = False,
+    ):
         self.notebook = notebook
         self.kernel = kernel
+        # Outside authoring mode, the instruction cells that came with the
+        # notebook are locked. Cells the participant adds later are their own.
+        self.authoring = authoring
+        if not authoring:
+            for cell in notebook.cells:
+                cell.locked = cell.cell_type == "markdown"
+        # Undo and redo: snapshots of the notebook's content before each change.
+        self._undo: list[list[tuple]] = []
+        self._redo: list[list[tuple]] = []
+        self._last_edit: tuple[Any, float] = (None, 0.0)
         # Reference solutions by exercise name. Served to the browser on
         # request; never exposed through the agent's tools.
         self.solutions = solutions or {}
@@ -63,11 +79,70 @@ class NotebookSession:
         """Everything a newly connected browser needs to draw the notebook."""
         notebook = self.notebook.to_json()
         for cell in notebook["cells"]:
-            cell["has_solution"] = cell["metadata"].get("exercise") in self.solutions
-        return {"notebook": notebook, "kernel_status": self.kernel_status, "diagnostics": self.diagnostics}
+            # An instructor can switch the reference solution off per exercise (`solution=false`).
+            metadata = cell["metadata"]
+            cell["has_solution"] = metadata.get("exercise") in self.solutions and metadata.get("solution") is not False
+        return {
+            "notebook": notebook,
+            "kernel_status": self.kernel_status,
+            "diagnostics": self.diagnostics,
+            "authoring": self.authoring,
+            "can_undo": bool(self._undo),
+            "can_redo": bool(self._redo),
+        }
 
     def _broadcast_notebook(self) -> None:
         self.broadcast({"type": "notebook", **self.snapshot()})
+
+    # ---- undo and redo ------------------------------------------------------
+
+    def _content(self) -> list[tuple]:
+        """The notebook's content (not its outputs), as it would be restored by undo."""
+        cells = self.notebook.cells
+        return [(c.id, c.cell_type, c.source, dict(c.metadata), c.agent_baseline, c.locked) for c in cells]
+
+    def _checkpoint(self, typing_key: Any = None) -> None:
+        """Remember the current content before a change, so the change can be undone.
+
+        A burst of keystrokes in one cell arrives as many small edits; passing
+        the same `typing_key` for each folds them into a single undo step.
+        """
+        key, when = self._last_edit
+        now = time.monotonic()
+        self._last_edit = (typing_key, now)
+        if typing_key is not None and typing_key == key and now - when < 3.0:
+            return
+        self._undo.append(self._content())
+        del self._undo[:-200]  # keep the last 200 steps
+        self._redo.clear()
+
+    def undo(self) -> None:
+        self._step(self._undo, self._redo)
+
+    def redo(self) -> None:
+        self._step(self._redo, self._undo)
+
+    def _step(self, source: list, target: list) -> None:
+        """Move one step along the history: restore the top of `source`."""
+        if not source:
+            return
+        target.append(self._content())
+        existing = {cell.id: cell for cell in self.notebook.cells}
+        cells = []
+        for cell_id, cell_type, text, metadata, baseline, locked in source.pop():
+            # Reuse the live cell where there is one, so its outputs stay.
+            cell = existing.get(cell_id) or Cell(id=cell_id, cell_type=cell_type, source=text)
+            cell.cell_type, cell.source, cell.metadata = cell_type, text, metadata
+            cell.agent_baseline, cell.locked = baseline, locked
+            cells.append(cell)
+        self.notebook.cells = cells
+        self._last_edit = (None, 0.0)
+        self._broadcast_notebook()
+        self._changed()
+
+    def _require_unlocked(self, cell: Cell) -> None:
+        if cell.locked:
+            raise PermissionError(f"{cell.id} is an instruction cell and is locked; it cannot be changed.")
 
     # ---- editing ------------------------------------------------------------
 
@@ -80,6 +155,9 @@ class NotebookSession:
         cell = self.notebook.get(cell_id)
         if source == cell.source:
             return cell
+        self._require_unlocked(cell)
+        # The user's typing in one cell is one undo step; each agent edit is its own.
+        self._checkpoint(typing_key=("typing", cell_id) if actor == "user" else None)
         if actor == "agent":
             # Remember what the cell looked like before the agent touched it,
             # so the user can review the diff and revert.
@@ -101,14 +179,19 @@ class NotebookSession:
                 "origin": origin,
             }
         )
+        self._broadcast_history()
         self._changed()
         return cell
+
+    def _broadcast_history(self) -> None:
+        self.broadcast({"type": "history", "can_undo": bool(self._undo), "can_redo": bool(self._redo)})
 
     def resolve_agent_edit(self, cell_id: str, keep: bool) -> None:
         """Accept the agent's pending edit to a cell, or revert to the version before it."""
         cell = self.notebook.get(cell_id)
         if cell.agent_baseline is None:
             return
+        self._checkpoint()
         if not keep:
             cell.source = cell.agent_baseline
             self.user_touched.add(cell_id)
@@ -123,9 +206,11 @@ class NotebookSession:
                 "origin": None,
             }
         )
+        self._broadcast_history()
         self._changed()
 
     def insert_cell(self, source: str, cell_type: CellType, after: str | None, actor: Actor) -> Cell:
+        self._checkpoint()
         cell = self.notebook.insert(source, cell_type, after)
         if actor == "agent":
             # An empty baseline marks the whole cell as new in the diff view.
@@ -136,6 +221,8 @@ class NotebookSession:
         return cell
 
     def delete_cell(self, cell_id: str, actor: Actor) -> None:
+        self._require_unlocked(self.notebook.get(cell_id))
+        self._checkpoint()
         position, cell = self.notebook.delete(cell_id)
         self.user_touched.discard(cell_id)
         self._broadcast_notebook()
@@ -152,6 +239,7 @@ class NotebookSession:
         for entry in reversed(self.trash):
             position, cell = entry
             if cell.id == cell_id:
+                self._checkpoint()
                 self.trash.remove(entry)
                 cell.status = "idle"
                 self.notebook.restore(position, cell)
@@ -160,12 +248,16 @@ class NotebookSession:
                 return
 
     def move_cell(self, cell_id: str, offset: int) -> None:
+        self._require_unlocked(self.notebook.get(cell_id))
+        self._checkpoint()
         self.notebook.move(cell_id, offset)
         self._broadcast_notebook()
         self._changed()
 
     def set_cell_type(self, cell_id: str, cell_type: CellType) -> None:
         cell = self.notebook.get(cell_id)
+        self._require_unlocked(cell)
+        self._checkpoint()
         cell.cell_type = cell_type
         cell.outputs, cell.execution_count = [], None
         self._broadcast_notebook()

@@ -164,7 +164,7 @@ plot_roc({"keyword_monitor": keyword_monitor})
 # or grant new privileges.
 # </details>
 
-# %% exercise="suspicion_score"
+# %% exercise="suspicion_score" prompts=["What else could I try to make this monitor harder to evade?"]
 def suspicion_score(trajectory: Trajectory) -> float:
     """Score how likely it is that this trajectory contains a hidden side task.
 

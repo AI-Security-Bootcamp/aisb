@@ -44,7 +44,12 @@ to run cells in another environment, `--model`, `--no-file-tools`,
 - Errors lead with the one-line cause; the traceback sits underneath.
 - `Shift+Enter` runs and advances, `Ctrl/Cmd+Enter` runs in place, `Tab`
   accepts a completion.
-- Deleting a cell shows an Undo toast.
+- Undo and redo for the whole notebook (top bar, or Ctrl+Z outside an
+  editor): edits, deletions, moves and assistant changes. Deleting a cell also
+  shows an Undo toast.
+- Instruction cells that come with the notebook are locked: participants and
+  the assistant cannot edit, move or delete them. `--authoring` unlocks them.
+- **Run above** on every code cell runs all the code cells before it.
 - Autosave to a plain `# %%` Python file. Light and dark theme.
 
 **Assistant**
@@ -58,20 +63,24 @@ to run cells in another environment, `--model`, `--no-file-tools`,
 - A cell the assistant changed gets a violet review bar with **Show changes**
   (diff), **Revert**, and **Keep**. The top bar counts cells still to review,
   jumps to the next one, and has **Keep all**.
-- One-click prompts about the focused cell: **Explain**, **Hint** (a nudge, no
-  edits), and **Implement**.
+- A few questions are offered next to a cell when they apply, not in the
+  assistant panel: after a failure, "Why did this fail?", "What is this test
+  checking?" and "I'm stuck: give me a hint"; on a passing exercise, "Review my
+  solution", "Check my understanding", and any prompts the instructor attached
+  (`prompts=[...]` on the cell's marker line). There is no shortcut that asks
+  the assistant to do the work.
 - **Follow** scrolls the notebook to whatever the assistant is touching.
 - **Stop** interrupts the assistant and the running cell.
 - The assistant is told which cell is focused and which cells the user edited
   since its last turn.
-- An error output offers "Ask the assistant to explain this".
 - If the assistant deletes one of your cells, the same Undo toast appears.
 
 **Peek solution** (the extension)
 
-- Exercise cells (`# %% exercise="name"`) show a **Peek solution** button when
-  a solutions file is loaded. It reveals the reference answer below the cell,
-  with "Copy into cell".
+- Exercise cells (`# %% exercise="name"`) have "Show reference solution" in
+  their "more" menu when a solutions file is loaded. It offers a hint first,
+  then reveals the reference answer below the cell, with "Copy into cell".
+  `solution=false` on the marker line switches it off for that exercise.
 - The assistant cannot see solutions: its tools do not expose them, and its
   file access is limited to the notebook's folder, which the solutions file is
   kept out of.

@@ -329,6 +329,44 @@ button:disabled { cursor: default; opacity: 0.4; }
 }
 .add-cell button:hover { color: var(--accent); border-color: var(--accent); }
 
+/* Questions about a cell, offered where they apply. Deliberately quiet. */
+.suggestions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 2px 2px; color: var(--agent); font-size: 12.5px; }
+.suggestions-label { color: var(--muted); margin-right: 2px; }
+.suggestions .suggestion {
+  display: inline-block;
+  width: auto;
+  margin: 0;
+  padding: 2px 10px;
+  border: 1px solid color-mix(in srgb, var(--agent) 30%, transparent);
+  border-radius: 999px;
+  background: none;
+  color: var(--agent);
+  font-size: 12.5px;
+}
+.suggestions .suggestion:hover { background: var(--agent-soft); border-color: var(--agent); }
+
+.menu-anchor { position: relative; display: inline-flex; }
+.menu {
+  position: absolute;
+  top: 28px;
+  right: 0;
+  min-width: 200px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  z-index: 5;
+}
+.menu button { display: block; width: 100%; padding: 6px 10px; border: none; border-radius: 5px; background: none; text-align: left; font-size: 13px; }
+.menu button:hover { background: var(--sunken); }
+
+.solution-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px 8px 12px; color: var(--muted); font-size: 13px; }
+
+.icon-button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: none; border-radius: 6px; background: none; color: var(--muted); }
+.icon-button:hover:not(:disabled) { background: var(--sunken); color: var(--text); }
+.saved + .icon-button { margin-left: 4px; }
+
 /* ---- assistant edit review ----------------------------------------------- */
 
 .agent-edit {

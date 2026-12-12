@@ -15,7 +15,12 @@ export interface Cell {
   id: string;
   cell_type: "code" | "markdown";
   source: string;
-  metadata: { exercise?: string; [key: string]: unknown };
+  metadata: {
+    exercise?: string;
+    /** Prompts an instructor suggests for this exercise. */
+    prompts?: string[];
+    [key: string]: unknown;
+  };
   outputs: Output[];
   execution_count: number | null;
   status: "idle" | "queued" | "running";
@@ -23,6 +28,8 @@ export interface Cell {
   /** Source before the agent's pending edit; null when there is nothing to review. */
   agent_baseline: string | null;
   has_solution?: boolean;
+  /** Instruction cells that came with the notebook cannot be edited, moved or deleted. */
+  locked: boolean;
 }
 
 export interface Diagnostic {

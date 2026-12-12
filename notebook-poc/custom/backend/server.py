@@ -37,10 +37,11 @@ def create_app(
     model: str | None = None,
     file_tools: bool = True,
     file_edits: bool = False,
+    authoring: bool = False,
 ) -> FastAPI:
     notebook = Notebook.load(notebook_path)
     kernel = Kernel(cwd=notebook_path.parent, python=kernel_python)
-    session = NotebookSession(notebook, kernel, load_solutions(solutions_path))
+    session = NotebookSession(notebook, kernel, load_solutions(solutions_path), authoring=authoring)
     agent = Agent(session, cwd=notebook_path.parent, model=model, file_tools=file_tools, file_edits=file_edits)
     client_ids = itertools.count(1)
     background: set[asyncio.Task] = set()
@@ -94,8 +95,8 @@ def create_app(
                 message = await socket.receive_json()
                 try:
                     reply = await handle(message, client_id)
-                except KeyError as error:
-                    # Typically a cell id that no longer exists (deleted meanwhile).
+                except (KeyError, PermissionError) as error:
+                    # A cell id that no longer exists, or a locked instruction cell.
                     reply = {"error": str(error)}
                 if "req" in message:
                     outbox.put_nowait({"type": "reply", "req": message["req"], **(reply or {})})
@@ -127,6 +128,10 @@ def create_app(
             session.set_cell_type(message["id"], message["cell_type"])
         elif op == "resolve_agent_edit":
             session.resolve_agent_edit(message["id"], keep=message["keep"])
+        elif op == "undo":
+            session.undo()
+        elif op == "redo":
+            session.redo()
 
         # -- kernel --
         elif op == "run":
@@ -204,6 +209,9 @@ def main() -> None:
         action="store_true",
         help="Let the agent edit files in the notebook's folder (not only cells)",
     )
+    parser.add_argument(
+        "--authoring", action="store_true", help="Instructor mode: instruction cells can be edited, moved and deleted"
+    )
     args = parser.parse_args()
 
     app = create_app(
@@ -213,6 +221,7 @@ def main() -> None:
         model=args.model,
         file_tools=not args.no_file_tools,
         file_edits=args.allow_file_edits,
+        authoring=args.authoring,
     )
     print(f"\n  Notebook: {args.notebook}\n  Open http://127.0.0.1:{args.port}\n")
     uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")

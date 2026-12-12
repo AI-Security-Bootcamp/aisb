@@ -63,6 +63,28 @@ export function App() {
     [actions],
   );
 
+  const runAbove = useCallback(
+    (id: string) => {
+      const index = cells.current.findIndex((cell) => cell.id === id);
+      actions.run(cells.current.slice(0, index).filter((cell) => cell.cell_type === "code").map((cell) => cell.id));
+    },
+    [actions],
+  );
+
+  // Ctrl/Cmd+Z outside a text field undoes the last notebook change (inside an
+  // editor it keeps its usual meaning: undo typing in that editor).
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") return;
+      if ((event.target as HTMLElement).closest(".cm-editor, textarea, input")) return;
+      event.preventDefault();
+      if (event.shiftKey) actions.redo();
+      else actions.undo();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [actions]);
+
   /** Send a prompt about a cell, or (with an empty prompt) just open the chat with that cell as context. */
   const ask = useCallback(
     (prompt: string, cellId: string) => {
@@ -107,6 +129,12 @@ export function App() {
           <span className="dot" /> {KERNEL_LABELS[state.kernelStatus]}
         </span>
         {state.savedAt && <span className="saved">Saved</span>}
+        <button className="icon-button" title="Undo the last change to the notebook (Ctrl+Z)" disabled={!state.canUndo} onClick={actions.undo}>
+          <Icon name="undo" size={15} />
+        </button>
+        <button className="icon-button" title="Redo (Ctrl+Shift+Z)" disabled={!state.canRedo} onClick={actions.redo}>
+          <Icon name="redo" size={15} />
+        </button>
         <span className="spacer" />
         {pendingReviews.length > 0 && (
           <button
@@ -165,6 +193,7 @@ export function App() {
                   isLast={index === state.cells.length - 1}
                   onFocus={setFocusedId}
                   onRunAndAdvance={runAndAdvance}
+                  onRunAbove={runAbove}
                   onAsk={ask}
                 />
                 <AddCell onAdd={(type) => addCell(cell.id, type)} />

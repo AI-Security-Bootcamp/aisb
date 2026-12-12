@@ -24,6 +24,8 @@ interface Props {
   isLast: boolean;
   onFocus(id: string): void;
   onRunAndAdvance(id: string): void;
+  /** Run every code cell above this one, in order. */
+  onRunAbove(id: string): void;
   onAsk(prompt: string, cellId: string): void;
 }
 
@@ -84,32 +86,81 @@ function AgentEditBar({ cell, actions }: { cell: Cell; actions: Actions }) {
   );
 }
 
-/** "Peek solution": fetches the reference answer for an exercise cell on demand. */
-function SolutionPanel({ solution, onUse, onHide }: { solution: string; onUse(): void; onHide(): void }) {
+/**
+ * The reference solution for an exercise cell, reached from the cell's "more" menu.
+ * It first offers a hint, in keeping with the order of help: understand, then
+ * how to fix, and the finished answer last.
+ */
+function SolutionPanel(props: { solution: string | null; onHint(): void; onShow(): void; onUse(): void; onHide(): void }) {
+  if (props.solution === null) {
+    return (
+      <div className="solution">
+        <div className="solution-offer">
+          <span>A hint usually teaches more than the finished answer.</span>
+          <span className="spacer" />
+          <button className="button agent" onClick={props.onHint}>
+            <Icon name="lightbulb" size={14} /> Get a hint
+          </button>
+          <button className="button" onClick={props.onShow}>
+            Show the solution
+          </button>
+          <button className="link" onClick={props.onHide}>
+            Close
+          </button>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="solution">
       <div className="solution-bar">
-        <span className="solution-label">
-          <Icon name="eye" size={14} /> Reference solution
-        </span>
+        <span className="solution-label">Reference solution</span>
         <span className="spacer" />
-        <button className="link" onClick={onUse}>
+        <button className="link" onClick={props.onUse}>
           Copy into cell
         </button>
-        <button className="link" onClick={onHide}>
+        <button className="link" onClick={props.onHide}>
           Hide
         </button>
       </div>
       <pre className="code-block">
-        <code dangerouslySetInnerHTML={{ __html: highlightPython(solution) }} />
+        <code dangerouslySetInnerHTML={{ __html: highlightPython(props.solution) }} />
       </pre>
     </div>
   );
 }
 
+/** Questions worth asking about a cell in its current state: after a failure, or once an exercise passes. */
+function suggestionsFor(cell: Cell, failed: boolean): { label: string; prompt: string }[] {
+  const ref = `cell:${cell.id}`;
+  if (failed) {
+    const traceback = cell.outputs.flatMap((o) => (o.output_type === "error" ? o.traceback : [])).join("\n");
+    const fromTest = /\btest_\w+/.test(traceback);
+    return [
+      { label: "Why did this fail?", prompt: `Why did ${ref} fail? Explain what I need to understand. Do not change the notebook.` },
+      ...(fromTest
+        ? [{ label: "What is this test checking?", prompt: `What is the test in ${ref} checking? Do not change the notebook.` }]
+        : []),
+      { label: "I'm stuck: give me a hint", prompt: `I'm stuck on ${ref}: give me a hint, not the solution. Do not change the notebook.` },
+    ];
+  }
+  const passed = cell.metadata.exercise && cell.execution_count !== null && cell.status === "idle";
+  if (!passed) return [];
+  return [
+    { label: "Review my solution", prompt: `Review my solution in ${ref}: what weakness or edge case did I miss? Do not change the notebook.` },
+    { label: "Check my understanding", prompt: `Ask me a few questions to check my understanding of ${ref}.` },
+    // Prompts the instructor attached to this exercise (`prompts=[...]` on its marker line).
+    ...(cell.metadata.prompts ?? []).map((prompt) => ({ label: prompt, prompt: `${prompt} (about ${ref})` })),
+  ];
+}
+
 function MarkdownCell({ cell, actions, onFocus }: Pick<Props, "cell" | "actions" | "onFocus">) {
-  const [editing, setEditing] = useState(cell.source === "");
+  const [editing, setEditing] = useState(cell.source === "" && !cell.locked);
   const html = useMemo(() => renderMarkdown(cell.source), [cell.source]);
+  if (cell.locked) {
+    // Instructions that came with the notebook are read-only for participants.
+    return <div className="prose" dangerouslySetInnerHTML={{ __html: html }} />;
+  }
   if (editing) {
     return (
       <div className="markdown-editor" onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && setEditing(false)}>
@@ -137,16 +188,14 @@ function MarkdownCell({ cell, actions, onFocus }: Pick<Props, "cell" | "actions"
 
 export const CellView = memo(function CellView(props: Props) {
   const { cell, actions, focused, flash } = props;
-  const [solution, setSolution] = useState<string | null>(null);
+  // undefined: closed; null: offering a hint first; string: the solution itself.
+  const [solution, setSolution] = useState<string | null | undefined>(undefined);
+  const [menuOpen, setMenuOpen] = useState(false);
   const isCode = cell.cell_type === "code";
   const busy = cell.status !== "idle";
   const byAgent = busy && cell.run_by === "agent";
   const hasError = cell.outputs.some((output) => output.output_type === "error");
-
-  const toggleSolution = async () => {
-    if (solution !== null) return setSolution(null);
-    setSolution(await actions.getSolution(cell.metadata.exercise!));
-  };
+  const suggestions = isCode && !busy ? suggestionsFor(cell, hasError) : [];
 
   const classes = ["cell", cell.cell_type];
   if (focused) classes.push("focused");
@@ -154,6 +203,7 @@ export const CellView = memo(function CellView(props: Props) {
   if (cell.agent_baseline !== null) classes.push("agent-edited");
   if (busy) classes.push("busy");
   if (byAgent) classes.push("by-agent");
+  if (cell.locked) classes.push("locked");
 
   return (
     <div className={classes.join(" ")} data-cell-id={cell.id} onMouseDown={() => props.onFocus(cell.id)}>
@@ -202,59 +252,84 @@ export const CellView = memo(function CellView(props: Props) {
           <MarkdownCell cell={cell} actions={actions} onFocus={props.onFocus} />
         )}
 
-        {solution !== null && (
+        {solution !== undefined && (
           <SolutionPanel
             solution={solution}
-            onUse={() => {
-              actions.editSource(cell.id, solution);
-              setSolution(null); // the cell now shows it; no need to show it twice
+            onHint={() => {
+              setSolution(undefined);
+              props.onAsk(`I'm stuck on cell:${cell.id}: give me a hint, not the solution. Do not change the notebook.`, cell.id);
             }}
-            onHide={() => setSolution(null)}
+            onShow={async () => setSolution(await actions.getSolution(cell.metadata.exercise!))}
+            onUse={() => {
+              if (typeof solution === "string") actions.editSource(cell.id, solution);
+              setSolution(undefined); // the cell now shows it; no need to show it twice
+            }}
+            onHide={() => setSolution(undefined)}
           />
         )}
 
-        {isCode && (
-          <Outputs
-            outputs={cell.outputs}
-            // Understanding comes first: the button asks for an explanation, not a fix.
-            onAskExplain={
-              hasError
-                ? () =>
-                    props.onAsk(
-                      `cell:${cell.id} raised an error. Explain what went wrong and what I need to understand to fix it myself. Do not change the notebook.`,
-                      cell.id,
-                    )
-                : undefined
-            }
-          />
+        {isCode && <Outputs outputs={cell.outputs} />}
+
+        {suggestions.length > 0 && (
+          <div className="suggestions">
+            <Icon name="sparkle" size={13} />
+            <span className="suggestions-label">Ask the assistant:</span>
+            {suggestions.map((suggestion) => (
+              <button key={suggestion.label} className="suggestion" onClick={() => props.onAsk(suggestion.prompt, cell.id)}>
+                {suggestion.label}
+              </button>
+            ))}
+          </div>
         )}
       </div>
 
-      <div className="cell-toolbar">
-        {cell.has_solution && (
-          <button className="tool text" onClick={toggleSolution} title="Show the reference solution for this exercise">
-            <Icon name="eye" size={14} /> {solution === null ? "Peek solution" : "Hide solution"}
+      {!cell.locked && (
+        <div className="cell-toolbar">
+          {isCode && (
+            <button
+              className="tool text"
+              title="Run every code cell above this one, in order"
+              disabled={props.isFirst}
+              onClick={() => props.onRunAbove(cell.id)}
+            >
+              <Icon name="playAll" size={13} filled /> Run above
+            </button>
+          )}
+          {isCode && (
+            <button className="tool text agent" title="Ask the assistant about this cell" onClick={() => props.onAsk("", cell.id)}>
+              <Icon name="sparkle" size={14} /> Ask
+            </button>
+          )}
+          <button className="tool" title="Move up" disabled={props.isFirst} onClick={() => actions.moveCell(cell.id, -1)}>
+            <Icon name="up" size={14} />
           </button>
-        )}
-        {isCode && (
-          <button
-            className="tool text agent"
-            title="Ask the assistant about this cell"
-            onClick={() => props.onAsk("", cell.id)}
-          >
-            <Icon name="sparkle" size={14} /> Ask
+          <button className="tool" title="Move down" disabled={props.isLast} onClick={() => actions.moveCell(cell.id, 1)}>
+            <Icon name="down" size={14} />
           </button>
-        )}
-        <button className="tool" title="Move up" disabled={props.isFirst} onClick={() => actions.moveCell(cell.id, -1)}>
-          <Icon name="up" size={14} />
-        </button>
-        <button className="tool" title="Move down" disabled={props.isLast} onClick={() => actions.moveCell(cell.id, 1)}>
-          <Icon name="down" size={14} />
-        </button>
-        <button className="tool" title="Delete cell" onClick={() => actions.deleteCell(cell.id)}>
-          <Icon name="trash" size={14} />
-        </button>
-      </div>
+          <button className="tool" title="Delete cell" onClick={() => actions.deleteCell(cell.id)}>
+            <Icon name="trash" size={14} />
+          </button>
+          {cell.has_solution && (
+            <span className="menu-anchor">
+              <button className="tool" title="More" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+                <Icon name="more" size={14} filled />
+              </button>
+              {menuOpen && (
+                <div className="menu">
+                  <button
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setSolution(null);
+                    }}
+                  >
+                    Show reference solution
+                  </button>
+                </div>
+              )}
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 });

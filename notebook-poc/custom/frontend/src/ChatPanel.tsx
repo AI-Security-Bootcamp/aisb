@@ -25,23 +25,6 @@ interface Props {
 
 type ToolItem = Extract<ChatItem, { kind: "tool" }>;
 
-const SUGGESTIONS = [
-  "Explain what the focused cell is asking me to do.",
-  "Give me a hint for the focused cell, not the solution.",
-  "Run the notebook from the top and tell me what fails.",
-];
-
-/** One-click prompts about the focused cell, always available above the message box. */
-const QUICK_ACTIONS = [
-  { label: "Explain", prompt: (cell: string) => `Explain cell:${cell} and what it is for. Do not change anything.` },
-  {
-    label: "Hint",
-    prompt: (cell: string) =>
-      `Give me a hint for cell:${cell}: the next step I should think about, not the solution. Do not edit the notebook.`,
-  },
-  { label: "Implement", prompt: (cell: string) => `Implement cell:${cell} and make its test pass.` },
-];
-
 /** The user's own message, with `cell:c05` mentions shown as the same chips the assistant uses. */
 function UserText({ text }: { text: string }) {
   const parts = text.split(/(\bcell:c\d+)/g);
@@ -197,14 +180,10 @@ export function ChatPanel(props: Props) {
         {chat.length === 0 && (
           <div className="chat-empty">
             <p>
-              Claude Code is connected to this notebook. It can read and edit cells and run them in the same kernel you
-              use. Its edits show up in the notebook as they happen, with a diff and a revert button.
+              Ask about the notebook here. The assistant explains first: it reads and runs cells to help you
+              understand, and edits them only when you ask it to. Any edit shows up in the notebook with a diff and a
+              revert button.
             </p>
-            {SUGGESTIONS.map((suggestion) => (
-              <button key={suggestion} className="suggestion" onClick={() => send(suggestion)}>
-                {suggestion}
-              </button>
-            ))}
           </div>
         )}
 
@@ -247,12 +226,6 @@ export function ChatPanel(props: Props) {
         {props.focusedCell && (
           <div className="context-chip" title="The assistant is told which cell you have selected">
             Context: <a className="cell-ref" data-cell={props.focusedCell}>{props.focusedCell}</a>
-            <span className="spacer" />
-            {QUICK_ACTIONS.map((action) => (
-              <button key={action.label} className="quick" disabled={running} onClick={() => send(action.prompt(props.focusedCell!))}>
-                {action.label}
-              </button>
-            ))}
           </div>
         )}
         <div className="input-row">

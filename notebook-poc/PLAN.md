@@ -45,6 +45,12 @@ A notebook-like tool for the bootcamp's hands-on exercises:
 
 ## What exists today
 
+Built in PoC 2 and shown in the mockup so far: explain-first help, questions
+offered next to cells, the reference solution in a "more" menu with a hint
+first, "Run above", locked instruction cells, and notebook-wide undo and redo.
+Not built yet: form cells, the output work (C and A), sidecar persistence,
+stable cell ids, "reset to original".
+
 - `custom/`: PoC 2, the base for the real implementation. FastAPI + React,
   IPython kernel, assistant with live edits, review bar (diff, Revert, Keep),
   activity trail, Explain / Hint / Implement prompts, peek solution, delete

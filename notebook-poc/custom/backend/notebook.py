@@ -26,7 +26,7 @@ CellType = Literal["code", "markdown"]
 
 # `# %%`, an optional `[markdown]` tag, then optional key="value" metadata.
 _HEADER = re.compile(r"^# %%(?P<rest>.*)$")
-_METADATA = re.compile(r'(\w+)=("(?:[^"\\]|\\.)*"|\S+)')
+_METADATA_KEY = re.compile(r"(\w+)=")
 
 
 @dataclass
@@ -45,6 +45,9 @@ class Cell:
     # Source as it was before the agent's pending edits. While this is set the
     # UI shows a diff and offers a one-click revert. None = nothing to review.
     agent_baseline: str | None = None
+    # Instruction cells that came with the notebook cannot be edited, moved or
+    # deleted by the participant or the assistant (unless in authoring mode).
+    locked: bool = False
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -57,6 +60,7 @@ class Cell:
             "status": self.status,
             "run_by": self.run_by,
             "agent_baseline": self.agent_baseline,
+            "locked": self.locked,
         }
 
 
@@ -137,7 +141,7 @@ def parse_percent(text: str) -> list[Cell]:
             return
         rest = header or ""
         is_markdown = "[markdown]" in rest or "[md]" in rest
-        metadata = {key: _parse_value(value) for key, value in _METADATA.findall(rest)}
+        metadata = _parse_metadata(rest)
         source = "\n".join(body).strip("\n")
         if is_markdown:
             source = _uncomment(source)
@@ -175,12 +179,24 @@ def serialize_percent(cells: list[Cell]) -> str:
     return "\n\n".join(blocks) + "\n"
 
 
-def _parse_value(raw: str) -> Any:
-    """Metadata values are JSON when possible (`"name"`, `true`, `3`), else raw text."""
-    try:
-        return json.loads(raw)
-    except json.JSONDecodeError:
-        return raw
+def _parse_metadata(header: str) -> dict[str, Any]:
+    """Read `key=value` pairs from a marker line.
+
+    Values are JSON (`"name"`, `true`, `3`, `["a", "b"]`), so they may contain
+    spaces; anything that is not valid JSON is taken as a bare word.
+    """
+    metadata: dict[str, Any] = {}
+    decoder = json.JSONDecoder()
+    position = 0
+    while match := _METADATA_KEY.search(header, position):
+        try:
+            value, end = decoder.raw_decode(header, match.end())
+        except json.JSONDecodeError:
+            word = re.match(r"\S*", header[match.end() :]).group(0)
+            value, end = word, match.end() + len(word)
+        metadata[match.group(1)] = value
+        position = end
+    return metadata
 
 
 def _uncomment(source: str) -> str:

@@ -41,7 +41,12 @@ class Kernel:
         # "python3" kernelspec happens to be installed on this machine.
         self.manager._kernel_spec = KernelSpec(
             argv=[
-                self.python, "-m", "ipykernel_launcher", "-f", "{connection_file}", "--log-level=ERROR",
+                self.python,
+                "-m",
+                "ipykernel_launcher",
+                "-f",
+                "{connection_file}",
+                "--log-level=ERROR",
                 # Render plots at 2x resolution so they stay sharp on HiDPI screens.
                 # The kernel then reports their intended display size (see apply_output_message).
                 "--InlineBackend.figure_format=retina",
