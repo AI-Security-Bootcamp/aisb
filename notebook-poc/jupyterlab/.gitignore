@@ -1,0 +1,5 @@
+# Everything here is recreated by run.sh.
+.venv/
+node_modules/
+.state/
+__pycache__/

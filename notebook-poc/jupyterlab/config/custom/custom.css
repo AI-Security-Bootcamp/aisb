@@ -1,0 +1,373 @@
+/*
+ * Custom styling for the notebook-agent PoC.
+ *
+ * Loaded by JupyterLab because `c.LabApp.custom_css = True` and this file sits
+ * at <JUPYTER_CONFIG_DIR>/custom/custom.css. It only overrides theme variables
+ * and a handful of selectors; no extension build is involved.
+ */
+
+/* ---------------------------------------------------------------------------
+ * 1. Theme variables: typography and a calm, low-contrast palette
+ * ------------------------------------------------------------------------ */
+:root {
+  --aisb-accent: #3b6ea8;
+  --aisb-accent-soft: #e8f0f8;
+  --aisb-agent: #c2410c;
+  --aisb-agent-soft: #fff4ec;
+  --aisb-page: #f6f5f1;
+  --aisb-surface: #ffffff;
+  --aisb-border: #e4e2dc;
+  --aisb-text: #24292f;
+  --aisb-muted: #6b7280;
+
+  --jp-ui-font-family: system-ui, -apple-system, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  --jp-content-font-family: var(--jp-ui-font-family);
+  --jp-code-font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo,
+    Consolas, 'Liberation Mono', monospace;
+  --jp-ui-font-size1: 13px;
+  --jp-content-font-size1: 15.5px;
+  --jp-content-line-height: 1.65;
+  --jp-code-font-size: 13.5px;
+  --jp-code-line-height: 1.55;
+
+  --jp-brand-color1: var(--aisb-accent);
+  --jp-layout-color0: var(--aisb-surface);
+  --jp-layout-color1: var(--aisb-surface);
+  --jp-layout-color2: var(--aisb-page);
+  --jp-layout-color3: var(--aisb-page);
+  --jp-border-color0: var(--aisb-border);
+  --jp-border-color1: var(--aisb-border);
+  --jp-border-color2: var(--aisb-border);
+  --jp-content-font-color1: var(--aisb-text);
+  --jp-ui-font-color1: var(--aisb-text);
+  --jp-cell-editor-background: #f7f7f5;
+  --jp-cell-editor-border-color: transparent;
+  --jp-cell-editor-active-background: #ffffff;
+  --jp-cell-editor-active-border-color: var(--aisb-accent);
+  --jp-cell-padding: 6px;
+  --jp-notebook-padding: 24px;
+  --jp-toolbar-box-shadow: none;
+  --jp-elevation-z1: none;
+}
+
+/* ---------------------------------------------------------------------------
+ * 2. Application chrome: flatter and quieter
+ * ------------------------------------------------------------------------ */
+#jp-top-panel {
+  border-bottom: 1px solid var(--aisb-border);
+  background: var(--aisb-surface);
+}
+
+/* Hide the Jupyter logo; the menu bar starts at the left edge. */
+#jp-MainLogo {
+  display: none;
+}
+
+#jp-main-dock-panel {
+  padding: 0;
+  background: var(--aisb-page);
+}
+
+.lm-DockPanel-tabBar {
+  background: var(--aisb-page);
+  border-bottom: 1px solid var(--aisb-border);
+  box-shadow: none;
+}
+
+.lm-DockPanel-tabBar .lm-TabBar-tab {
+  border: none;
+  background: transparent;
+  color: var(--aisb-muted);
+}
+
+.lm-DockPanel-tabBar .lm-TabBar-tab.lm-mod-current {
+  background: var(--aisb-surface);
+  color: var(--aisb-text);
+  box-shadow: inset 0 2px 0 var(--aisb-accent);
+}
+
+.lm-DockPanel-tabBar .lm-TabBar-tab.lm-mod-current::before {
+  display: none;
+}
+
+.jp-SideBar.lm-TabBar {
+  background: var(--aisb-page);
+  border-color: var(--aisb-border);
+}
+
+.jp-SideBar .lm-TabBar-tab.lm-mod-current {
+  background: var(--aisb-surface);
+}
+
+.jp-Toolbar {
+  box-shadow: none;
+  border-bottom: 1px solid var(--aisb-border);
+}
+
+/* ---------------------------------------------------------------------------
+ * 3. Notebook: a centred reading column with subtle cell chrome
+ * ------------------------------------------------------------------------ */
+.jp-NotebookPanel {
+  background: var(--aisb-surface);
+}
+
+.jp-NotebookPanel-toolbar {
+  padding: 4px 16px;
+  min-height: 36px;
+}
+
+/* Centre the cells in a comfortable reading width. */
+.jp-Notebook .jp-Cell,
+.jp-Notebook .jp-Notebook-footer {
+  max-width: 920px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.jp-Notebook .jp-Cell {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+/* Hide In[ ]/Out[ ] prompts on markdown cells and shrink them on code cells. */
+.jp-Notebook .jp-MarkdownCell .jp-InputPrompt {
+  visibility: hidden;
+}
+
+.jp-Notebook .jp-InputPrompt,
+.jp-Notebook .jp-OutputPrompt {
+  flex: 0 0 44px;
+  font-size: 11px;
+  color: #b0b4ba;
+  padding-right: 6px;
+}
+
+.jp-Notebook .jp-CodeCell .jp-InputArea-editor {
+  border-radius: 8px;
+  border: 1px solid var(--aisb-border);
+  overflow: hidden;
+}
+
+.jp-Notebook .jp-CodeCell.jp-mod-active .jp-InputArea-editor {
+  border-color: var(--aisb-accent);
+  box-shadow: 0 0 0 3px var(--aisb-accent-soft);
+}
+
+.jp-Notebook .jp-CodeCell .cm-editor {
+  padding: 6px 4px;
+}
+
+/* The collapser bar: only a thin accent on the active cell. */
+.jp-Notebook .jp-Collapser {
+  flex: 0 0 4px;
+}
+
+.jp-Notebook .jp-Cell .jp-Collapser-child {
+  border-radius: 2px;
+}
+
+.jp-Notebook .jp-Cell.jp-mod-active .jp-Collapser {
+  background: var(--aisb-accent);
+  border-radius: 2px;
+}
+
+.jp-Notebook.jp-mod-commandMode .jp-Cell.jp-mod-active.jp-mod-selected {
+  background: transparent;
+}
+
+/* Rendered markdown cells get no box, even when selected; the accent bar on
+   the left is enough to show which cell is active. */
+.jp-Notebook .jp-MarkdownCell .jp-MarkdownOutput {
+  border-color: transparent;
+}
+
+.jp-Notebook.jp-mod-commandMode .jp-Cell.jp-mod-active:focus-visible {
+  box-shadow: none;
+}
+
+/* Outputs: a quiet left rule instead of a boxed area. */
+.jp-Notebook .jp-OutputArea-output {
+  padding-left: 12px;
+}
+
+.jp-Notebook .jp-Cell-outputWrapper {
+  margin-top: 4px;
+}
+
+.jp-Notebook .jp-OutputArea-output pre {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #3a3f45;
+}
+
+/* ---------------------------------------------------------------------------
+ * 4. Markdown typography for exercise instructions
+ * ------------------------------------------------------------------------ */
+.jp-Notebook .jp-RenderedMarkdown {
+  padding: 2px 8px;
+}
+
+.jp-RenderedHTMLCommon h1 {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  margin: 18px 0 10px;
+}
+
+.jp-RenderedHTMLCommon h2 {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  margin: 26px 0 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--aisb-border);
+}
+
+.jp-RenderedHTMLCommon h3 {
+  font-size: 17.5px;
+  font-weight: 650;
+  margin: 20px 0 6px;
+}
+
+.jp-RenderedHTMLCommon p {
+  margin: 0 0 0.75em;
+}
+
+.jp-RenderedHTMLCommon code {
+  font-size: 0.88em;
+  padding: 1.5px 5px;
+  border-radius: 4px;
+  background: #eeedea;
+}
+
+.jp-RenderedHTMLCommon pre code {
+  background: transparent;
+  padding: 0;
+}
+
+.jp-RenderedHTMLCommon a {
+  color: var(--aisb-accent);
+}
+
+/* Blockquotes carry learning objectives and difficulty ratings. */
+.jp-RenderedHTMLCommon blockquote,
+.jp-Notebook .jp-RenderedHTMLCommon blockquote {
+  margin: 12px 0;
+  padding: 10px 16px;
+  border-left: 3px solid var(--aisb-accent);
+  border-radius: 0 8px 8px 0;
+  background: var(--aisb-accent-soft);
+  color: var(--aisb-text);
+}
+
+.jp-RenderedHTMLCommon blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+/* <details> blocks carry hints and answers. */
+.jp-RenderedHTMLCommon details {
+  margin: 10px 0;
+  padding: 8px 14px;
+  border: 1px solid var(--aisb-border);
+  border-radius: 8px;
+  background: #fbfaf8;
+}
+
+.jp-RenderedHTMLCommon details > summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--aisb-muted);
+}
+
+.jp-RenderedHTMLCommon details[open] > summary {
+  margin-bottom: 8px;
+  color: var(--aisb-text);
+}
+
+/* ---------------------------------------------------------------------------
+ * 5. Agent chat panel
+ * ------------------------------------------------------------------------ */
+
+/* Lumino honours min-width when it lays out the side panels, so this makes
+   the chat open at a readable width without any JavaScript. */
+#jp-right-stack {
+  min-width: 380px !important;
+}
+
+#jp-right-stack .jp-chat-sidepanel,
+#jp-right-stack .jp-lab-chat-sidepanel {
+  background: var(--aisb-surface);
+}
+
+.jp-chat-message {
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+/* ---------------------------------------------------------------------------
+ * 6. Cells the agent just touched (class added by the `aisb-notebook-agent`
+ *    extension in ../labextensions)
+ * ------------------------------------------------------------------------ */
+.jp-Notebook .jp-Cell {
+  transition: background-color 1.2s ease-out;
+}
+
+.jp-Notebook .jp-Cell.aisb-agent-touched {
+  background: var(--aisb-agent-soft);
+}
+
+.jp-Notebook .jp-Cell.aisb-agent-touched .jp-InputArea-editor {
+  border-color: var(--aisb-agent);
+}
+
+/* A note such as "Agent edited 14:02 · ran 14:03", rendered from the attribute. */
+.jp-Notebook .jp-Cell[data-aisb-agent]::after {
+  content: '\2728  ' attr(data-aisb-agent);
+  display: block;
+  width: fit-content;
+  margin: 2px 8px 0 auto;
+  padding: 1px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-family: var(--jp-ui-font-family);
+  color: var(--aisb-agent);
+  background: var(--aisb-agent-soft);
+  border: 1px solid #f5d0b5;
+}
+
+/* ---------------------------------------------------------------------------
+ * 7. "Show reference solution" on exercise cells (same extension)
+ * ------------------------------------------------------------------------ */
+.aisb-solution {
+  margin: 4px 0 4px 48px;
+}
+
+.aisb-solution-button {
+  padding: 3px 10px;
+  border: 1px solid var(--aisb-border);
+  border-radius: 6px;
+  background: var(--aisb-surface);
+  color: var(--aisb-muted);
+  font-family: var(--jp-ui-font-family);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.aisb-solution-button:hover {
+  color: var(--aisb-text);
+  border-color: var(--aisb-accent);
+}
+
+.aisb-solution-code {
+  margin: 6px 0 0;
+  padding: 10px 12px;
+  border: 1px dashed #b9c7d8;
+  border-radius: 8px;
+  background: #f4f8fc;
+  font-family: var(--jp-code-font-family);
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-x: auto;
+  white-space: pre;
+}

@@ -1,0 +1,20 @@
+# Python dependencies of the JupyterLab PoC. Versions are pinned to the ones
+# the PoC was verified with (Python 3.13).
+
+# The notebook UI.
+jupyterlab==4.6.7
+
+# Agent chat panel. Brings the Claude Code persona (via the Agent Client
+# Protocol), the chat UI, and an MCP server with live-notebook tools.
+jupyter-ai==3.3.0
+
+# Opens `# %%` percent-format .py files as notebooks.
+jupytext==1.19.8
+
+# Python language server: completion, hover and diagnostics in cells.
+jupyterlab-lsp==5.3.0
+python-lsp-server==1.15.0
+pyflakes==4.1.0
+
+# Used by the example exercise notebook.
+matplotlib==3.11.2

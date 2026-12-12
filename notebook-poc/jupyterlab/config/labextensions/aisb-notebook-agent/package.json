@@ -1,0 +1,13 @@
+{
+  "name": "aisb-notebook-agent",
+  "version": "0.1.0",
+  "description": "Hand-written (no build step) JupyterLab extension for the notebook-agent PoC.",
+  "private": true,
+  "jupyterlab": {
+    "extension": true,
+    "_build": {
+      "load": "static/remoteEntry.js",
+      "extension": "./extension"
+    }
+  }
+}

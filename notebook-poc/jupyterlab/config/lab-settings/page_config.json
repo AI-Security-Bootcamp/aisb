@@ -1,0 +1,25 @@
+{
+  "disabledExtensions": {
+    "@jupyterlab/extensionmanager-extension": true,
+    "@jupyterlab/debugger-extension": true,
+    "@jupyterlab/launcher-extension": true,
+    "@jupyterlab/running-extension": true,
+    "@jupyterlab/hub-extension": true,
+    "@jupyterlab/workspaces-extension": true,
+    "@jupyterlab/logconsole-extension": true,
+    "@jupyterlab/inspector-extension": true,
+    "@jupyterlab/celltags-extension": true,
+    "@jupyterlab/metadataform-extension": true,
+    "@jupyterlab/csvviewer-extension": true,
+    "@jupyterlab/htmlviewer-extension": true,
+    "@jupyterlab/console-extension": true,
+    "@jupyterlab/application-extension:property-inspector": true,
+    "@jupyterlab/apputils-extension:announcements": true,
+    "@jupyterlab/help-extension:jupyter-forum": true,
+    "@jupyterlab/help-extension:launch-classic": true,
+    "@jupyterlab/notebook-extension:tools": true,
+    "@jupyterlab/notebook-extension:update-raw-mimetype": true,
+    "@jupyterlab/tooltip-extension:consoles": true
+  },
+  "exposeAppInBrowser": true
+}

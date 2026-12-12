@@ -1,0 +1,8 @@
+{
+  "name": "notebook-poc-jupyterlab",
+  "private": true,
+  "description": "Node-side dependency of the JupyterLab PoC: the ACP adapter that lets Jupyter AI drive Claude Code.",
+  "dependencies": {
+    "@agentclientprotocol/claude-agent-acp": "0.117.1"
+  }
+}

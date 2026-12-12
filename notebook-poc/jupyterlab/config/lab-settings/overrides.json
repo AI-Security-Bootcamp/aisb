@@ -1,0 +1,100 @@
+{
+  "@jupyterlab/docmanager-extension:plugin": {
+    "defaultViewers": {
+      "python": "Jupytext Notebook"
+    },
+    "autosave": true,
+    "autosaveInterval": 30
+  },
+  "@jupyterlab/application-extension:shell": {
+    "layout": {
+      "single": {
+        "JupyterlabChat:sidepanel": {
+          "area": "right"
+        }
+      },
+      "multiple": {
+        "JupyterlabChat:sidepanel": {
+          "area": "right"
+        }
+      }
+    }
+  },
+  "@jupyterlab/statusbar-extension:plugin": {
+    "visible": false
+  },
+  "@jupyterlab/apputils-extension:notification": {
+    "fetchNews": "false",
+    "checkForUpdates": false
+  },
+  "@jupyterlab/apputils-extension:themes": {
+    "theme": "JupyterLab Light",
+    "adaptive-theme": false,
+    "theme-scrollbars": true
+  },
+  "@jupyterlab/mainmenu-extension:plugin": {
+    "menus": [
+      {
+        "id": "jp-mainmenu-tabs",
+        "disabled": true
+      },
+      {
+        "id": "jp-mainmenu-settings",
+        "disabled": true
+      },
+      {
+        "id": "jp-mainmenu-help",
+        "disabled": true
+      }
+    ]
+  },
+  "@jupyterlab/notebook-extension:tracker": {
+    "autoStartDefaultKernel": true,
+    "windowingMode": "none",
+    "scrollPastEnd": false,
+    "showInputPlaceholder": false,
+    "codeCellConfig": {
+      "lineNumbers": false,
+      "lineWrap": false
+    }
+  },
+  "@jupyterlab/notebook-extension:panel": {
+    "toolbar": [
+      {
+        "name": "cut",
+        "disabled": true
+      },
+      {
+        "name": "copy",
+        "disabled": true
+      },
+      {
+        "name": "paste",
+        "disabled": true
+      }
+    ]
+  },
+  "@jupyterlab/cell-toolbar-extension:plugin": {
+    "toolbar": [
+      {
+        "name": "duplicate-cell",
+        "disabled": true
+      },
+      {
+        "name": "insert-cell-above",
+        "disabled": true
+      },
+      {
+        "name": "insert-cell-below",
+        "disabled": true
+      }
+    ]
+  },
+  "@jupyter-lsp/jupyterlab-lsp:hover": {
+    "autoActivate": true,
+    "delay": 500
+  },
+  "@jupyter-lsp/jupyterlab-lsp:completion": {
+    "continuousHinting": true
+  }
+}
