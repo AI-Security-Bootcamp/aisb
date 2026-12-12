@@ -20,6 +20,5 @@
     "@jupyterlab/notebook-extension:tools": true,
     "@jupyterlab/notebook-extension:update-raw-mimetype": true,
     "@jupyterlab/tooltip-extension:consoles": true
-  },
-  "exposeAppInBrowser": true
+  }
 }

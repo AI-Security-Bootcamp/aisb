@@ -3,3 +3,5 @@
 node_modules/
 .state/
 __pycache__/
+# Marker file Jupyter writes into its config directory.
+config/migrated

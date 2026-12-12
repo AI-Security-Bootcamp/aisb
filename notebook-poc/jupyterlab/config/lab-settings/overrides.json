@@ -4,7 +4,7 @@
       "python": "Jupytext Notebook"
     },
     "autosave": true,
-    "autosaveInterval": 30
+    "autosaveInterval": 5
   },
   "@jupyterlab/application-extension:shell": {
     "layout": {

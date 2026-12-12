@@ -16,6 +16,20 @@ c.ServerApp.port = 8888
 c.ServerApp.port_retries = 0  # fail loudly instead of silently moving ports
 c.ServerApp.open_browser = False
 
+# Show the participant as "You" in the chat instead of Jupyter's random
+# anonymous name (e.g. "Anonymous Valetudo").
+from jupyter_server.auth import IdentityProvider, User  # noqa: E402
+
+
+class SingleUserIdentity(IdentityProvider):
+    """Every authenticated request belongs to the one local participant."""
+
+    def generate_anonymous_user(self, handler) -> User:
+        return User(username="participant", name="You", display_name="You", initials="Y", color=None)
+
+
+c.ServerApp.identity_provider_class = SingleUserIdentity
+
 # --- JupyterLab -------------------------------------------------------------
 # `overrides.json` (default settings) and `page_config.json` (disabled
 # extensions) are read from this directory instead of the venv.

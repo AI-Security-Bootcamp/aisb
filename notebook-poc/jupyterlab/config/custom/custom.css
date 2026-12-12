@@ -182,7 +182,7 @@
   border-color: transparent;
 }
 
-.jp-Notebook.jp-mod-commandMode .jp-Cell.jp-mod-active:focus-visible {
+body .jp-Notebook.jp-mod-commandMode .jp-Cell.jp-mod-active:focus-visible {
   box-shadow: none;
 }
 

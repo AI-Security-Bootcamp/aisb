@@ -48,6 +48,15 @@ if [ -z "${CLAUDE_CODE_EXECUTABLE:-}" ] && command -v claude >/dev/null; then
   export CLAUDE_CODE_EXECUTABLE="$(command -v claude)"
 fi
 
+# Restrict the agent to the notebook tools: no shell, no direct file edits, and
+# no reading the reference solutions. Claude Code reads these project settings
+# from its working directory, which is the notebook directory. An existing
+# settings file is left alone.
+if [ ! -e "$NOTEBOOK_DIR/.claude/settings.json" ]; then
+  mkdir -p "$NOTEBOOK_DIR/.claude"
+  cp "$POC_DIR/config/claude/settings.json" "$NOTEBOOK_DIR/.claude/settings.json"
+fi
+
 # --- Launch -------------------------------------------------------------------
 # Jupyter refuses to run as root (e.g. in a container) unless told otherwise.
 EXTRA_ARGS=()
