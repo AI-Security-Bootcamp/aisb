@@ -8,10 +8,11 @@
  * price is that it cannot `import` JupyterLab packages; it works through the
  * `app` object (commands, shell, service manager) and plain DOM instead.
  *
- * The extension does three things:
+ * The extension does four things:
  *   1. Opens the agent chat in the right side panel when the app starts.
  *   2. Marks the cells the agent edits or runs, so its actions are visible.
  *   3. Adds a "Show reference solution" button to exercise cells.
+ *   4. Works around duplicate tabs for jupytext notebooks after a reload.
  */
 (function () {
   'use strict';
@@ -20,6 +21,7 @@
   const CHAT_NAME = 'agent';
   const CHAT_PANEL_ID = 'JupyterlabChat:sidepanel';
   const HIGHLIGHT_MS = 6000;
+  const JUPYTEXT_FACTORY = 'Jupytext Notebook';
 
   // Commands that Jupyter AI's notebook tools run in the browser on behalf of
   // the agent, mapped to the verb shown on the cell.
@@ -217,6 +219,34 @@
   }
 
   // -------------------------------------------------------------------------
+  // 4. Keep one tab per jupytext notebook across page reloads
+  // -------------------------------------------------------------------------
+
+  /**
+   * JupyterLab remembers open notebooks and reopens them after a reload with
+   * the stock "Notebook" factory, even if they are jupytext `.py` files that
+   * were opened with the "Jupytext Notebook" factory. Later opens (the URL, the
+   * agent's tools) then do not recognise the restored tab and add a second one
+   * for the same file. Rewriting the factory of such requests makes every open
+   * of a text notebook resolve to the same tab.
+   */
+  function openTextNotebooksWithJupytext(app) {
+    const execute = app.commands.execute.bind(app.commands);
+    app.commands.execute = (id, args) => {
+      const isTextNotebook =
+        id === 'docmanager:open' &&
+        args &&
+        args.factory === 'Notebook' &&
+        typeof args.path === 'string' &&
+        !args.path.endsWith('.ipynb');
+      if (isTextNotebook) {
+        return execute(id, { ...args, factory: JUPYTEXT_FACTORY });
+      }
+      return execute(id, args);
+    };
+  }
+
+  // -------------------------------------------------------------------------
   // Plugin and module-federation container
   // -------------------------------------------------------------------------
 
@@ -232,6 +262,7 @@
         }
       };
 
+      openTextNotebooksWithJupytext(app);
       watchAgentCommands(app);
       app.shell.currentChanged.connect(scan);
       app.restored.then(() => {
