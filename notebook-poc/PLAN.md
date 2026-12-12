@@ -1,0 +1,135 @@
+# Plan: notebook with a built-in assistant (real implementation)
+
+A living record of what has been discussed, decided and asked for, so that no
+context is lost before detailed planning starts. It is deliberately not more
+detailed than that. Feedback from the mockup review is logged at the end and
+folded into the sections above it.
+
+## Goal
+
+A notebook-like tool for the bootcamp's hands-on exercises:
+
+- Instructions and code are mixed in one document, as in today's instruction files.
+- Participants work mostly through a built-in coding assistant (Claude Code
+  running locally), but can always edit code themselves.
+- Participants can see and understand everything the assistant does.
+- Fewer features than Jupyter, nicer styling.
+
+## Principles
+
+1. **Understanding before fixing.** The interface and the assistant make
+   problems easy to understand; they do not fix things automatically. When a
+   participant needs help, the order is: explain what they need to understand,
+   then explain how to fix it, and only as a last resort (still allowed, on
+   request) fix it for them. Buttons say "Explain", not "Fix".
+2. **Everything the assistant does is visible and reversible.**
+3. **Keep flexibility.** We expect to add custom features, so we own the parts
+   they live in (notebook model, cell UI, assistant tools) and borrow only
+   commodity parts.
+4. **Standard formats underneath**, so content stays portable and moving to
+   another front end later is not a content migration.
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| Target architecture | **Option A**: our own shell, a server-owned notebook model and our own assistant tools (the PoC 2 design), with Jupyter's output layer borrowed for rendering outputs and ipywidgets. |
+| Path | **Option C first** (targeted output fixes in the PoC 2 codebase), then A. Same codebase; nothing is thrown away. |
+| Not chosen | Option B (custom application assembled from JupyterLab packages): constrains cell-level features and depends most on Jupyter's least mature parts. PoC 1 (configured JupyterLab + Jupyter AI) stays as a reference only. |
+| File format | Plain Python with `# %%` cell markers (jupytext "percent" format). Instruction cells are `# %% [markdown]` comment blocks. Cell metadata is `key="value"` on the marker line. |
+| Session state | Outputs, widget state, chat and review state go in a sidecar file the tool owns, kept out of git. It may be a standard `.ipynb`. |
+| Instruction cells | **Locked by default**: participants cannot edit or delete them without a deliberate authoring mode. |
+| Undo | **Notebook-wide undo and redo** covering edits, deletions, moves and assistant changes. |
+| Assistant | Claude Code through the Claude Agent SDK, with notebook tools that act on the live server-side document. Read-only file access in the notebook folder; no shell; file edits opt-in. |
+| Mockup | The PoC 2 mockup remains the reference for the interface. Only the inside of output areas changes with A. |
+
+## What exists today
+
+- `custom/`: PoC 2, the base for the real implementation. FastAPI + React,
+  IPython kernel, assistant with live edits, review bar (diff, Revert, Keep),
+  activity trail, Explain / Hint / Implement prompts, peek solution, delete
+  with an undo toast, kernel-based completion and hover, ruff diagnostics.
+- `jupyterlab/`: PoC 1, reference only.
+- `examples/`: demo exercise with reference solutions; `output_gallery.py`
+  and a side-by-side picture of how each output type renders in both PoCs.
+- `tools/instructions_to_notebook.py`: converts `*_instructions.md` to the
+  notebook format.
+- Mockup canvas: https://claude.ai/artifact/AZJbrCrbk9LufKmCbTjc8A
+- Test VM `jan-experiment` (GCP project `aisb-dev`) running both PoCs with
+  Claude Code through OpenRouter.
+
+## Work to plan
+
+Grouped by area. Each line is a known requirement or gap, not yet a design.
+
+**Outputs (C, then A)**
+
+- C: `input()` prompt; in-place display updates; LaTeX; sandboxed frames for
+  script-driven HTML, plotly and embedded pages; `tqdm.auto` falling back to
+  its text bar.
+- A: Jupyter's renderers for all output types; ipywidgets through a relay
+  between kernel and browser. Core widgets (sliders, `interact`, `tqdm.auto`)
+  first; third-party widget libraries are the costly part.
+- Keep our own error display (one-line cause plus "Explain") around Jupyter's.
+- The current exercises use matplotlib, tqdm (some `tqdm.auto`) and `input()`;
+  ipywidgets once; no plotly or circuitsvis yet.
+
+**Document and safety**
+
+- Locked instruction cells and an authoring mode.
+- Notebook-wide undo and redo, as a log of the operations that already go
+  through one path on the server.
+- "Reset to original" for exercise cells.
+- Stable cell ids on the marker line.
+- Sidecar persistence, so outputs and chat survive a restart.
+- jupytext's convention for `!cmd` and `%magic` lines, for exact round-trips.
+- Autosave currently makes mistakes permanent within a second; undo and
+  locking must cover that.
+
+**Assistant**
+
+- The explain → how to fix → fix-on-request order (in PoC 2 already).
+- Review of assistant edits: diff, Revert, Keep, Keep all.
+- Reference solutions hidden from the assistant.
+- Exercises whose deliverable is a file (for example 2.2's prompt text):
+  assistant file edits exist behind a flag but are not shown in the UI.
+
+**Content**
+
+- Pipeline from the existing `*_solution.py` sources to notebooks and their
+  solutions files.
+- Real exercises run in their own environment as the kernel (tried for 2.2
+  only as far as imports).
+
+**Running it for a cohort**
+
+- Today: one notebook and one user per server, bound to localhost.
+- Solutions are hidden only from the assistant's own tools; code run in the
+  kernel can read anything the participant can.
+- The kernel is not sandboxed.
+- Per-participant VMs through the instructor tooling, with Claude Code
+  configured for OpenRouter; every assistant turn is billed to that key.
+
+## Open questions
+
+- How soon ipywidgets are needed, which sets when A starts.
+- Whether solutions must be truly out of reach (off the machine or a
+  sandboxed kernel) or hidden-by-default is enough.
+- Whether to offer a "propose, then approve" mode for assistant edits in
+  addition to review after the fact.
+- Where the sidecar lives and whether it is an `.ipynb`.
+- Whether one server should serve several notebooks (a section list or file
+  browser).
+- How file-deliverable exercises appear in the notebook.
+- Whether instructors need a view of participant progress.
+- Default model and cost limits for the assistant.
+
+## Feedback log
+
+- **Explain, not fix.** "Ask the assistant to fix this" became "Ask the
+  assistant to explain this"; the help order in Principle 1 is the rule for
+  the interface and the assistant. Done in PoC 2 and the mockup.
+- **Lock instruction cells:** yes.
+- **Notebook-wide undo and redo:** yes.
+- **Architecture and format:** option A and the `# %%` file format approved.
+- **Flexibility** to evolve the tool and add custom features is a priority.
