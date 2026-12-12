@@ -131,6 +131,14 @@ Grouped by area. Each line is a known requirement or gap, not yet a design.
 - The explain → how to fix → fix-on-request order (in PoC 2 already).
 - Review of assistant edits: diff, Revert, Keep, Keep all.
 - Reference solutions hidden from the assistant.
+- Suggested questions in the empty assistant panel. Their purpose: show what
+  the assistant is for, and model the intended way of using it (understanding
+  first). Proposed, not yet confirmed: starters about orientation, explaining
+  a cell, hints and checking one's own understanding; none that ask for the
+  work to be done; later, suggestions that depend on the focused cell's state
+  (failed, passing) and that instructors can set per notebook. Open: whether
+  the always-visible "Implement" shortcut should be made less prominent for
+  the same reason as peek solution.
 - Exercises whose deliverable is a file (for example 2.2's prompt text):
   assistant file edits exist behind a flag but are not shown in the UI.
 
