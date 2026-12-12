@@ -1,0 +1,10 @@
+# Backend of the custom notebook PoC (Python 3.11+).
+fastapi>=0.115
+uvicorn[standard]>=0.30
+jupyter_client>=8.6
+ipykernel>=6.29
+claude-agent-sdk>=0.2
+ruff>=0.6
+
+# Used by the demo notebook, not by the server.
+matplotlib
