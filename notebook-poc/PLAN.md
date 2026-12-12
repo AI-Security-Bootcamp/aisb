@@ -92,21 +92,33 @@ Grouped by area. Each line is a known requirement or gap, not yet a design.
   above it. To decide: whether it also runs the cell itself, and whether it
   should skip cells that are already up to date.
 
-**Form cells (input without showing code)**
+**Form cells (input without showing code)** — agreed
 
 - Some exercises ask for an input, such as a monitor prompt. The participant
-  should see a text box, a Run button and the results, not the code.
-- Proposed (not yet confirmed): a form cell is an ordinary code cell whose
-  marker line names a field, for example `# %% form="text"
-  field="MONITOR_PROMPT" hide_code=true`. The field is a plain string
-  assignment in the cell; the rest of the cell calls the test function. The
-  file stays valid Python in the same format.
+  sees a form (text box), a Run button and the results, not the code.
+- A form cell is an ordinary code cell. Each input is a plain assignment
+  carrying an annotation, and the rest of the cell calls the test function, so
+  the file stays valid Python in the same format.
+- Modelled on Google Colab's forms where they fit:
+  - a field is an assignment with a trailing `# @param` comment, for example
+    `threshold = 0.5  # @param {type: "slider", min: 0, max: 1}`;
+  - editing the form rewrites that assignment in the cell's source;
+  - a cell can hold several fields, a title (`# @title`) and explanatory text
+    (`# @markdown`);
+  - field types Colab shows: string, number, slider, date, dropdown from a
+    list, dropdown that also accepts typed input.
+  Using the same annotation syntax would let these cells show as forms in
+  Colab too.
+- What we need beyond that: a multi-line text field (for prompts), and
+  instructor control over whether the code starts hidden (a key on the cell's
+  marker line). I could not confirm from the sources I reached how Colab
+  handles either.
 - The code that runs is always available behind a "Show code" toggle, for
-  troubleshooting. Instructors choose per cell whether it starts hidden.
+  troubleshooting.
 - Variant for long inputs kept in their own file (as 2.2 does today): the form
   is bound to that file instead of a string in the cell.
 - To decide: whether revealed code is editable or read-only by default; which
-  field types beyond multi-line text (number, choice, checkbox).
+  field types to support first.
 
 **Assistant**
 
@@ -157,6 +169,7 @@ Grouped by area. Each line is a known requirement or gap, not yet a design.
 - **Flexibility** to evolve the tool and add custom features is a priority.
 - **Form cells.** For inputs such as a monitor prompt, show a text box, Run
   and results; the executing code stays viewable, and instructors can hide it
-  by default. Same file format and test functions underneath.
+  by default. Same file format and test functions underneath. Approved;
+  take inspiration from Colab's forms.
 - **Run all before.** Each cell needs an easy-to-reach button that runs all
   cells above it.
