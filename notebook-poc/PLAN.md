@@ -86,6 +86,22 @@ Grouped by area. Each line is a known requirement or gap, not yet a design.
 - Autosave currently makes mistakes permanent within a second; undo and
   locking must cover that.
 
+**Form cells (input without showing code)**
+
+- Some exercises ask for an input, such as a monitor prompt. The participant
+  should see a text box, a Run button and the results, not the code.
+- Proposed (not yet confirmed): a form cell is an ordinary code cell whose
+  marker line names a field, for example `# %% form="text"
+  field="MONITOR_PROMPT" hide_code=true`. The field is a plain string
+  assignment in the cell; the rest of the cell calls the test function. The
+  file stays valid Python in the same format.
+- The code that runs is always available behind a "Show code" toggle, for
+  troubleshooting. Instructors choose per cell whether it starts hidden.
+- Variant for long inputs kept in their own file (as 2.2 does today): the form
+  is bound to that file instead of a string in the cell.
+- To decide: whether revealed code is editable or read-only by default; which
+  field types beyond multi-line text (number, choice, checkbox).
+
 **Assistant**
 
 - The explain → how to fix → fix-on-request order (in PoC 2 already).
@@ -133,3 +149,6 @@ Grouped by area. Each line is a known requirement or gap, not yet a design.
 - **Notebook-wide undo and redo:** yes.
 - **Architecture and format:** option A and the `# %%` file format approved.
 - **Flexibility** to evolve the tool and add custom features is a priority.
+- **Form cells.** For inputs such as a monitor prompt, show a text box, Run
+  and results; the executing code stays viewable, and instructors can hide it
+  by default. Same file format and test functions underneath.
