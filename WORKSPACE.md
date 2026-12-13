@@ -52,6 +52,19 @@ The lab file is your answer file: Workspace saves your work into it, and you com
 under [Using git](README.md#using-git). Other local state goes to a `.aisb-workspace/` folder next to
 the lab, which git ignores.
 
+## Working with your partner, and with other tools
+
+- **Both in one Workspace.** Each of you forwards the port and opens the same address. You share the
+  lab, its Python and the assistant's chat. The top bar shows who is connected and each person's name
+  is on the cell they are in. Typing in the same cell is merged; undo and redo say who did what.
+- **Each on your own.** **Copy this lab…** in the lab's menu writes a copy next to the lab
+  (`day2_<name>_answers.py`) and shows the command that opens it in a second Workspace. Files the lab
+  writes next to itself, such as Day 2's `prompts/` and `logs/`, are shared with the original.
+- **Editing the file elsewhere.** You can change the lab file in VS Code, with an agent, or with git
+  while Workspace has it open. Workspace takes the change in, marks every changed cell ("Changed
+  outside Workspace", with Revert), and says what changed, with Undo. While the file is not a valid
+  lab, Workspace keeps what is on screen and saves again once it is.
+
 ## Without Workspace
 
 A lab file is plain Python with `# %%` cells, so it also runs cell by cell in VS Code. To follow a
