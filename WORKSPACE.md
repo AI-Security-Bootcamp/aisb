@@ -61,6 +61,14 @@ the labs have **Run** (runs them in the terminal) and **Paste** (puts them there
 The assistant can read the terminal, so you can ask it about what you see there; commands it
 suggests come with the same buttons, and you decide whether to run them.
 
+A server you start in the terminal, such as `inspect view`, opens in your browser without another
+port forward. Workspace relays it at `http://<port>.localhost:<Workspace's port>/` (for example
+`http://7575.localhost:8765/`), through the port you already forward for Workspace. A notice with
+**Open** appears when the server starts, and clicking an address it prints in the terminal opens it
+the same way. The ports button (⇄) in the top bar lists what is forwarded: remove a port there, or
+add one for a server started elsewhere. This needs a browser that sends `*.localhost` names to your
+own computer, as Chrome, Edge and Firefox do.
+
 ## Working with your partner, and with other tools
 
 - **Both in one Workspace.** Each of you forwards the port and opens the same address. You share the
