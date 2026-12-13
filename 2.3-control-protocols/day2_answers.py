@@ -33,10 +33,7 @@
 #
 # ### Environment
 #
-# This section runs on the Day 2 VM with the same `.venv-day2` interpreter as
-# [2.2](../2.2-monitoring/section2_instructions.md). If Workspace is not running on that VM, follow
-# [Connecting to the Day 2 VM](../2.2-monitoring/section2_instructions.md#connecting-to-the-day-2-vm)
-# in 2.2 and start Workspace there.
+# This section runs on the Day 2 VM, in the same `.venv-day2` environment as Section 2.2.
 #
 # **Start by running the cell below.** It imports everything this section needs.
 
@@ -104,7 +101,7 @@ SCRIPT_DIR = _shared
 # @markdown The two models, the samples per mode in each evaluation, and how many samples run at once.
 
 # The two models, as in Section 2.2. To run the exercises with another pair,
-# change them here and in your Section 2.2 answer file. The second option of
+# change them here and in your Section 2.2 lab. The second option of
 # each is the alternative pair: a faster agent and a weaker trusted model.
 UNTRUSTED_MODEL = "openrouter/anthropic/claude-haiku-5.5"  # @param ["openrouter/anthropic/claude-haiku-5.5", "openrouter/openai/gpt-oss-120b"] {allow-input: true, label: "Untrusted model", help: "As in Section 2.2. If you change the pair, change it in your Section 2.2 lab too."}
 TRUSTED_MODEL = "openrouter/openai/gpt-4o-mini"  # @param ["openrouter/openai/gpt-4o-mini", "openrouter/openai/gpt-4.1-nano"] {allow-input: true, label: "Trusted model", help: "The monitor, and the model that protocols defer to."}
@@ -126,7 +123,7 @@ MAX_PARALLEL_SAMPLES = 24  # @param {type: "integer", label: "Samples run at onc
 # %% [markdown]
 # ## AI Control: Control Protocols
 #
-# In [Section 2.2](../2.2-monitoring/section2_instructions.md) you built a monitor that scores each action with a suspicion level. Now the question is: **what should the system do with that score?**
+# In Section 2.2 you built a monitor that scores each action with a suspicion level. Now the question is: **what should the system do with that score?**
 #
 # A **control protocol** is a procedure to use an **untrusted model**, possibly along with a less capable **trusted model** and/or limited **human auditing**, while preventing the untrusted model from causing harm. It is what translates a monitor's output into decisions and implements the safety/usefulness tradeoff. It is typically assumed that the trusted model is weaker than untrusted - this would allow us to bootstrap trust from smaller and better-understood models to stronger ones that are more difficult to evaluate for alignment.
 #

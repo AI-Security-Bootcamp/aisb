@@ -35,11 +35,10 @@
 #
 # ### The Day 2 VM
 #
-# This section and [2.3](../2.3-control-protocols/section3_instructions.md) run on a
-# separate VM that already has Docker, the `.venv-day2` environment and `~/aisb/.env`.
-# Workspace runs this lab's code in `.venv-day2`. If Workspace is not running on that VM, follow
-# [Connecting to the Day 2 VM](section2_instructions.md#connecting-to-the-day-2-vm) and start
-# Workspace there. (The log viewer steps below use the `aisb-day2` SSH config entry from that guide.)
+# This section and Section 2.3 run on a separate VM that already has Docker, the `.venv-day2`
+# environment and `~/aisb/.env`; Workspace runs this lab's code in `.venv-day2`. The log viewer
+# steps below use the `aisb-day2` SSH config entry from
+# [Connecting to the Day 2 VM](section2_instructions.md#connecting-to-the-day-2-vm).
 #
 # In a terminal on the VM, in `~/aisb` (that is, `/root/aisb`), set up git before you commit:
 #

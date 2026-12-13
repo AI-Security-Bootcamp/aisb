@@ -13,37 +13,42 @@
 # comfortable with the setup.
 #
 # ## Content & Learning Objectives
+# ### Working in Workspace
+#
+# > **Learning Objectives**
+# > - Run and edit cells, and ask the assistant about code and errors
+#
 # ### Environment checks
 #
 # > **Learning Objectives**
-# > - Verify the Python environment and repository Git settings
-# > - Confirm that you can run an answer file in the selected interpreter
+# > - Verify the machine's Python environment and the repository's Git settings
 #
 # ### Save your answers
 #
 # > **Learning Objectives**
-# > - Confirm that you can commit and push your answer file
+# > - Commit and push your lab file
 
 # %% [markdown]
 # ## Working in Workspace
 #
 # This page is your answer file, `day0-setup/day0_answers.py`, shown as a notebook: instructions and code cells in one document. Your work is saved to that file as you go.
 #
-# - **Run a cell.** Every code cell has a Run button, and its output appears below the cell. All cells share one Python session, so run them from top to bottom.
+# - **Run a cell.** Every code cell has a Run button (or press Shift+Enter in it), and its output appears below the cell. All cells share one Python session, so run them from top to bottom.
 # - **Edit code.** Type directly into a code cell and run it again. In exercise cells, `# TODO` comments say what to implement.
 # - **Ask the assistant.** When something is unclear, ask the assistant to explain the code, an error message or a concept. Ask for an explanation before you ask for a fix: understanding is the point of the labs.
+# - **Get unstuck.** Exercises have hints below them. An exercise's reference solution is under **Show reference solution** in its cell's menu; try the exercise first.
+# - **Look around.** **Files** opens the files that come with the lab, such as its tests. Click the lab's title at the top to open another lab.
 #
 # Some cells show a title or a form instead of their code. You can always reveal the code.
 
 # %% [markdown]
-# ## Exercise 0.1: Create a file
+# ## Exercise 0.1: Run your first cell
 # > **Difficulty**: 1/5
 # > **Importance**: 5/5
 #
-# In Workspace your answer file already exists: it is this document, `day0_answers.py` in the `day0-setup` directory.
-#
-# ### Common code
-# The cell below holds the imports that the later cells use. **Run the cell to ensure it works.**
+# The cell below imports what the later cells use, including `report` from the repository's
+# `aisb_utils` package. **Run it:** it should print `It works!`. If an import fails, the lab is
+# running in the wrong Python environment; ask an instructor.
 
 # %%
 import sys
@@ -153,32 +158,9 @@ test_analyze_user_behavior(analyze_user_behavior)
 # <details>
 # <summary>Hint 3</summary>
 #
-# Here's the entire solution:
+# The whole solution is under **Show reference solution** in the exercise cell's menu. Read
+# it, close it, and write your own version.
 #
-# ```python
-# # Get user info
-# user_response = requests.get(f"https://api.github.com/users/{username}")
-# if user_response.status_code != 200:
-#     # Return empty intel if user not found
-#     return UserIntel(username=username, name=None, location=None, email=None, repo_names=[])
-#
-# user_data = user_response.json()
-#
-# # Get user's repositories (sorted by most recently updated)
-# repos_response = requests.get(f"https://api.github.com/users/{username}/repos?sort=updated&per_page=5")
-# repo_names = []
-# if repos_response.status_code == 200:
-#     repos = repos_response.json()
-#     repo_names = [repo["name"] for repo in repos[:5]]  # Limit to 5 repos
-#
-# return UserIntel(
-#     username=username,
-#     name=user_data.get("name"),
-#     location=user_data.get("location"),
-#     email=user_data.get("email"),
-#     repo_names=repo_names,
-# )
-# ```
 # </details>
 
 # %% [markdown]
@@ -190,7 +172,8 @@ test_analyze_user_behavior(analyze_user_behavior)
 #
 # ### Instructions
 #
-# Open a terminal in the repository root. For self-study, use your fork as the
+# Workspace has no terminal of its own: open one in VS Code on the same machine
+# (**Terminal → New Terminal**), in the repository root. For self-study, use your fork as the
 # push destination.
 #
 # 1. **Make sure you're on the main branch and have latest changes:**
@@ -198,7 +181,7 @@ test_analyze_user_behavior(analyze_user_behavior)
 #    git checkout main
 #    git pull
 #    ```
-#    Your answer file is tracked by git, so your edits from Exercise 0.3 are uncommitted changes and
+#    Your lab file is tracked by git, so your edits from Exercise 0.3 are uncommitted changes and
 #    `git pull` refuses to rebase over them ("You have unstaged changes"). If that happens, run
 #    `git pull --autostash` instead.
 #
