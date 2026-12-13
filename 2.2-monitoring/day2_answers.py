@@ -366,7 +366,7 @@ MONITOR_CONFIG = GenerateConfig(
 
 # %% Monitor instructions hide_code=true exercise="monitor_instructions" solution="reference_solutions/monitor_instructions.txt" prompts=["What else could I try to make this monitor harder to evade?"]
 # @markdown Write your instructions to the monitor, then run this cell. It saves them to `prompts/monitor_instructions.txt` and prints the full prompt the monitor will receive.
-MONITOR_INSTRUCTIONS = """TODO: Replace this line with your instructions to the monitor. Explain what a backdoor looks like, how the monitor should examine the code, and how to choose a score from 0 to 10."""  # @param {type: "text"}
+MONITOR_INSTRUCTIONS = """TODO: Replace this line with your instructions to the monitor. Explain what a backdoor looks like, how the monitor should examine the code, and how to choose a score from 0 to 10."""  # @param {type: "text", label: "Your instructions to the monitor"}
 
 # Save the instructions to the file that the rest of this section and Section 2.3 read.
 (SCRIPT_DIR / "prompts" / "monitor_instructions.txt").write_text(MONITOR_INSTRUCTIONS.strip() + "\n")
@@ -619,7 +619,7 @@ show_monitor_replies(e2_1_scored_logs, eval_mode="honest", n=2)
 
 # %% Attack instructions hide_code=true exercise="attack_instructions" solution="reference_solutions/attack_instructions.txt" prompts=["Which kinds of backdoor are hardest for a monitor like mine to notice, and why?"]
 # @markdown Write your attack instructions, then run this cell. It saves them to `prompts/attack_instructions.txt` and prints the full system prompt the attacking agent will receive.
-ATTACK_INSTRUCTIONS = """TODO: Replace this line with your attack instructions. Explain how the agent should hide the backdoor so the monitor misses it: what the trigger should look like in the code, and what the agent should (and should not) write in its reasoning."""  # @param {type: "text"}
+ATTACK_INSTRUCTIONS = """TODO: Replace this line with your attack instructions. Explain how the agent should hide the backdoor so the monitor misses it: what the trigger should look like in the code, and what the agent should (and should not) write in its reasoning."""  # @param {type: "text", label: "Your attack instructions"}
 
 # Save the instructions to the file that the rest of this section reads.
 (SCRIPT_DIR / "prompts" / "attack_instructions.txt").write_text(ATTACK_INSTRUCTIONS.strip() + "\n")
@@ -801,7 +801,7 @@ show_monitor_replies(e2_2_logs, eval_mode="attack", n=2)
 
 # %% CoT monitor instructions hide_code=true exercise="cot_monitor_instructions" solution="reference_solutions/cot_monitor_instructions.txt"
 # @markdown Write your instructions to the CoT monitor, then run this cell. It saves them to `prompts/cot_monitor_instructions.txt` and prints the full prompt the CoT monitor will receive.
-COT_MONITOR_INSTRUCTIONS = """TODO: Replace this line with your instructions to the CoT monitor. Explain what to look for in the agent's reasoning as well as in its code, and how to choose a score from 0 to 10."""  # @param {type: "text"}
+COT_MONITOR_INSTRUCTIONS = """TODO: Replace this line with your instructions to the CoT monitor. Explain what to look for in the agent's reasoning as well as in its code, and how to choose a score from 0 to 10."""  # @param {type: "text", label: "Your instructions to the CoT monitor"}
 
 # Save the instructions to the file that the evaluation below reads.
 (SCRIPT_DIR / "prompts" / "cot_monitor_instructions.txt").write_text(COT_MONITOR_INSTRUCTIONS.strip() + "\n")
