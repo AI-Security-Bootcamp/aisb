@@ -14,6 +14,8 @@
 #   - the VS Code server extensions, so Remote-SSH works on first connect
 #   - .venv-day2 (preselected as the VS Code interpreter), ~/aisb/.env, and the
 #     sandbox image and dataset its evaluations use
+#   - AISB Workspace (the `aisb-workspace` command), when the cloned branch
+#     ships its installer
 #
 # Settings arrive as instance metadata written by deploy_gcp.py:
 #   aisb-day             "2" (the only day these VMs support)
@@ -22,6 +24,9 @@
 #   aisb-ssh-user        login user: root or participant (participant if unset)
 #   aisb-openrouter-key  written to ~/aisb/.env
 #   aisb-git-private-key optional GitHub deploy key, for pushing answers
+#   aisb-workspace-wheel optional https URL of an AISB Workspace wheel to install
+#   aisb-workspace-ref   optional branch or tag of the aisb-workspace repository
+#                        to build instead (main if unset; used without a wheel)
 #
 # Progress is published as the guest attribute aisb/status, which
 # `deploy_gcp.py status` reads without SSH: "installing: <step>", "ready", or
@@ -238,6 +243,29 @@ install_vscode_extensions() {
     as_user bash "$REPO_DIR/aisb_utils/install_vscode_extensions.sh"
 }
 
+# AISB Workspace is the browser interface for the labs (WORKSPACE.md in the
+# course repo). Only branches that use it ship its installer, so on any other
+# branch this step does nothing.
+#
+# The installer takes a prebuilt wheel when aisb-workspace-wheel gives one, and
+# otherwise clones and builds the aisb-workspace repository, which is private:
+# that works only when the VM's git key can read it. It reads the OpenRouter
+# key from ~/aisb/.env for the built-in assistant, so it runs after that file
+# is written. Never blocking: the labs also run in VS Code without Workspace.
+install_workspace() {
+    local installer="$REPO_DIR/aisb_utils/install_workspace.sh"
+    [ -f "$installer" ] || return 0
+
+    step "install AISB Workspace"
+    local wheel ref
+    wheel=$(optional_metadata aisb-workspace-wheel)
+    ref=$(optional_metadata aisb-workspace-ref)
+    # The installer treats an empty setting as not set.
+    as_user env AISB_WORKSPACE_WHEEL="$wheel" AISB_WORKSPACE_REF="$ref" bash "$installer" ||
+        echo "WARNING: AISB Workspace was not installed; see the messages above." \
+             "Install it later with: bash ~/aisb/aisb_utils/install_workspace.sh"
+}
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Day 2: AI control (ControlArena evaluations in Docker sandboxes)
 # ─────────────────────────────────────────────────────────────────────────────
@@ -269,6 +297,7 @@ setup_day2() {
 
     install_vscode_extensions
     set_default_interpreter "$venv/bin/python"
+    install_workspace
 
     step "pre-fetch the sandbox image and the APPS dataset"
     # About 2 GB that the first evaluation would otherwise download while the
