@@ -36,12 +36,15 @@
 # ### The Day 2 VM
 #
 # This section and Section 2.3 run on a separate VM that already has Docker, the `.venv-day2`
-# environment and `~/aisb/.env`; Workspace runs on that VM and runs this lab's code in
+# environment and the repository's `.env`; Workspace runs on that VM and runs this lab's code in
 # `.venv-day2`.
 #
-# Set up git before you commit, in the terminal (**Terminal** in the top bar; it opens in
-# `~/aisb`). Use **Paste** to put the commands there, replace the placeholders with your names and
-# email, then press Enter:
+# The commands in this lab run in the terminal (**Terminal** in the top bar). It opens in the
+# repository this lab is in, and the commands expect to start there: if you have changed directory
+# in the terminal, `cd` back first.
+#
+# Set up git before you commit. Use **Paste** to put the commands in the terminal, replace the
+# placeholders with your names and email, then press Enter:
 #
 # ```bash
 # git config pull.rebase true
@@ -55,7 +58,7 @@
 # If an import fails, re-run the setup in the terminal:
 #
 # ```bash
-# cd ~/aisb && .venv-day2/bin/pip install -r requirements-control-arena.txt
+# .venv-day2/bin/pip install -r requirements-control-arena.txt
 # ```
 #
 # **Start by running the cell below.** It imports everything this section needs.
@@ -219,7 +222,6 @@ else:
 # Once generated, you can browse the trajectories with the [Inspect log viewer](https://inspect.aisi.org.uk/log-viewer.html). Start it in the terminal (**Terminal** in the top bar; **Run** below does it for you). It keeps running there until you stop it with Ctrl+C in the terminal.
 #
 # ```bash
-# cd ~/aisb/
 # source .venv-day2/bin/activate
 # inspect view --log-dir 2.2-monitoring/logs
 # ```
@@ -562,7 +564,6 @@ test_monitor_better_than_random(e2_1_auc)
 # - **In `inspect view`:** if the viewer from the setup step is still running, refresh it; new logs appear automatically. Otherwise, start it again in the terminal and click **Open** in the notice, or the ports button (⇄) in the top bar:
 #
 #   ```bash
-#   cd ~/aisb/
 #   source .venv-day2/bin/activate
 #   inspect view --log-dir 2.2-monitoring/logs
 #   ```
