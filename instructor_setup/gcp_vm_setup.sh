@@ -12,8 +12,9 @@
 #     that key, exactly as on the RunPod pods, so participants push their
 #     answers the same way as on other days; without one, over HTTPS, read-only
 #   - the VS Code server extensions, so Remote-SSH works on first connect
-#   - .venv-day2 (preselected as the VS Code interpreter), ~/aisb/.env, and the
-#     sandbox image and dataset its evaluations use
+#   - .venv-day2 (preselected as the interpreter in VS Code and AISB
+#     Workspace), ~/aisb/.env, and the sandbox image and dataset its
+#     evaluations use
 #   - AISB Workspace (the `aisb-workspace` command), when the cloned branch
 #     ships its installer
 #
@@ -211,16 +212,18 @@ clone_repo() {
     as_user git -C "$REPO_DIR" config --type bool push.autoSetupRemote true
 }
 
-# Make a virtual environment the default Python interpreter in VS Code, so
-# participants do not have to run "Python: Select Interpreter" first. VS Code
-# only auto-detects an environment named `.venv`, not a per-day one.
+# Make a virtual environment the default Python interpreter in VS Code and in
+# AISB Workspace, so participants do not have to choose it first. Neither
+# auto-detects a per-day environment such as `.venv-day2`.
 #
-# This writes the VS Code server's machine settings, which apply to every
-# window opened on this VM. It is a *default*: an interpreter a participant
-# selects later still wins, and an already configured default is kept.
+# For VS Code this writes the server's machine settings, which apply to every
+# window opened on this VM; for Workspace, its user config file. Both are
+# *defaults*: an interpreter a participant selects later still wins, and an
+# already configured default is kept.
 set_default_interpreter() {
     local interpreter=$1
     local settings="$HOME_DIR/.vscode-server/data/Machine/settings.json"
+    local workspace_config="$HOME_DIR/.config/aisb-workspace/config.toml"
 
     step "set the default VS Code interpreter"
     as_user mkdir -p "$(dirname "$settings")"
@@ -235,6 +238,12 @@ settings = json.loads(settings_file.read_text()) if settings_file.exists() else 
 settings.setdefault("python.defaultInterpreterPath", interpreter)
 settings_file.write_text(json.dumps(settings, indent=4) + "\n")
 PYTHON
+
+    # Workspace's config is TOML; its `python` setting is added unless one is there.
+    as_user mkdir -p "$(dirname "$workspace_config")"
+    if ! as_user grep -qs '^python *=' "$workspace_config"; then
+        as_user sh -c 'printf "python = \"%s\"\n" "$1" >> "$2"' _ "$interpreter" "$workspace_config"
+    fi
 }
 
 install_vscode_extensions() {

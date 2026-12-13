@@ -1148,14 +1148,16 @@ def model_cache_env_script() -> str:
 
 
 def default_interpreter_script() -> str:
-    """Shell lines that make POD_PYTHON the VS Code default interpreter.
+    """Shell lines that make POD_PYTHON the default interpreter in VS Code and AISB Workspace.
 
-    The same setting gcp_vm_setup.sh writes on the Day 2 VMs: the VS Code
-    server's machine settings apply to every window opened on the pod. It is
-    only a default -- an interpreter a participant selects still wins, and an
+    The same settings gcp_vm_setup.sh writes on the Day 2 VMs: the VS Code
+    server's machine settings apply to every window opened on the pod, and
+    Workspace reads `python` from its user config file. Both are only
+    defaults -- an interpreter a participant selects still wins, and an
     already configured default is kept.
     """
     settings = "~/.vscode-server/data/Machine/settings.json"
+    workspace_config = "~/.config/aisb-workspace/config.toml"
     return (
         f"mkdir -p $(dirname {settings})\n"
         f"python3 - {settings} {POD_PYTHON} <<'PYTHON'\n"
@@ -1166,6 +1168,9 @@ def default_interpreter_script() -> str:
         "settings.setdefault('python.defaultInterpreterPath', interpreter)\n"
         "settings_file.write_text(json.dumps(settings, indent=4) + '\\n')\n"
         "PYTHON\n"
+        f"mkdir -p $(dirname {workspace_config})\n"
+        f"grep -qs '^python *=' {workspace_config} || "
+        f"echo 'python = \"{POD_PYTHON}\"' >> {workspace_config}\n"
     )
 
 

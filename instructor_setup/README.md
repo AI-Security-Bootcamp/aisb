@@ -335,7 +335,7 @@ which sets itself up at boot from `gcp_vm_setup.sh` and reports its progress bac
 | | Day 2 |
 | --- | --- |
 | VM | `e2-standard-4`, Ubuntu 24.04 |
-| Gets | Docker, `.venv-day2` (preselected in VS Code), `~/aisb/.env`, the pre-fetched sandbox image and APPS dataset, and [AISB Workspace](#aisb-workspace) on branches that use it |
+| Gets | Docker, `.venv-day2` (preselected in VS Code and AISB Workspace), `~/aisb/.env`, the pre-fetched sandbox image and APPS dataset, and [AISB Workspace](#aisb-workspace) on branches that use it |
 
 Participants log in with the shared key as `root`, the same user as on the RunPod
 days, and work in `~/aisb`. With `--git-private-key` they push their answers as on
