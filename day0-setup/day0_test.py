@@ -126,13 +126,13 @@ def test_analyze_user_behavior(solution: Callable[[str], object]):
     assert result.username == "pranavgade20", f"Username should be 'pranavgade20', got {result.username}"
 
     # Name should be populated for this public user
-    assert result.name is not None, "Expected a name for pranavgade20, who has one on GitHub"
-    assert "Pranav" in result.name, f"Expected a name containing 'Pranav', got {result.name!r}"
+    assert result.name is not None, "Expected name to be found for karpathy"
+    assert "Pranav" in result.name, f"Name is not correct, got {type(result.name)}"
 
     # Repository list tests
     assert isinstance(result.repo_names, list), f"repo_names should be list, got {type(result.repo_names)}"
     assert len(result.repo_names) <= 5, f"Should return at most 5 repos, got {len(result.repo_names)}"
-    assert len(result.repo_names) > 0, "pranavgade20 should have at least some public repositories"
+    assert len(result.repo_names) > 0, "karpathy should have at least some public repositories"
 
     # All repo names should be non-empty strings
     for repo_name in result.repo_names:
