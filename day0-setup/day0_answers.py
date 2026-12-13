@@ -38,6 +38,7 @@
 # - **Ask the assistant.** When something is unclear, ask the assistant to explain the code, an error message or a concept. Ask for an explanation before you ask for a fix: understanding is the point of the labs.
 # - **Get unstuck.** Exercises have hints below them. An exercise's reference solution is under **Show reference solution** in its cell's menu; try the exercise first.
 # - **Look around.** **Files** opens the files that come with the lab, such as its tests. Click the lab's title at the top to open another lab.
+# - **Use the terminal.** **Terminal** in the top bar opens a terminal on the lab's machine. Shell commands in the labs have **Run** and **Paste** buttons for it. A server you start there, such as Day 2's log viewer, opens in your browser through Workspace: a notice offers **Open**, and the ports button (⇄) in the top bar lists it.
 # - **Work with your partner.** You can both open the same Workspace: you see each other's names on the cells you are in, and typing in the same cell is merged. To try something on your own, use **Copy this lab…** in the lab's menu.
 # - **Edit elsewhere too.** You can also change this file in VS Code, with an agent, or with git. Workspace takes such changes in and marks each changed cell, with a way to revert it.
 #

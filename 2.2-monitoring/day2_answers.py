@@ -36,11 +36,12 @@
 # ### The Day 2 VM
 #
 # This section and Section 2.3 run on a separate VM that already has Docker, the `.venv-day2`
-# environment and `~/aisb/.env`; Workspace runs this lab's code in `.venv-day2`. The log viewer
-# steps below use the `aisb-day2` SSH config entry from
-# [Connecting to the Day 2 VM](section2_instructions.md#connecting-to-the-day-2-vm).
+# environment and `~/aisb/.env`; Workspace runs on that VM and runs this lab's code in
+# `.venv-day2`.
 #
-# In a terminal on the VM, in `~/aisb` (that is, `/root/aisb`), set up git before you commit:
+# Set up git before you commit, in the terminal (**Terminal** in the top bar; it opens in
+# `~/aisb`). Use **Paste** to put the commands there, replace the placeholders with your names and
+# email, then press Enter:
 #
 # ```bash
 # git config pull.rebase true
@@ -51,7 +52,7 @@
 #
 # The VM is deleted after the day, so commit and push often.
 #
-# If an import fails, re-run the setup from a terminal on the VM:
+# If an import fails, re-run the setup in the terminal:
 #
 # ```bash
 # cd ~/aisb && .venv-day2/bin/pip install -r requirements-control-arena.txt
@@ -237,7 +238,8 @@ else:
 #
 # ```bash
 # # -N: no remote shell, just the tunnel. -L: laptop port 7575 -> port 7575 on the VM.
-# # `aisb-day2` is the SSH config entry for the Day 2 VM.
+# # `aisb-day2` is the SSH config entry for the Day 2 VM, from "Connecting to the Day 2 VM"
+# # in section2_instructions.md.
 # ssh -N -L 7575:localhost:7575 aisb-day2
 # ```
 #
@@ -560,7 +562,6 @@ test_monitor_better_than_random(e2_1_auc)
 # - **In `inspect view`:** if the viewer from the setup step is still running, refresh it; new logs appear automatically. Otherwise, start it again in the terminal and click **Open** in the notice, or the ports button (⇄) in the top bar:
 #
 #   ```bash
-#   # Run this in the terminal on remote machine
 #   cd ~/aisb/
 #   source .venv-day2/bin/activate
 #   inspect view --log-dir 2.2-monitoring/logs
