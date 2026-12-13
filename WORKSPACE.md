@@ -52,6 +52,15 @@ The lab file is your answer file: Workspace saves your work into it, and you com
 under [Using git](README.md#using-git). Other local state goes to a `.aisb-workspace/` folder next to
 the lab, which git ignores.
 
+## The terminal
+
+**Terminal** in the top bar (or Ctrl+`) opens a terminal at the bottom of the page, in the
+repository's folder. It is a tmux session: closing the panel (or Workspace) leaves it running, and
+the next time you open the terminal it is there again; **End session** ends it. Shell snippets in
+the labs have **Run** (runs them in the terminal) and **Paste** (puts them there to edit first).
+The assistant can read the terminal, so you can ask it about what you see there; commands it
+suggests come with the same buttons, and you decide whether to run them.
+
 ## Working with your partner, and with other tools
 
 - **Both in one Workspace.** Each of you forwards the port and opens the same address. You share the
