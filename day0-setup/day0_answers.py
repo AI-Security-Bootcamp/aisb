@@ -90,6 +90,10 @@ test_prerequisites()
 #
 # In this exercise, you will use the `requests` library to make a GET request to the GitHub API and analyze a user's activity patterns.
 #
+# The test calls your function for the GitHub user `pranavgade20` (the function's default) and
+# expects their name (it contains "Pranav") and at most 5 repository names, then for a user that
+# does not exist, where it expects `None` for each field and no repositories.
+#
 # 1. Run the cell below. The tests should fail with the default empty implementation.
 # 2. Implement the `analyze_user_behavior` function. You can use the hints below.
 # 3. Run the cell again to verify your implementation.
@@ -107,7 +111,7 @@ class UserIntel:
     repo_names: list[str]
 
 
-def analyze_user_behavior(username: str = "karpathy") -> UserIntel:
+def analyze_user_behavior(username: str = "pranavgade20") -> UserIntel:
     """
     Analyze a user's GitHub activity patterns.
     This is the kind of profiling attackers might do for social engineering.

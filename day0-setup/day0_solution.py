@@ -176,6 +176,10 @@ test_prerequisites()
 
 In this exercise, you will use the `requests` library to make a GET request to the GitHub API and analyze a user's activity patterns.
 
+The test calls your function for the GitHub user `pranavgade20` (the function's default) and
+expects their name (it contains "Pranav") and at most 5 repository names, then for a user that
+does not exist, where it expects `None` for each field and no repositories.
+
 1. Copy-paste the code snippet below into your `day0_answers.py` file. **Prepend it with `# %%` line to make it a code cell.**
 2. Run the cell. The tests should fail with the default empty implementation.
 3. Implement the `analyze_user_behavior` function. You can use the hints below.
@@ -194,7 +198,7 @@ class UserIntel:
     repo_names: list[str]
 
 
-def analyze_user_behavior(username: str = "karpathy") -> UserIntel:
+def analyze_user_behavior(username: str = "pranavgade20") -> UserIntel:
     """
     Analyze a user's GitHub activity patterns.
     This is the kind of profiling attackers might do for social engineering.
@@ -245,13 +249,13 @@ def test_analyze_user_behavior(solution: Callable[[str], object]):
     assert result.username == "pranavgade20", f"Username should be 'pranavgade20', got {result.username}"
 
     # Name should be populated for this public user
-    assert result.name is not None, "Expected name to be found for karpathy"
-    assert "Pranav" in result.name, f"Name is not correct, got {type(result.name)}"
+    assert result.name is not None, "Expected a name for pranavgade20, who has one on GitHub"
+    assert "Pranav" in result.name, f"Expected a name containing 'Pranav', got {result.name!r}"
 
     # Repository list tests
     assert isinstance(result.repo_names, list), f"repo_names should be list, got {type(result.repo_names)}"
     assert len(result.repo_names) <= 5, f"Should return at most 5 repos, got {len(result.repo_names)}"
-    assert len(result.repo_names) > 0, "karpathy should have at least some public repositories"
+    assert len(result.repo_names) > 0, "pranavgade20 should have at least some public repositories"
 
     # All repo names should be non-empty strings
     for repo_name in result.repo_names:
