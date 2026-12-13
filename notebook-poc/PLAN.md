@@ -172,11 +172,19 @@ Grouped by area. Each line is a known requirement or gap, not yet a design.
 - Authors need a way to state, per cell, what the interface now uses: exercise
   name, instructor prompts, solution on or off, form fields and hidden code.
   Proposed: metadata on the `# %%` line in the solution file, passed through.
-- Drop from the conventions once the notebook is the only way to work: the
-  "create `dayD_answers.py` and paste each block" setup text, and the rules
-  about which `# %%` lines survive into the instructions.
-- Keep for now: `*_test.py` (imported by notebook cells), `*_instructions.md`
-  as a readable copy, hints, ratings, scaffolds that run before being filled in.
+- **Both formats are supported for now**, from the same solution file: the
+  existing `*_instructions.md` for participants who paste code by hand, and
+  the new notebook. Nothing in the current conventions is dropped yet.
+- Consequences of supporting both:
+  - Anything added for the notebook (cell metadata, form annotations, hidden
+    code, instructor prompts) must be harmless in the instructions: the
+    marker line still renders as a plain `# %%`, and a form cell reads as
+    ordinary code with a variable to edit.
+  - The "create `dayD_answers.py` and paste each block" setup text belongs
+    only in the instructions, so the build needs a way to mark content as
+    for one format only. To decide how.
+- Unchanged: `*_test.py` (imported by notebook cells as by answer files),
+  hints, ratings, scaffolds that run before being filled in.
 - CI: check each generated notebook runs as a scaffold without crashing and
   passes its tests with the solutions substituted.
 - Solution files sit in the same checkout participants clone, inside the
@@ -238,3 +246,5 @@ Grouped by area. Each line is a known requirement or gap, not yet a design.
   exercise. Remove the "Implement" shortcut.
 - **Run state.** Make it easier to tell whether a cell has already been
   executed.
+- **Content formats.** For now, support both the old instructions (pasting
+  code by hand) and the new notebook format.
