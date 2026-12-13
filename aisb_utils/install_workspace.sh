@@ -202,4 +202,4 @@ create_environment "$(find_python)"
 install_workspace
 configure_assistant
 install_command
-say "To open a lab:  cd $REPO_DIR && aisb-workspace 2.2-monitoring/day2_answers.py"
+say "To start it:  cd $REPO_DIR && aisb-workspace   (then choose a lab in the page)"

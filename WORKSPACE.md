@@ -35,12 +35,18 @@ install that instead. If the repository's `.env` holds an OpenRouter key, the bu
 In a terminal on the machine that runs the lab (for 2.2 and 2.3, the Day 2 VM), from the repository root:
 
 ```bash
-aisb-workspace 2.2-monitoring/day2_answers.py
+aisb-workspace                                  # choose a lab in the page
+aisb-workspace 2.2-monitoring/day2_answers.py   # or open one straight away
 ```
 
-Open the link it prints in your browser. On a remote machine, connect with VS Code Remote-SSH first:
-VS Code forwards the port, so the link opens on your laptop. The code runs in the environment the lab
-names (`.venv-day2` for 2.2 and 2.3), otherwise in the active one; `--python <interpreter>` overrides it.
+Open the address it prints (`http://localhost:8765/`) in your browser. On a remote machine, connect with
+VS Code Remote-SSH first: VS Code forwards the port, so the address opens on your laptop. To move to
+another lab, click the lab's title at the top of the page.
+
+The code runs in the Python environment set up for the machine (`python` in
+`~/.config/aisb-workspace/config.toml`), else the one the lab names (`.venv-day2` for 2.2 and 2.3), else
+the active one; `--python <interpreter>` overrides them all. The same file can fix the port, for
+example `port = 8771`, when several pairs share a machine.
 
 The lab file is your answer file: Workspace saves your work into it, and you commit it as described
 under [Using git](README.md#using-git). Other local state goes to a `.aisb-workspace/` folder next to
