@@ -238,7 +238,7 @@ else:
 # and Firefox do. Otherwise, forward the port yourself with SSH. Run this in a terminal **on your
 # laptop** (not on the VM) and leave it open:
 #
-# ```bash
+# ```bash no-run
 # # -N: no remote shell, just the tunnel. -L: laptop port 7575 -> port 7575 on the VM.
 # # `aisb-day2` is the SSH config entry for the Day 2 VM, from "Connecting to the Day 2 VM"
 # # in section2_instructions.md.
