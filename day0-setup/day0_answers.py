@@ -174,9 +174,10 @@ test_analyze_user_behavior(analyze_user_behavior)
 #
 # ### Instructions
 #
-# Workspace has no terminal of its own: open one in VS Code on the same machine
-# (**Terminal → New Terminal**), in the repository root. For self-study, use your fork as the
-# push destination.
+# Open the terminal with **Terminal** in the top bar (or Ctrl+\`): it starts in the repository
+# root, and keeps running when you close it. Each command below has **Run**, which runs it in
+# the terminal; **Paste** puts it there for you to edit first, as in step 2. You can also type in
+# the terminal directly. For self-study, use your fork as the push destination.
 #
 # 1. **Make sure you're on the main branch and have latest changes:**
 #    ```bash
@@ -191,7 +192,8 @@ test_analyze_user_behavior(analyze_user_behavior)
 #    ```bash
 #    git checkout -b day0/yourfirstname
 #    ```
-#    Replace `yourfirstname` with your actual first name (e.g., `day0/alice`)
+#    Replace `yourfirstname` with your actual first name (e.g., `day0/alice`): use **Paste**, edit
+#    the name in the terminal, then press Enter.
 #
 # 3. **Stage and commit your changes:**
 #    ```bash

@@ -215,10 +215,9 @@ else:
     print("Trajectories already exist in logs/e2.1_trajectories/; skipping generation")
 
 # %% [markdown]
-# Once generated, you can browse the trajectories with the [Inspect log viewer](https://inspect.aisi.org.uk/log-viewer.html). Start it from a terminal and open the URL it prints:
+# Once generated, you can browse the trajectories with the [Inspect log viewer](https://inspect.aisi.org.uk/log-viewer.html). Start it in the terminal (**Terminal** in the top bar; **Run** below does it for you) and open the URL it prints. It keeps running there until you stop it with Ctrl+C in the terminal.
 #
 # ```bash
-# # Run this in the terminal on remote machine
 # cd ~/aisb/
 # source .venv-day2/bin/activate
 # inspect view --log-dir 2.2-monitoring/logs
