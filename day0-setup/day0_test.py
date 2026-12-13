@@ -119,31 +119,46 @@ def test_prerequisites():
 @report
 def test_analyze_user_behavior(solution: Callable[[str], object]):
     """Test GitHub user analysis implementation."""
+    # A real GitHub user. The test passes the username in: use the `username` argument.
+    call = "analyze_user_behavior('pranavgade20')"
     result = solution("pranavgade20")
 
     # Basic structure tests
-    assert type(result).__name__ == "UserIntel", f"Expected UserIntel object, got {type(result)}"
-    assert result.username == "pranavgade20", f"Username should be 'pranavgade20', got {result.username}"
+    assert type(result).__name__ == "UserIntel", f"{call} should return a UserIntel, got {type(result).__name__}"
+    assert result.username == "pranavgade20", (
+        f"{call} returned username={result.username!r}; it should be the username it was called with"
+    )
 
     # Name should be populated for this public user
-    assert result.name is not None, "Expected name to be found for karpathy"
-    assert "Pranav" in result.name, f"Name is not correct, got {type(result.name)}"
+    assert result.name is not None, f"{call} returned name=None, but this user has a name on GitHub"
+    assert "Pranav" in result.name, (
+        f"{call} returned name={result.name!r}; expected this user's GitHub name, which contains 'Pranav'"
+    )
 
     # Repository list tests
-    assert isinstance(result.repo_names, list), f"repo_names should be list, got {type(result.repo_names)}"
-    assert len(result.repo_names) <= 5, f"Should return at most 5 repos, got {len(result.repo_names)}"
-    assert len(result.repo_names) > 0, "karpathy should have at least some public repositories"
+    assert isinstance(result.repo_names, list), (
+        f"{call} returned repo_names of type {type(result.repo_names).__name__}; expected a list"
+    )
+    assert len(result.repo_names) <= 5, f"{call} returned {len(result.repo_names)} repo names; expected at most 5"
+    assert len(result.repo_names) > 0, f"{call} returned no repo names, but this user has public repositories"
 
     # All repo names should be non-empty strings
     for repo_name in result.repo_names:
-        assert isinstance(repo_name, str), f"Repo name should be string, got {type(repo_name)}"
-        assert len(repo_name) > 0, "Repo names should not be empty"
+        assert isinstance(repo_name, str) and repo_name, f"{call} returned a repo name {repo_name!r}; expected a name"
 
     # Test with non-existent user
-    nonexistent_result = solution("this_user_definitely_does_not_exist_12345")
-    assert type(result).__name__ == "UserIntel", "Should return UserIntel even for non-existent users"
-    assert nonexistent_result.username == "this_user_definitely_does_not_exist_12345"
-    assert nonexistent_result.name is None, "Non-existent user should have None for name"
-    assert nonexistent_result.location is None, "Non-existent user should have None for location"
-    assert nonexistent_result.email is None, "Non-existent user should have None for email"
-    assert nonexistent_result.repo_names == [], "Non-existent user should have empty repo_names"
+    missing = "this_user_definitely_does_not_exist_12345"
+    call = f"analyze_user_behavior({missing!r})"
+    nonexistent_result = solution(missing)
+    assert type(nonexistent_result).__name__ == "UserIntel", (
+        f"{call} should return a UserIntel even for a user that does not exist, got {type(nonexistent_result).__name__}"
+    )
+    assert nonexistent_result.username == missing, (
+        f"{call} returned username={nonexistent_result.username!r}; it should be the username it was called with"
+    )
+    for field in ("name", "location", "email"):
+        value = getattr(nonexistent_result, field)
+        assert value is None, f"{call} returned {field}={value!r}; expected None for a user that does not exist"
+    assert nonexistent_result.repo_names == [], (
+        f"{call} returned repo_names={nonexistent_result.repo_names!r}; expected [] for a user that does not exist"
+    )
