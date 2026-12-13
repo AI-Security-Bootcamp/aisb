@@ -66,6 +66,8 @@ If you're attending the bootcamp in person, you will spend most of the days pair
 ### Completing exercises
 Each content day is split into numbered section folders named `X.Y-topic`, where `X` is the day and `Y` is the section. Follow the section links in the curriculum overview above; `1.0-readings` contains Day 1 pre-reading. Start with each section folder's `README.md`: it explains what the section assumes, what you should learn, and which pre-reading and reference resources will help. Then open the `*_instructions.md` file for the exercises. We recommend you open it in your IDE and view the markdown (right-click and select "Open Preview" in VS Code).
 
+Day 0 and Day 2 can alternatively be done in AISB Workspace, a browser notebook with a built-in assistant that is a proof of concept on this branch: see [WORKSPACE.md](WORKSPACE.md).
+
 The README background is part of the section: review it before beginning the exercises. Only resources explicitly marked **optional longer reading** may be skipped. In each prerequisite table, you should be able to demonstrate every incoming competency with a short question or task; `-` means that the section has no additional prerequisite in that category.
 
 For each section containing code, create a `day#_answers.py` file in that section's folder. Prose-only sections specify a Markdown answer file instead.

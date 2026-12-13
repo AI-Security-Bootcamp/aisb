@@ -124,6 +124,7 @@ When the user says **"review day N"** (or "walk through day N", "do day N", etc.
 
 - Instructions to read: `dayN-*/dayN_instructions.md`
 - Answer file to write: `dayN-*/dayN_answers.py` — **overwrite** if it exists, start clean, as if the student just created it.
+  - Exception: if `dayN_answers.py` is tracked by git, it is an AISB Workspace lab file (see `WORKSPACE.md`), not a student's file. Do not overwrite it; write to `dayN_walkthrough_answers.py` instead.
 - Review output: `dayN-*/WALKTHROUGH_REVIEW.md` — create empty, append as you go.
 
 **`dayN_answers.py` should look like what a real student would hand in** — not a review scratchpad. Keep it to:
