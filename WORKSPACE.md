@@ -1,0 +1,40 @@
+# AISB Workspace
+
+AISB Workspace is a browser interface for the labs. It shows one Python file as a notebook:
+instructions, the code cells you run and complete, form fields for prompts and settings, and a
+built-in AI assistant that explains before it fixes.
+
+**Status: proof of concept, on this branch only.** The `*_instructions.md` workflow described in the
+[README](README.md#completing-exercises) keeps working and is unchanged.
+
+## Labs with a Workspace file
+
+| Lab | Workspace file |
+| --- | --- |
+| Day 0: setup exercises | `day0-setup/day0_answers.py` |
+| 2.1: coding-agent attack surface | `2.1-coding-agents/day2_answers.py` |
+| 2.2: AI-control monitoring | `2.2-monitoring/day2_answers.py` |
+| 2.3: AI-control protocols | `2.3-control-protocols/day2_answers.py` |
+| 2.4: safety simulator (optional) | `2.4-safety-simulator/day2_answers.py` |
+
+## Opening a lab
+
+In a terminal on the machine that runs the lab (for 2.2 and 2.3, the Day 2 VM), from the repository root:
+
+```bash
+aisb-workspace 2.2-monitoring/day2_answers.py
+```
+
+Open the link it prints in your browser. On a remote machine, connect with VS Code Remote-SSH first:
+VS Code forwards the port, so the link opens on your laptop. The code runs in the environment the lab
+names (`.venv-day2` for 2.2 and 2.3), otherwise in the active one; `--python <interpreter>` overrides it.
+
+The lab file is your answer file: Workspace saves your work into it, and you commit it as described
+under [Using git](README.md#using-git). Other local state goes to a `.aisb-workspace/` folder next to
+the lab, which git ignores.
+
+## Without Workspace
+
+A lab file is plain Python with `# %%` cells, so it also runs cell by cell in VS Code. To follow a
+section's `*_instructions.md` instead, empty that folder's `day#_answers.py` first: the instructions
+assume you create it. Lab files are written by hand; `*_solution.py` stays the source of truth.

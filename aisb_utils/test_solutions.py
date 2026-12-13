@@ -10,7 +10,7 @@ and tells you which sections fail.
 
 Workflow for one section, e.g. 1.2-logprobs/section2_solution.py:
 
-    1. Generate 1.2-logprobs/section2_answers.py containing the correct code.
+    1. Generate 1.2-logprobs/section2_generated_answers.py containing the correct code.
     2. Run it with the section folder as the working directory, so its
        `from section2_test import test_...` imports resolve.
     3. Delete the answers file immediately, pass or fail.
@@ -23,8 +23,8 @@ Steps 3 and 4 are is the default and should stay that way on any machine partici
 reach: the answers file contains every solution for the section. It is written,
 executed, and removed inside a try/finally, and a stale-file sweep at startup
 cleans up after a hard kill. The sweep only removes generated names
-(section2_answers.py next to section2_solution.py), never participants' own
-dayN_answers.py.
+(section2_generated_answers.py next to section2_solution.py), never participants'
+own dayN_answers.py.
 
 Step 4 snapshots the section folder before the run and removes only paths that
 did not exist then, so files a participant already had there are left alone,
@@ -80,7 +80,9 @@ if str(AISB_UTILS_DIR) not in sys.path:
 from solution_parsing import build_reference_py  # noqa: E402
 
 SOLUTION_SUFFIX = "_solution.py"
-ANSWERS_SUFFIX = "_answers.py"
+# Not "_answers.py": day0_answers.py is a checked-in AISB Workspace lab file
+# (see WORKSPACE.md), which the clean-up below must never delete.
+ANSWERS_SUFFIX = "_generated_answers.py"
 TEST_SUFFIX = "_test.py"
 
 # Content folders are named "<day>.<section>-slug" (1.2-logprobs), except Day 0
@@ -282,7 +284,7 @@ def drop_skipped_sections(solutions: list[Path], skip: set[str]) -> tuple[list[P
 # ─────────────────────────────────────────────────────────────────────────────
 
 def answers_path(solution: Path) -> Path:
-    """section2_solution.py -> section2_answers.py, in the same folder."""
+    """section2_solution.py -> section2_generated_answers.py, in the same folder."""
     return solution.with_name(solution.name[: -len(SOLUTION_SUFFIX)] + ANSWERS_SUFFIX)
 
 

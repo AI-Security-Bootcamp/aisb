@@ -215,6 +215,8 @@ __marimo__/
 logs/
 .package-cache/
 .kexec-kernel.json
+# AISB Workspace keeps local state (outputs, assistant conversation) next to each lab file.
+.aisb-workspace/
 day*/WALKTHROUGH_REVIEW.md
 4.3-undoing-safety-finetuning/refusal_direction/
 4.3-undoing-safety-finetuning/abliterated_qwen3/
