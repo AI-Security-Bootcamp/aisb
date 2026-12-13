@@ -72,6 +72,8 @@ ACTIVITY = {
 }
 # A pause longer than this is not counted as time on the exercise (a break, a lecture, lunch).
 ACTIVE_GAP = timedelta(minutes=5)
+# A run counts as work for as long as it took, up to this (a longer one was likely left running).
+LONGEST_RUN = timedelta(minutes=60)
 
 # The live board's flags.
 STUCK_FAILURES = 3  # the same test failing this many times in a row…
@@ -128,7 +130,8 @@ def machines_from(args: argparse.Namespace) -> list[Machine]:
 
         for pod in deploy_runpod.list_pods():
             endpoint = deploy_runpod.pod_ssh_endpoint(pod)
-            if endpoint:
+            # Only the bootcamp's pods, as every deploy_runpod command does: the account may hold others.
+            if endpoint and pod["name"].startswith(deploy_runpod.POD_NAME_PREFIX):
                 ip, port = endpoint
                 machines.append(
                     Machine(pod["name"], ("ssh", *SSH_OPTIONS, *key, "-p", str(port), f"root@{ip}"))
@@ -141,12 +144,17 @@ def machines_from(args: argparse.Namespace) -> list[Machine]:
 
 
 def host_machine(host: str, key: list[str]) -> Machine:
-    """`local`, `user@host`, `user@host:port`, or a Host from ~/.ssh/config."""
+    """`local`, `user@host`, `user@host:port`, or a Host from ~/.ssh/config.
+
+    The machine is named by its host, plus the port if given (`1.2.3.4-2222`): pods can share
+    one IP address and differ only by port, and the name is also the folder its logs go to.
+    """
     if host == "local":
         return Machine("local", ())
     destination, _, port = host.rpartition(":") if re.search(r":\d+$", host) else (host, "", "")
     port_option = ["-p", port] if port else []
-    return Machine(destination.split("@")[-1], ("ssh", *SSH_OPTIONS, *key, *port_option, destination))
+    name = destination.split("@")[-1] + (f"-{port}" if port else "")
+    return Machine(name, ("ssh", *SSH_OPTIONS, *key, *port_option, destination))
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -246,7 +254,7 @@ def parse_transfer(stream: bytes) -> Iterable[tuple[dict[str, Any], bytes]]:
 def load_events(data: Path) -> list[dict[str, Any]]:
     """Every event collected, oldest first, with `machine` (where it came from) and `time` (a datetime).
 
-    The logs are written by participants' machines: lines that are not events are skipped.
+    The logs are written by participants' machines: lines that are not well-formed events are skipped.
     """
     seen: set[bytes] = set()
     events = []
@@ -255,15 +263,46 @@ def load_events(data: Path) -> list[dict[str, Any]]:
             if line in seen:
                 continue
             seen.add(line)
-            try:
-                event = json.loads(line)
-                event["time"] = datetime.fromisoformat(str(event["ts"]).replace("Z", "+00:00"))
-            except (ValueError, KeyError, TypeError):
-                continue
-            if isinstance(event, dict) and isinstance(event.get("type"), str):
+            if event := parse_event(line):
                 event["machine"] = log.parent.name
                 events.append(event)
     return sorted(events, key=lambda event: event["time"])
+
+
+def parse_event(line: bytes) -> dict[str, Any] | None:
+    """The event on a log line, with `time` added; None if the line is not a well-formed event.
+
+    Only the fields the analysis relies on are checked, so that one bad line cannot stop
+    the report: `ts` a time with a time zone, and the types of the fields below.
+    """
+    try:
+        event = json.loads(line)
+        ts = event["ts"]
+        # A trailing Z means UTC (Python before 3.11 does not read it).
+        event["time"] = datetime.fromisoformat(ts[:-1] + "+00:00" if ts.endswith("Z") else ts)
+    except (ValueError, KeyError, TypeError, AttributeError):  # not JSON, not an object, no time
+        return None
+
+    def number_or_none(value: object) -> bool:
+        return value is None or (isinstance(value, (int, float)) and value >= 0)
+
+    tests = event.get("tests") or []
+    well_formed = (
+        event["time"].tzinfo is not None  # naive and aware times cannot be sorted together
+        and isinstance(event.get("type"), str)
+        and isinstance(event.get("exercise"), (str, type(None)))
+        and isinstance(tests, list)
+        and all(
+            isinstance(test, dict)
+            and isinstance(test.get("name"), str)
+            and isinstance(test.get("passed"), bool)
+            for test in tests
+        )
+        and number_or_none(event.get("cost_usd"))
+        and number_or_none(event.get("duration_s"))
+        and isinstance(event.get("error"), (dict, type(None)))
+    )
+    return event if well_formed else None
 
 
 Seat = tuple  # (machine, user, repo)
@@ -314,8 +353,7 @@ class Exercise:
 
     key: Key
     time: dict[Seat, timedelta] = field(default_factory=dict)  # active time per seat
-    tested: bool = False  # some run reported a test
-    finished: set = field(default_factory=set)  # seats with a passing test
+    latest: dict = field(default_factory=lambda: defaultdict(dict))  # seat -> test name -> latest passed
     failures: Counter = field(default_factory=Counter)  # test name -> failed runs
     failing_seats: dict = field(default_factory=lambda: defaultdict(set))  # test name -> seats
     messages: dict = field(default_factory=lambda: defaultdict(Counter))  # test name -> assertion messages
@@ -328,6 +366,16 @@ class Exercise:
     cost: float = 0.0  # assistant cost, of turns answering prompts from here
 
     @property
+    def tested(self) -> bool:
+        """Some run reported a test."""
+        return bool(self.latest)
+
+    @property
+    def finished(self) -> set:
+        """Seats whose latest result of every test seen here passed (a cell can run several tests)."""
+        return {seat for seat, results in self.latest.items() if all(results.values())}
+
+    @property
     def seats(self) -> set:
         return {seat for seat, spent in self.time.items() if spent} | self.finished | self.solutions_applied
 
@@ -336,18 +384,32 @@ def active_time(events: list[dict[str, Any]]) -> dict[tuple[Seat, Key], timedelt
     """Time each seat spent on each exercise.
 
     Between two events of a seat's work less than ACTIVE_GAP apart, the time goes to the
-    exercise of the later one; a longer pause is not counted.
+    exercise of the later one; a longer pause is not counted. A run is logged when it
+    finishes, so it starts `duration_s` earlier: waiting for it counts too, and so does the
+    pause before its start if that is short.
     """
     spent: dict[tuple[Seat, Key], timedelta] = defaultdict(timedelta)
     last: dict[Seat, datetime] = {}
     for event in events:
         if event["type"] not in ACTIVITY:
             continue
-        seat = seat_of(event)
-        if seat in last and event["time"] - last[seat] <= ACTIVE_GAP and event.get("exercise"):
-            spent[(seat, key_of(event))] += event["time"] - last[seat]
-        last[seat] = event["time"]
+        seat, end = seat_of(event), event["time"]
+        start = end - run_length(event)
+        previous = last.get(seat)
+        # Count from the previous event after a short pause (or while it overlaps the run),
+        # otherwise only the run itself.
+        counted_from = previous if previous is not None and start - previous <= ACTIVE_GAP else start
+        if event.get("exercise"):
+            spent[(seat, key_of(event))] += end - counted_from
+        last[seat] = end
     return dict(spent)
+
+
+def run_length(event: dict[str, Any]) -> timedelta:
+    """How long a cell run took (at most LONGEST_RUN); nothing for other events."""
+    if event["type"] != "cell_run":
+        return timedelta()
+    return timedelta(seconds=min(event.get("duration_s") or 0, LONGEST_RUN.total_seconds()))
 
 
 def exercises(events: list[dict[str, Any]]) -> list[Exercise]:
@@ -359,7 +421,10 @@ def exercises(events: list[dict[str, Any]]) -> list[Exercise]:
 
     for (seat, key), spent in active_time(events).items():
         exercise(key).time[seat] = spent
+    # Where each seat's latest prompt went: the cost of the assistant's answer goes there too.
     last_prompt: dict[Seat, Key] = {}
+    # (seat, day, lab) -> the exercise the seat last worked on, for prompts sent with no cell focused.
+    current: dict[tuple[Seat, date, str], str] = {}
     for event in events:
         kind, seat = event["type"], seat_of(event)
         if kind == "assistant_turn":
@@ -368,14 +433,19 @@ def exercises(events: list[dict[str, Any]]) -> list[Exercise]:
             continue
         if kind not in ACTIVITY:
             continue
-        here = exercise(key_of(event))
+        lab, number = key_of(event)
+        day = event["time"].astimezone().date()
+        if number is not None:
+            current[(seat, day, lab)] = number
+        elif kind == "assistant_prompt":
+            # Sent with no cell focused: most likely about the exercise the seat was on.
+            number = current.get((seat, day, lab))
+        here = exercise((lab, number))
         if kind == "cell_run":
             for test in event.get("tests") or []:
-                here.tested = True
-                if test.get("passed"):
-                    here.finished.add(seat)
-                else:
-                    name = str(test.get("name"))
+                name = test["name"]
+                here.latest[seat][name] = test["passed"]
+                if not test["passed"]:
                     here.failures[name] += 1
                     here.failing_seats[name].add(seat)
                     if test.get("message"):
@@ -458,11 +528,10 @@ def seats_now(events: list[dict[str, Any]], now: datetime) -> list[SeatNow]:
             others = cohort.get(key, [])
             if len(others) >= SLOW_COHORT:
                 row.median = statistics.median_low(others)
-            row.last_test, stuck = test_streak(
+            row.last_test, stuck = stuck_tests(
                 [event for event in work if key_of(event) == key and event["type"] == "cell_run"], now
             )
-            if stuck:
-                row.flags.append(Flag("red", stuck))
+            row.flags += [Flag("red", text) for text in stuck]
             if row.median and row.on_it > max(SLOW_FACTOR * row.median, SLOW_MINIMUM):
                 row.flags.append(
                     Flag(
@@ -475,29 +544,34 @@ def seats_now(events: list[dict[str, Any]], now: datetime) -> list[SeatNow]:
     return sorted(board, key=lambda row: (not any(f.level == "red" for f in row.flags), row.seat))
 
 
-def test_streak(runs: list[dict[str, Any]], now: datetime) -> tuple[str, str | None]:
-    """The last test result of an exercise, and a flag if the same test keeps failing."""
+def stuck_tests(runs: list[dict[str, Any]], now: datetime) -> tuple[str, list[str]]:
+    """The last test result of an exercise, and a flag for each test that keeps failing.
+
+    A cell can run several tests, so each test name has its own streak: the failures since
+    its last pass. A test is flagged if it has failed STUCK_FAILURES times in a row over
+    at least STUCK_FOR, whatever the other tests of the cell did.
+    """
     results = [(run["time"], test) for run in runs for test in run.get("tests") or []]
     if not results:
-        return "", None
-    last_time, last = results[-1]
-    summary = f"{last.get('name')} {'passed' if last.get('passed') else 'failed'}"
-    if last.get("passed"):
-        return summary, None
-    streak = []
-    for when, test in reversed(results):
-        if test.get("name") != last.get("name"):
-            continue
-        if test.get("passed"):
-            break
-        streak.append(when)
-    if len(streak) >= STUCK_FAILURES and now - streak[-1] >= STUCK_FOR:
-        message = f": {last['message']}" if last.get("message") else ""
-        return (
-            summary,
-            f"{last.get('name')} failed {len(streak)} times in {minutes(now - streak[-1]):.0f} min{message}",
-        )
-    return summary, None
+        return "", []
+    _, last = results[-1]
+    summary = f"{last['name']} {'passed' if last['passed'] else 'failed'}"
+
+    streaks: dict[str, list[tuple[datetime, dict[str, Any]]]] = defaultdict(list)
+    for when, test in results:
+        if test["passed"]:
+            streaks[test["name"]] = []  # a pass ends the streak
+        else:
+            streaks[test["name"]].append((when, test))
+    flags = []
+    for name, streak in streaks.items():
+        if len(streak) >= STUCK_FAILURES and now - streak[0][0] >= STUCK_FOR:
+            latest = streak[-1][1]
+            message = f": {latest['message']}" if latest.get("message") else ""
+            flags.append(
+                f"{name} failed {len(streak)} times in {minutes(now - streak[0][0]):.0f} min{message}"
+            )
+    return summary, flags
 
 
 def problems_now(own: list[dict[str, Any]], now: datetime) -> list[Flag]:
@@ -779,12 +853,20 @@ def cmd_report(args: argparse.Namespace) -> None:
 
 
 def cmd_live(args: argparse.Namespace) -> None:
-    machines = machines_from(args)
     print(
-        f"Collecting from {len(machines)} machines every {args.every} min. "
+        f"Collecting every {args.every} min. "
         f"Open {args.data / 'live.html'} and {args.data / 'report-today.html'}. Ctrl+C to stop."
     )
+    machines: list[Machine] = []
     while True:
+        # Machines come and go during the day: list them again each time. If that fails
+        # (gcloud or RunPod unreachable, say), keep collecting from the last list.
+        try:
+            machines = machines_from(args)
+        except (Exception, SystemExit) as error:
+            if not machines:
+                raise
+            print(f"  Could not list the machines ({error}); using the last list.")
         failed = [name for name, error in collect(machines, args.data).items() if error]
         today = on_day(load_events(args.data), date.today())
         status = _read_json(args.data / "status.json", {})
@@ -794,7 +876,8 @@ def cmd_live(args: argparse.Namespace) -> None:
             render_report(today, f"AISB Workspace: {date.today()}", status)
         )
         print(
-            f"  {datetime.now():%H:%M} collected" + (f"; not reached: {', '.join(failed)}" if failed else "")
+            f"  {datetime.now():%H:%M} collected from {len(machines)} machines"
+            + (f"; not reached: {', '.join(failed)}" if failed else "")
         )
         time.sleep(args.every * 60)
 

@@ -447,25 +447,32 @@ python instructor_setup/telemetry.py collect --gcp --ssh-key ~/.ssh/aisb_key
 python instructor_setup/telemetry.py report --date 2026-12-14
 ```
 
+`--runpod` takes the pods whose names start with `aisb-bootcamp`, as `deploy_runpod.py` does.
 `--host user@host[:port]` (repeatable) adds any other machine, such as the power-capture
-hosts; `--host local` reads this computer's own log.
+hosts; it is named by its host and port (`1.2.3.4-2222`), so pods behind one address stay
+apart. `--host local` reads this computer's own log. `live` lists the machines again before
+each copy, and keeps the last list if gcloud or RunPod cannot be reached.
 
 - **The live board** has one row per seat (a machine, user and repository), stuck seats
   first: the exercise it is on, its active time there against the median of everyone who
   worked on it, its last test result, and flags:
-  - red: the same test failing 3+ times in a row for 15+ minutes (with its assertion
-    message); Python down; the assistant or Workspace failing in the last 15 minutes;
+  - red: a test failing 3+ times in a row for 15+ minutes (with its assertion message),
+    even if other tests of the same cell pass; Python down; the assistant or Workspace
+    failing in the last 15 minutes;
   - amber: twice the median time on the exercise, and over 20 minutes;
   - grey: page open but nothing done for 30+ minutes.
 - **The daily report** has, per exercise: seats, median and 90th-percentile active
-  minutes, how many finished (a passing test), the tests that failed most with their
-  assertion messages, errors (missing modules by name), solutions viewed and applied,
-  hints opened, and every prompt to the assistant. Then a row per seat, and the problems of
-  the day with Workspace's tracebacks.
+  minutes, how many finished (the latest result of every test seen in the exercise
+  passed), the tests that failed most with their assertion messages, errors (missing
+  modules by name), solutions viewed and applied, hints opened, and every prompt to the
+  assistant (one sent with no cell focused goes to the exercise the seat was last on, and
+  so does its cost). Then a row per seat, and the problems of the day with Workspace's
+  tracebacks.
 
 Active time counts the pauses under 5 minutes between a seat's actions, so lectures and
-lunch are left out. Machines that could not be reached are listed at the bottom of both
-pages. The logs are written by participants' machines and are treated as untrusted: the
-pages escape everything taken from them.
+lunch are left out; a run counts from when it started (up to an hour), since waiting for it
+is work too. Machines that could not be reached are listed at the bottom of both pages.
+The logs are written by participants' machines and are treated as untrusted: the pages
+escape everything taken from them, and lines that are not well-formed events are skipped.
 
 Tests: `python -m pytest instructor_setup/test_telemetry.py`.
