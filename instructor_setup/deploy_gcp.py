@@ -314,18 +314,22 @@ def next_vm_names(day: str, count: int) -> list[str]:
 
 def create_vms(names: list[str], day: str, zones: list[str], machine_type: str,
                public_key: str, branch: str, openrouter_key: str | None,
-               git_private_key: str | None, failure_hint: str = "") -> None:
+               git_private_key: str | None, workspace: dict[str, str],
+               failure_hint: str = "") -> None:
     """Create VMs, each of which then sets itself up at boot.
 
     The zones are tried in order: whichever VMs a zone has no capacity for move
     on to the next zone. Any other error stops here.
+
+    `workspace` holds the optional aisb-workspace-* settings (see
+    gcp_vm_setup.sh), passed to the VMs as they are.
     """
     config = DAYS[day]
     with tempfile.TemporaryDirectory() as tmp:
         # Settings travel as metadata files, so the keys never appear on a
         # command line (where `ps` or shell history could show them).
         values = {"aisb-day": day, "aisb-branch": branch, "aisb-ssh-public-key": public_key,
-                  "aisb-ssh-user": config.ssh_user}
+                  "aisb-ssh-user": config.ssh_user, **workspace}
         if openrouter_key:
             values["aisb-openrouter-key"] = openrouter_key
         if git_private_key:
@@ -434,6 +438,14 @@ def cmd_create(args: argparse.Namespace) -> None:
     public_key = read_public_key(args.ssh_key)
     openrouter_key = find_openrouter_key(args.openrouter_key) if args.day == "2" else None
     git_private_key = read_git_key(args.git_private_key) if args.git_private_key else None
+    workspace = {}
+    if args.workspace_wheel:
+        if not args.workspace_wheel.startswith("https://"):
+            sys.exit("--workspace-wheel takes an https URL the VMs can download without "
+                     "signing in, not a local path.")
+        workspace["aisb-workspace-wheel"] = args.workspace_wheel
+    if args.workspace_ref:
+        workspace["aisb-workspace-ref"] = args.workspace_ref
     if args.count < 1:
         sys.exit("--count must be at least 1.")
     names = next_vm_names(args.day, args.count)
@@ -450,7 +462,7 @@ def cmd_create(args: argparse.Namespace) -> None:
 
     ensure_network(args.ssh_source_ranges)
     create_vms(names, args.day, zones, machine_type, public_key, args.branch,
-               openrouter_key, git_private_key)
+               openrouter_key, git_private_key, workspace)
     if args.no_wait:
         print("\nCreated. `status --wait` follows the setup.")
         return
@@ -512,6 +524,7 @@ def cmd_replace(args: argparse.Namespace) -> None:
     create_vms([new_name], old.day, zones, old.machine_type, meta["aisb-ssh-public-key"],
                branch, meta.get("aisb-openrouter-key"),
                meta.get("aisb-git-private-key"),
+               {key: value for key, value in meta.items() if key.startswith("aisb-workspace-")},
                failure_hint=f"{old.name} is untouched. If quota is the limit, "
                             f"`delete {old.name}` first, then `create --count 1`.")
     wait_for_setup([new_name])
@@ -611,6 +624,15 @@ def parse_args() -> argparse.Namespace:
     create.add_argument("--branch", default=DEFAULT_BRANCH,
                         help="repo branch to clone (default: main); a content branch to try "
                              f"before it is merged, never {INSTRUCTOR_BRANCH}")
+    create.add_argument("--workspace-wheel", default=os.environ.get("AISB_WORKSPACE_WHEEL"),
+                        help="https URL of an AISB Workspace wheel to install on each VM. "
+                             "Only branches that ship aisb_utils/install_workspace.sh "
+                             "install Workspace (default: build the aisb-workspace "
+                             "repository on the VM, which needs a git key that can read it; "
+                             "or $AISB_WORKSPACE_WHEEL)")
+    create.add_argument("--workspace-ref", default=os.environ.get("AISB_WORKSPACE_REF"),
+                        help="branch or tag of the aisb-workspace repository to build when "
+                             "no wheel is given (default: main, or $AISB_WORKSPACE_REF)")
     create.add_argument("--zone",
                         help="zones to try in order, comma-separated (default: "
                              f"{','.join(DEFAULT_ZONES)}, near SF; for London: "

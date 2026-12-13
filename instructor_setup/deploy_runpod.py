@@ -26,6 +26,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import shlex
 import sys
 import threading
 import time
@@ -226,6 +227,14 @@ NOTEBOOK_TOOLING = "jupyterlab ipywidgets ipykernel ipytest"
 # profile runs it from inside setup_pod.sh, so only the lightweight profile
 # below has to invoke it itself.
 VSCODE_EXT_SCRIPT = "aisb_utils/install_vscode_extensions.sh"
+
+# Pod-side script that installs AISB Workspace, the browser interface for the
+# labs. Only branches that use Workspace ship it, and there the full profile
+# runs it from inside setup_pod.sh, like the script above.
+WORKSPACE_SCRIPT = "aisb_utils/install_workspace.sh"
+# Settings that script reads (where to get Workspace from; see its header).
+# Set them in your own shell before deploying and they reach every pod.
+WORKSPACE_SETTINGS = ("AISB_WORKSPACE_WHEEL", "AISB_WORKSPACE_REF")
 
 # The extensions that script installs (keep in sync with its EXTENSIONS list).
 # It exits 0 even when an install fails -- the pod is usable without them -- so
@@ -1020,6 +1029,15 @@ def say(message: str, out_file: str | None = None, error: bool = False) -> None:
         print(message, file=sys.stderr if error else sys.stdout, flush=True)
 
 
+def workspace_settings_command() -> str:
+    """Shell lines that hand this shell's AISB Workspace settings to the pod's setup."""
+    return "".join(
+        f"export {name}={shlex.quote(os.environ[name])}\n"
+        for name in WORKSPACE_SETTINGS
+        if os.environ.get(name)
+    )
+
+
 def run_setup_pod(
     pod_id: str,
     repo_dir: str = GIT_CLONE_DIR,
@@ -1047,6 +1065,7 @@ def run_setup_pod(
         label = f"lightweight setup (day {days[0]}, API-only)"
         script = (
             "set -e\n"
+            + workspace_settings_command()
             + hardware_check_command(need_gpu=False)
             + f"cd {repo_dir}\n"
             + "\n".join(light)
@@ -1054,6 +1073,8 @@ def run_setup_pod(
             # setup_pod.sh does not run on this path, so seed the VS Code
             # extensions here. Never fatal -- a pod is fully usable without them.
             + f"bash {VSCODE_EXT_SCRIPT} || true\n"
+            # The same goes for AISB Workspace, on branches that ship it.
+            + f"if [ -f {WORKSPACE_SCRIPT} ]; then bash {WORKSPACE_SCRIPT} || true; fi\n"
         )
     else:
         # Base GPU setup (Day 3 deps, GPU check, model cache), plus any extra
@@ -1065,6 +1086,7 @@ def run_setup_pod(
             label += f" + day {days[0]} extra deps"
         script = (
             "set -e\n"
+            + workspace_settings_command()
             + hardware_check_command(need_gpu=True)
             + f"cd {repo_dir}/{SETUP_SECTION_DIR}\n"
             "bash setup/setup_pod.sh\n"
@@ -1126,14 +1148,16 @@ def model_cache_env_script() -> str:
 
 
 def default_interpreter_script() -> str:
-    """Shell lines that make POD_PYTHON the VS Code default interpreter.
+    """Shell lines that make POD_PYTHON the default interpreter in VS Code and AISB Workspace.
 
-    The same setting gcp_vm_setup.sh writes on the Day 2 VMs: the VS Code
-    server's machine settings apply to every window opened on the pod. It is
-    only a default -- an interpreter a participant selects still wins, and an
+    The same settings gcp_vm_setup.sh writes on the Day 2 VMs: the VS Code
+    server's machine settings apply to every window opened on the pod, and
+    Workspace reads `python` from its user config file. Both are only
+    defaults -- an interpreter a participant selects still wins, and an
     already configured default is kept.
     """
     settings = "~/.vscode-server/data/Machine/settings.json"
+    workspace_config = "~/.config/aisb-workspace/config.toml"
     return (
         f"mkdir -p $(dirname {settings})\n"
         f"python3 - {settings} {POD_PYTHON} <<'PYTHON'\n"
@@ -1144,6 +1168,9 @@ def default_interpreter_script() -> str:
         "settings.setdefault('python.defaultInterpreterPath', interpreter)\n"
         "settings_file.write_text(json.dumps(settings, indent=4) + '\\n')\n"
         "PYTHON\n"
+        f"mkdir -p $(dirname {workspace_config})\n"
+        f"grep -qs '^python *=' {workspace_config} || "
+        f"echo 'python = \"{POD_PYTHON}\"' >> {workspace_config}\n"
     )
 
 
