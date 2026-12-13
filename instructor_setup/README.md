@@ -15,6 +15,7 @@ Slurm, probe validation, and the waveform/Perfetto viewer.
 | `run_exercise.sh` | `3.1-tokenization/setup/` | the pod, by participants | `setup` re-runs provisioning after a failure |
 | `install_vscode_extensions.sh` | `aisb_utils/` | the pod or VM | Pre-install the VS Code *server* extensions (Python, Pylance, Jupyter) so Remote-SSH works on first connect |
 | `deploy_gcp.py` | `instructor_setup/` | your laptop | Create, check, replace, test, and delete the Day 2 GCP VMs |
+| `telemetry.py` | `instructor_setup/` | your laptop | Copy AISB Workspace's event logs from the machines; write the daily report and the live board |
 | `gcp_vm_setup.sh` | `instructor_setup/` | each GCP VM, at boot | Everything a Day 2 VM needs; reports progress back to `deploy_gcp.py` |
 
 See [3.1-tokenization/setup/README.md](../3.1-tokenization/setup/README.md) for how the
@@ -420,3 +421,51 @@ the new one is ready.
 python instructor_setup/deploy_gcp.py delete --all   # every bootcamp VM, plus the network
 python instructor_setup/deploy_gcp.py status         # verify nothing is left
 ```
+
+## Telemetry: where participants get stuck
+
+AISB Workspace keeps an event log on every machine it runs on
+(`~/.local/state/aisb-workspace/events.jsonl`, per system user). It records runs with their
+test results and error types by exercise, edits, solutions and hints used, participants'
+prompts to the assistant and what its answers cost, and Python, assistant and Workspace
+failures. It does not record code, outputs or the terminal, and sends nothing anywhere: the
+event list is the Workspace repository's `docs/TELEMETRY.md`. A participant can turn it off
+with `telemetry = false` in `~/.config/aisb-workspace/config.toml`.
+
+`telemetry.py` copies the logs over SSH (only what is new since the last copy) and builds
+two pages. Everything goes to `~/aisb-telemetry/` (`--data` to change it), outside the
+repository, since the logs hold participants' prompts.
+
+```bash
+# During the day: copy every 3 minutes and keep the live board and today's report current.
+# Open ~/aisb-telemetry/live.html; it reloads itself every minute.
+python instructor_setup/telemetry.py live --gcp --ssh-key ~/.ssh/aisb_key     # Day 2 VMs
+python instructor_setup/telemetry.py live --runpod --ssh-key ~/.ssh/aisb_key  # RunPod pods
+
+# Or once, then a report for any day collected (or --all).
+python instructor_setup/telemetry.py collect --gcp --ssh-key ~/.ssh/aisb_key
+python instructor_setup/telemetry.py report --date 2026-12-14
+```
+
+`--host user@host[:port]` (repeatable) adds any other machine, such as the power-capture
+hosts; `--host local` reads this computer's own log.
+
+- **The live board** has one row per seat (a machine, user and repository), stuck seats
+  first: the exercise it is on, its active time there against the median of everyone who
+  worked on it, its last test result, and flags:
+  - red: the same test failing 3+ times in a row for 15+ minutes (with its assertion
+    message); Python down; the assistant or Workspace failing in the last 15 minutes;
+  - amber: twice the median time on the exercise, and over 20 minutes;
+  - grey: page open but nothing done for 30+ minutes.
+- **The daily report** has, per exercise: seats, median and 90th-percentile active
+  minutes, how many finished (a passing test), the tests that failed most with their
+  assertion messages, errors (missing modules by name), solutions viewed and applied,
+  hints opened, and every prompt to the assistant. Then a row per seat, and the problems of
+  the day with Workspace's tracebacks.
+
+Active time counts the pauses under 5 minutes between a seat's actions, so lectures and
+lunch are left out. Machines that could not be reached are listed at the bottom of both
+pages. The logs are written by participants' machines and are treated as untrusted: the
+pages escape everything taken from them.
+
+Tests: `python -m pytest instructor_setup/test_telemetry.py`.
