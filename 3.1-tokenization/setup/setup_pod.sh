@@ -49,6 +49,12 @@ PY
 # anyway so `set -e` above can never abort provisioning over a missing click.
 bash "$(dirname "$0")/../../aisb_utils/install_vscode_extensions.sh" || true
 
+# AISB Workspace, the browser interface for the labs (see WORKSPACE.md). Best
+# effort as well: the labs can be done without it, so a failure here (no access
+# to its repository, say) must not abort provisioning.
+bash "$(dirname "$0")/../../aisb_utils/install_workspace.sh" ||
+    echo "WARNING: AISB Workspace was not installed; see the messages above."
+
 echo ""
 echo "=== Pre-downloading models (this takes a few minutes) ==="
 

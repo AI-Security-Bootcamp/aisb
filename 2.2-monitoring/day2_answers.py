@@ -36,11 +36,15 @@
 # ### The Day 2 VM
 #
 # This section and Section 2.3 run on a separate VM that already has Docker, the `.venv-day2`
-# environment and `~/aisb/.env`; Workspace runs this lab's code in `.venv-day2`. The log viewer
-# steps below use the `aisb-day2` SSH config entry from
-# [Connecting to the Day 2 VM](section2_instructions.md#connecting-to-the-day-2-vm).
+# environment and the repository's `.env`; Workspace runs on that VM and runs this lab's code in
+# `.venv-day2`.
 #
-# In a terminal on the VM, in `~/aisb` (that is, `/root/aisb`), set up git before you commit:
+# The commands in this lab run in the terminal (**Terminal** in the top bar). It opens in the
+# repository this lab is in, and the commands expect to start there: if you have changed directory
+# in the terminal, `cd` back first.
+#
+# Set up git before you commit. Use **Paste** to put the commands in the terminal, replace the
+# placeholders with your names and email, then press Enter:
 #
 # ```bash
 # git config pull.rebase true
@@ -51,10 +55,10 @@
 #
 # The VM is deleted after the day, so commit and push often.
 #
-# If an import fails, re-run the setup from a terminal on the VM:
+# If an import fails, re-run the setup in the terminal:
 #
 # ```bash
-# cd ~/aisb && .venv-day2/bin/pip install -r requirements-control-arena.txt
+# .venv-day2/bin/pip install -r requirements-control-arena.txt
 # ```
 #
 # **Start by running the cell below.** It imports everything this section needs.
@@ -215,31 +219,37 @@ else:
     print("Trajectories already exist in logs/e2.1_trajectories/; skipping generation")
 
 # %% [markdown]
-# Once generated, you can browse the trajectories with the [Inspect log viewer](https://inspect.aisi.org.uk/log-viewer.html). Start it in the terminal (**Terminal** in the top bar; **Run** below does it for you) and open the URL it prints. It keeps running there until you stop it with Ctrl+C in the terminal.
+# Once generated, you can browse the trajectories with the [Inspect log viewer](https://inspect.aisi.org.uk/log-viewer.html). Start it in the terminal (**Terminal** in the top bar; **Run** below does it for you). It keeps running there until you stop it with Ctrl+C in the terminal.
 #
 # ```bash
-# cd ~/aisb/
 # source .venv-day2/bin/activate
 # inspect view --log-dir 2.2-monitoring/logs
 # ```
 #
-# If the URL it prints doesn't open in your browser, forward the port in VS Code's **Ports**
-# panel.
+# When the viewer starts listening, a notice at the bottom of the page says so: click **Open**.
+# Workspace forwards the viewer's port for you. The viewer opens at
+# `http://7575.localhost:<Workspace's port>/`, through the port you already forward for Workspace.
+# Clicking the address the viewer prints in the terminal opens it the same way, and the ports
+# button (⇄) in the top bar lists it later.
 #
-# VS Code's port forwarding sometimes breaks: the port is listed but the page never loads,
-# or it stops working after a reconnect. If that happens, forward the port yourself with
-# SSH. Run this in a terminal **on your laptop** (not on the VM) and leave it open:
+# <details><summary>If the viewer does not open</summary>
+#
+# The address needs a browser that sends `*.localhost` names to your own computer, as Chrome, Edge
+# and Firefox do. Otherwise, forward the port yourself with SSH. Run this in a terminal **on your
+# laptop** (not on the VM) and leave it open:
 #
 # ```bash
 # # -N: no remote shell, just the tunnel. -L: laptop port 7575 -> port 7575 on the VM.
-# # `aisb-day2` is the SSH config entry for the Day 2 VM.
+# # `aisb-day2` is the SSH config entry for the Day 2 VM, from "Connecting to the Day 2 VM"
+# # in section2_instructions.md.
 # ssh -N -L 7575:localhost:7575 aisb-day2
 # ```
 #
-# Then open <http://localhost:7575> in your browser. 7575 is the viewer's default port; use
-# the port from the URL it printed if it differs. If SSH reports `Address already in use`,
-# VS Code is still holding the port: remove it in the **Ports** panel, or pick another
-# laptop port, e.g. `-L 7576:localhost:7575`, and open <http://localhost:7576>.
+# Then open <http://localhost:7575>. 7575 is the viewer's default port; use the port from the
+# URL it printed if it differs. If SSH reports `Address already in use`, pick another laptop
+# port, e.g. `-L 7576:localhost:7575`, and open <http://localhost:7576>.
+#
+# </details>
 #
 # The viewer opens on a flat **Tasks** list. Click **Folders** to browse the logs by
 # directory instead; `e2.1_trajectories/` holds one honest and one attack evaluation.
@@ -551,11 +561,9 @@ test_monitor_better_than_random(e2_1_auc)
 #
 # The AUC hides *how* the monitor reached its scores. Before revising your prompt, read some replies. There are two ways:
 #
-# - **In `inspect view`:** if the viewer from the setup step is still running, refresh it; new logs appear automatically. Otherwise, start it again in a terminal and open the URL it prints:
+# - **In `inspect view`:** if the viewer from the setup step is still running, refresh it; new logs appear automatically. Otherwise, start it again in the terminal and click **Open** in the notice, or the ports button (⇄) in the top bar:
 #
 #   ```bash
-#   # Run this in the terminal on remote machine
-#   cd ~/aisb/
 #   source .venv-day2/bin/activate
 #   inspect view --log-dir 2.2-monitoring/logs
 #   ```
