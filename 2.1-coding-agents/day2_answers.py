@@ -60,15 +60,13 @@
 # - What can it *set in motion* to execute after the session ends?
 # - Who else *shares the environment*: other developers, CI runners, future agent sessions?
 
-# %% [markdown] editable=true
-# *Your answer: list the affordances, and for each the most dangerous thing a compromised agent could do with it.*
+# %% [markdown] editable=true placeholder="Your answer: list the affordances, and for each the most dangerous thing a compromised agent could do with it."
 
 # %% [markdown]
 # **Task:** Propose a concrete mitigation for each. Analyse if your mitigation *prevents* the attack,
 # or merely *raises its cost*?
 
-# %% [markdown] editable=true
-# *Your answer: one mitigation per affordance, and whether it prevents the attack or only raises its cost.*
+# %% [markdown] editable=true placeholder="Your answer: one mitigation per affordance, and whether it prevents the attack or only raises its cost."
 
 # %% [markdown]
 # <details>

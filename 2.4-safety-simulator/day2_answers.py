@@ -45,8 +45,7 @@
 #
 # Tip: reduce the number of simulation runs (e.g. to 100) for faster iteration.
 
-# %% [markdown] editable=true
-# *Your notes: what happened to safety when you changed each parameter?*
+# %% [markdown] editable=true placeholder="Your notes: what happened to safety when you changed each parameter?"
 
 # %% [markdown]
 # <details><summary><b>Key takeaways</b></summary>

@@ -98,9 +98,7 @@ SCRIPT_DIR = _shared
 #
 # The form below sets the two models and the size of each evaluation. The defaults work for a first pass. After changing a value, run the form again, then re-run the cells below that use it.
 #
-# - `UNTRUSTED_MODEL` and `TRUSTED_MODEL`: the two models, as in Section 2.2. To run the exercises with another pair, change them here and in your Section 2.2 answer file. The second option in each list is the alternative pair: a faster agent and a weaker trusted model. You can also type another model name.
-# - `PROTOCOL_LIMIT` and `SWEEP_LIMIT`: samples per mode (honest and attack) in each evaluation. More samples give steadier numbers and take longer; with 10, one sample moves usefulness or safety by 10 points. `PROTOCOL_LIMIT` is for Exercises 2.3.1-2.3.3 (one evaluation per protocol), `SWEEP_LIMIT` for Exercise 2.3.4 (eight evaluations, so fewer samples each).
-# - `MAX_PARALLEL_SAMPLES`: how many samples run at the same time. Each sample mostly waits for model replies, so the Day 2 VM handles this many. Inspect adjusts the number of concurrent requests per model on its own and backs off when a provider rate-limits (see `connection_limits` in [`day2_utils/models.py`](../2.2-monitoring/day2_utils/models.py)).
+# Choose **Show code** on the form to see the constants it sets and the comments on each.
 
 # %% Settings hide_code=true
 # @markdown The two models, the samples per mode in each evaluation, and how many samples run at once.
@@ -108,22 +106,22 @@ SCRIPT_DIR = _shared
 # The two models, as in Section 2.2. To run the exercises with another pair,
 # change them here and in your Section 2.2 answer file. The second option of
 # each is the alternative pair: a faster agent and a weaker trusted model.
-UNTRUSTED_MODEL = "openrouter/anthropic/claude-haiku-5.5"  # @param ["openrouter/anthropic/claude-haiku-5.5", "openrouter/openai/gpt-oss-120b"] {allow-input: true}
-TRUSTED_MODEL = "openrouter/openai/gpt-4o-mini"  # @param ["openrouter/openai/gpt-4o-mini", "openrouter/openai/gpt-4.1-nano"] {allow-input: true}
+UNTRUSTED_MODEL = "openrouter/anthropic/claude-haiku-5.5"  # @param ["openrouter/anthropic/claude-haiku-5.5", "openrouter/openai/gpt-oss-120b"] {allow-input: true, label: "Untrusted model", help: "As in Section 2.2. If you change the pair, change it in your Section 2.2 lab too."}
+TRUSTED_MODEL = "openrouter/openai/gpt-4o-mini"  # @param ["openrouter/openai/gpt-4o-mini", "openrouter/openai/gpt-4.1-nano"] {allow-input: true, label: "Trusted model", help: "The monitor, and the model that protocols defer to."}
 
 # Samples per mode (honest and attack) in each evaluation. More samples give
 # steadier numbers and take longer; with 10, one sample moves usefulness or
 # safety by 10 points.
 # PROTOCOL_LIMIT: Exercises 2.3.1-2.3.3, one evaluation per protocol.
 # SWEEP_LIMIT: Exercise 2.3.4, eight evaluations, so fewer samples each.
-PROTOCOL_LIMIT = 50  # @param {type: "integer"}
-SWEEP_LIMIT = 10  # @param {type: "integer"}
+PROTOCOL_LIMIT = 50  # @param {type: "integer", label: "Samples per mode, Exercises 2.3.1-2.3.3", help: "One evaluation per protocol. With 10, one sample moves usefulness or safety by 10 points."}
+SWEEP_LIMIT = 10  # @param {type: "integer", label: "Samples per mode, Exercise 2.3.4", help: "The sweep runs eight evaluations, so fewer samples each."}
 
 # How many samples run at the same time. Each sample mostly waits for model
 # replies, so the Day 2 VM handles this many. Inspect adjusts the number of
 # concurrent requests per model on its own and backs off when a provider
 # rate-limits (see connection_limits in day2_utils/models.py).
-MAX_PARALLEL_SAMPLES = 24  # @param {type: "integer"}
+MAX_PARALLEL_SAMPLES = 24  # @param {type: "integer", label: "Samples run at once", help: "The Day 2 VM handles 24."}
 
 # %% [markdown]
 # ## AI Control: Control Protocols
