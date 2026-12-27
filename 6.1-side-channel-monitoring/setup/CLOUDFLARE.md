@@ -1,5 +1,8 @@
 # Backup SSH access through Cloudflare
 
+This page was written for two earlier servers, `amodo-gigabyte-3` and `amodo-gigabyte-5`, which
+are no longer used. To connect to the current one, see [SSH Configuration](../README.md#ssh-configuration).
+
 | Public hostname | Instrument host | Probe |
 | --- | --- | --- |
 | `gpu3.aisb.dev` | `amodo-gigabyte-3` | RCP120XS, 50 mV/A |

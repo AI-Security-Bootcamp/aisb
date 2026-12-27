@@ -1,5 +1,8 @@
 # Instrument-host setup and validation
 
+This page was written for two earlier servers, `amodo-gigabyte-3` and `amodo-gigabyte-5`, which
+are no longer used. To connect to the current one, see [SSH Configuration](../README.md#ssh-configuration).
+
 This operator setup supports the section's observable engineering outcomes:
 submit an exclusive GPU/scope job, obtain unclipped ADC samples, retain the actual
 probe scale, and associate activity with CUDA execution. It is provided

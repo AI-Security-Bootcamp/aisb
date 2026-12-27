@@ -1,5 +1,8 @@
 # Public SSH through Tailscale Funnel
 
+This page was written for two earlier servers, `amodo-gigabyte-3` and `amodo-gigabyte-5`, which
+are no longer used. To connect to the current one, see [SSH Configuration](../README.md#ssh-configuration).
+
 Status on October 8, 2026: **public SSH and viewer forwarding verified on both
 hosts**. Both GPU hosts persistently forward TLS port 443 to their local SSH
 server. Tests connected to public Funnel relay addresses, with TLS certificate
