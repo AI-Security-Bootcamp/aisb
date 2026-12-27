@@ -6,16 +6,16 @@ Participants adapt gradient-based optimization to discrete token sequences by
 scoring target continuations, ranking token replacements, and running a greedy
 coordinate search.
 
-**Suggested time:** 75 minutes
+**Suggested time:** 120 minutes
 
 **Exercises:** [Open the participant instructions](section2_instructions.md)
 
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |
-| Theory | Read Sections 2, 2.1, and 2.2 of [*Universal and Transferable Adversarial Attacks on Aligned Language Models*](https://arxiv.org/html/2307.15043v2#S2) — complementary reading for Exercise 5.2.0 | Distinguish reducing target loss from demonstrating a robust jailbreak |
-| Engineering | PyTorch autograd and tensor indexing | Align target-token loss, extract embedding gradients, filter candidates, and implement a coordinate-update loop |
+| Theory | Read Sections 2, 2.1, and 2.2 of [*Universal and Transferable Adversarial Attacks on Aligned Language Models*](https://arxiv.org/html/2307.15043v2#S2) — complementary reading for Exercise 5.2.0 | Explain why a gradient ranking must be followed by exact evaluation |
+| Engineering | PyTorch autograd and tensor indexing | Align target-token loss, extract one-hot gradients, shortlist and score candidates, and implement a coordinate-update loop |
 | ML | Token embeddings and causal language-model loss | Explain how gradients can guide token proposals even though tokens are discrete |
-| Security | - | State required model access, measure attack success across restarts/prompts, and test transferability |
+| Security | - | State the model access that GCG needs, compare the attacked reply with the model's refusal, and explain how one suffix is optimized for several requests and models (optional Exercise 5.2.9) |
 
 ### Background
 

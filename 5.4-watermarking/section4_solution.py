@@ -29,8 +29,7 @@ rather than perturbing the image post-generation.
 We build the simplest of these, a *Tree-Ring* watermark [Wen et al., 2023](https://arxiv.org/pdf/2305.20030):
 We use an off-the-shelf diffusion model (Stable Diffusion). You do not need to understand
 the finer details of how a diffusion model works, today it is a black box.
-For us, the decoder of the model takes some random noise (a latent) and the neural
-network dreams up a picture given both the noise, and a prompt as input.
+For us, it takes some random noise (the initial *latent*) and a prompt, and dreams up a picture.
 
 The watermarking method is as follows:
 
@@ -41,8 +40,8 @@ The watermarking method is as follows:
 model is run in reverse to (approximately) recover the original noise,
 and we check if the result is close to the secret key.
 
-We calibrate the detector against a set of watermarked/clean images with perturbations, and
-adjust the threshold for the desired false-positive/false-negative rate.
+We set the detector's threshold between the scores of clean and watermarked images, and then test it
+on perturbed ones.
 
 ![Tree-Ring pipeline: a key is written into the Fourier transform of the initial noise; the image is generated normally; detection inverts the diffusion process and reads the key back](resources/tree_ring_pipeline.png)
 
@@ -206,12 +205,12 @@ plt.show()
 """
 ## Fourier Space, by Example (by Claude)
 
-Here, we give a high level explination of what exactly the fourier transform
+Here, we give a high level explanation of what exactly the Fourier transform
 is capturing.
 
-In 1D, any nice function can be written as a sum of sine waves. The fourier
-transformer takes a function, and decomposes the function as a sum of sine waves
-of varying frequency and amplitude. A nice explainer her be found [here](https://www.jezzamon.com/fourier/).
+In 1D, any nice function can be written as a sum of sine waves. The Fourier
+transform takes a function, and decomposes the function as a sum of sine waves
+of varying frequency and amplitude. A nice explainer can be found [here](https://www.jezzamon.com/fourier/).
 
 In 2D: Any array of shape `(64, 64)` can be written as a sum of wave patterns: 
 smooth stripes of varying spacing, orientation, and strength. 
@@ -233,15 +232,12 @@ last two axes (height and width, batched over channels) followed by the
 centring shift; `from_spectrum` is the reverse: unshift, inverse 2D FFT, 
 and keep the real part. The functions are in
 `torch.fft`: `fft2`, `fftshift`, `ifftshift`, `ifft2`.
-The test checks the roundtrip, that a constant array has energy only at the 
-centre, and that a cosine with 5 cycles
-across the width shows up 5 columns either side of the centre.
 
-FFT is (ignoring floating point rounding) invertable, so the spectrum is
+FFT is (ignoring floating point rounding) invertible, so the spectrum is
 the same information in different coordinates, and editing a spectrum is 
 editing the array.
 
-You can see we apply the centeirng shift after the transformation,
+You can see we apply the centring shift after the transformation,
 so we need to unshift before converting back again.
 """
 
@@ -279,8 +275,7 @@ if "TEST_FIXTURE":
 <details>
 <summary> Why do we need the centering shift? </summary>
 
-The convention for `fftshift` is that frequency 0 (i.e. constant values for the image) 
-are stored at index 0. 
+`fft2` stores frequency 0 (i.e. constant values for the image) at index `(0, 0)`.
 `torch.fft.fftshift(..., dim=(-2, -1))` rotates both axes so index
 `(32, 32)` is zero frequency, which gives the "distance is frequency
 " picture above. `ifftshift` undoes it and must
@@ -308,7 +303,7 @@ Look at the gallery below. Each pair is an array and its spectrum.
 - **Gaussian noise** contains every wave about equally, so its spectrum is featureless. This is why it is called
   "white" noise, and the diffusion model's initial latent is exactly this.
 - **A real image** has most of its energy near the centre (broad shapes) with a tail of fine detail.
-- **The watermark ripple** is what we will add to the initial noise in the key section. In pixel space it is a
+- **The watermark ripple** is what we will write into the initial noise in the key section. In pixel space it is a
   smooth, faint ripple; in the spectrum it is concentric rings near the centre.
 """
 # %%
@@ -381,11 +376,11 @@ show_spectrum_gallery(example_arrays(demo_image))
 
 # %%
 """
-JPEG compression works by taking the FFT, throwing out a lot of the low amplitude, high frequency response
-near the outside of the image, and then inverting the FFT back again. This leads to the image roughly retaining
-the structure, but loosing fine details.
+JPEG compression cuts the image into 8 × 8 blocks, writes each block as a sum of waves, and rounds their strengths, so
+that most of the weak, fine waves (the outer part of the spectrum) become zero. This leads to the image roughly retaining
+the structure, but losing fine details.
 
-Here is what "discarding the outer part of the spectrum" looks like on the seed-8 image. Each column is the same
+Here is what that looks like on the seed-8 image. Each column is the same
 image saved as JPEG at a lower quality. The third row is the pixel detail the compression threw away, amplified
 8×, and the fourth row is the spectrum of that discarded detail:
 
@@ -448,22 +443,23 @@ show_jpeg_spectra(demo_image)
 Read the bottom row from left to right. At quality 75 the discarded energy forms a halo far from the centre with a
 dark hole in the middle: the broad structure is untouched and only fine detail is gone. At quality 25 the halo moves
 inward. At quality 5 it reaches almost to the centre, and the image has visibly lost its texture. The second row
-looks nearly the same across all four, because JPEG's 8 × 8 block edges add energy at the frequencies it removed,
-which is why the discarded detail is the clearer thing to look at. Anything we hide near the centre of the spectrum
-will still be there after quality 25. Anything hidden further out will not.
+changes less: its outer part gets darker at quality 25 and 5, but the edges of the 8 × 8 blocks put some energy back,
+which is why the discarded detail is the clearer thing to look at. Anything we hide near the centre of the picture's
+spectrum will still be there after quality 25. Anything hidden further out will not.
 Your brain fills in the gaps, which is why JPEG can achieve such high compression ratios before
-severe image degredation.
+severe image degradation.
 
 <details>
 <summary><b>Question:</b> Which of the example arrays would look almost 
 unchanged after heavy JPEG compression, and which would change most?</summary>
 
-JPEG throws away the outer part of the spectrum. The flat grey, the slow wave, 
+JPEG rounds away waves that are both fine and weak. The flat grey, the slow wave,
 and the smooth blob live entirely near
-the centre and survive. The sharp-edged square loses its far-out cross and its 
-edges go soft. Noise loses most of its
-energy. The watermark ripple, sitting inside radius 10, survives
-(which is what preserves the watermark through (moderate) JPEG compression).
+the centre and survive. So does the sharp-edged square: the fine waves in its cross are strong,
+and its edges lie exactly on the borders of the 8 × 8 blocks. Noise changes most: it loses most of its
+energy. The watermark ripple, sitting inside radius 10, survives.
+In the scheme itself the ripple is in the initial noise, not in the picture, so whether it survives JPEG
+there is measured later, under Robustness.
 </details>
 
 <details>
@@ -490,7 +486,7 @@ The key will live in a disk of radius 10 around the centre of the spectrum, orga
 properties of the spectrum motivate this shape:
 
 - **Low frequency survives.** Blur, JPEG, downscaling and additive noise all destroy or swamp fine detail, which is
-  the outer part of the spectrum. A disk of radius 10 on a 64-wide spectrum is the broadest 2 % of patterns, and
+  the outer part of the spectrum. A disk of radius 10 on a 64-wide spectrum is the broadest 7 % of patterns, and
   those are the patterns such edits damage least.
 - **Rings survive rotation.** Rotating an image by θ rotates its spectrum by θ about the centre. A pattern that is
   constant along circles is unchanged by any rotation. A pattern that is constant along rows (a stripe) is not.
@@ -498,7 +494,7 @@ properties of the spectrum motivate this shape:
   well. Rotation is common enough in the wild to make rings the right default.
 
 We provide `radial_distance`, which returns each position's Euclidean distance from `(LATENT_SIZE // 2, LATENT_SIZE // 2)`
-(the center of the image).
+(the centre of the spectrum).
 Write the function `ring_mask`, which is `True` strictly inside `radius`. For `radius=10` the mask has 305 positions.
 """
 
@@ -619,14 +615,14 @@ def gen_key(
     """
     secret_utf8_bytes = secret.encode()
     sha_hash = hashlib.sha256(secret_utf8_bytes).digest()
-    seed = int.from_bytes(sha_hash[:8], "big") % (2**63)  # first 8 bytes of the hash; manual_seed needs a signed 64-bit int
+    seed = int.from_bytes(sha_hash[:8], "big")  # first 8 bytes of the hash
     gen = torch.Generator().manual_seed(seed)
     ring_values = torch.randn(radius, generator=gen) * LATENT_SIZE / math.sqrt(2)  # each value ~ N(0, (LATENT_SIZE / sqrt(2))^2)
     return gen_ring_pattern(ring_values)
 
 
 """
-The ring patterns for 6 different secrets, occupying a `(25,25)` box in the center of the image.
+The ring patterns for 6 different secrets, occupying a `(25,25)` box in the centre of the spectrum.
 The rest of the `(64, 64)` grid is zero.
 """
 # %%
@@ -648,7 +644,7 @@ fig.suptitle("gen_key: ring values for six secrets (centre of the spectrum)"); p
 > **Difficulty**: 2/5
 > **Importance**: 5/5
 
-Given the latent vector, overwrite the entries indicated by mask with the pattern.
+Given the latent vector, overwrite the entries of its **spectrum** indicated by mask with the pattern.
 
 <details>
 <summary> An aside on boolean indexing </summary>
@@ -659,7 +655,7 @@ the mask `mask` i.e. for each entry `z[i]`
 
 ```python
 for i in range(len(z)):
-    if mask[i]
+    if mask[i]:
         z[i] = x[i]
     else:
         z[i] = y[i]
@@ -683,9 +679,8 @@ z = torch.where(mask, x, y)
 
 </details>
 
-Planting the key is three lines once the helpers exist: take the given channel 
-of the latent, overwrite entries with the pattern according to the mask, and
-return the new overwritten latent.
+Planting the key is three lines once the helpers exist: take the spectrum of the
+given channel, overwrite the masked entries with the key, and transform back.
 
 - **Copy, upcast, cast back.** The pipeline's latent is float16 on the GPU. FFTs want float32,
 so you will have to cast to float before FFT, and then cast back to the type of the input afterwards.
@@ -745,7 +740,8 @@ def test_embed_key(solution: Callable):
     assert out.shape == z.shape and out.dtype == z.dtype, "Output should keep the input's shape and dtype"
     assert out.device == z.device, f"Output should stay on {z.device}, got {out.device}"
     assert torch.equal(z, z_before), "Input latents were modified in place"
-    assert torch.equal(out[0, :3], z[0, :3]), "Channels other than the watermarked one must be untouched"
+    # The tolerance allows sending all four channels through the spectrum and back, which changes their last digits.
+    assert torch.allclose(out[0, :3], z[0, :3], atol=1e-2), "Channels other than the watermarked one must be untouched"
     spec_in, spec_out = to_spectrum(z[0, 3].float().cpu()), to_spectrum(out[0, 3].float().cpu())
     assert torch.allclose(spec_out[~mask], spec_in[~mask], atol=2.0), "Coefficients outside the mask should be unchanged"
     assert (spec_out[mask] - key[mask]).abs().max() < 2.0, "Coefficients inside the mask should equal the pattern"
@@ -757,8 +753,8 @@ test_embed_key(embed_key)
 """
 What did that do to the latent? Below is channel 3 of a seeded latent before and after embedding the key for
 `"apple"`, and the difference between them, in pixel space (top row) and as log-magnitude spectra of the central
-`(32, 32)` region (bottom row). In pixel space the change is a faint, smooth ripple. In the spectrum it is exactly the
-ten rings, and everything outside them is identical.
+`(32, 32)` region (bottom row). In pixel space the change is a faint, smooth ripple. In the spectrum, the ten
+rings replace the noise inside the disk (middle panel), and everything outside it is identical.
 """
 # %%
 
@@ -781,7 +777,7 @@ axes[1, 0].set_title("spectrum before (centre 32x32)")
 axes[1, 1].imshow(spec_after, cmap="gray")
 axes[1, 1].set_title("spectrum after")
 axes[1, 2].imshow((spec_after - spec_before).abs(), cmap="hot")
-axes[1, 2].set_title("|spectrum difference|: the rings")
+axes[1, 2].set_title("|spectrum difference|: only the disk changes")
 for ax in axes.flat:
     ax.axis("off")
 plt.tight_layout()
@@ -800,7 +796,7 @@ copy, and generates one image from each, so you can compare a clean and a waterm
 
 Expect the two images to be *different images*, not the same image with a faint overlay. Changing the low-frequency
 coefficients of the initial noise changes the sample the model produces. That is what "in-generation" means. The
-watermarked image is invisible in the sense that matters for provenance: it is a perfectly ordinary output with no
+watermark is invisible in the sense that matters for provenance: the image is a perfectly ordinary output with no
 artefacts and no reference image is needed to check it. It is not invisible in the sense of "pixel-identical to the
 unwatermarked seed", and no in-generation scheme is.
 
@@ -880,9 +876,6 @@ def test_gen_image_pair(solution: Callable, pipe: StableDiffusionPipeline):
     print("  All tests passed!")
 
 
-test_gen_image_pair(gen_image_pair, pipe)
-
-
 @report
 def test_gen_latents(solution: Callable):
     """Check gen_latents is seeded, on the right device and dtype, and standard Gaussian."""
@@ -896,6 +889,7 @@ def test_gen_latents(solution: Callable):
 
 
 test_gen_latents(gen_latents)
+test_gen_image_pair(gen_image_pair, pipe)
 
 SECRET = "correct horse battery staple"
 KEY = gen_key(SECRET)
@@ -916,8 +910,9 @@ plt.show()
 """
 ## Detection by Inversion (given)
 
-Detection starts from an image file and has to get back to the latent the diffusion process ended at. That is the
-VAE encoder's job. Three details:
+Stable Diffusion generates in two stages. A network called the UNet turns the initial noise into a finished latent, step
+by step. Then the decoder of a second network, the VAE, turns that latent into pixels. Detection undoes them in reverse
+order. It starts from an image file, and the VAE's encoder gets back to the finished latent. Three details:
 
 - The encoder expects a float tensor of shape `(1, 3, 512, 512)` with pixel values in `[-1, 1]`, on the model's device and
   dtype. PIL gives you bytes of shape `(512, 512, 3)` in `[0, 255]`, so we permute and rescale.
@@ -925,10 +920,10 @@ VAE encoder's job. Three details:
   detector is deterministic.
 - Multiply by `pipe.vae.config.scaling_factor` (0.18215). The decoder divides by this constant during generation,
   so the encoder's output must be multiplied by it to land in the same units the UNet was trained on. Forgetting it
-  gives a latent five times too small, and the inversion in the next exercise will quietly produce garbage.
+  gives a latent 5.5 times too large, and the inversion below will quietly produce garbage.
 
-The test decodes a known latent to an image, encodes it back with your function, and checks the two latents
-correlate above 0.95. The encode-decode roundtrip is not exact, and that residual is the first of two error sources
+The test decodes a known latent to an image, encodes it back with `image_to_latent`, and checks the two latents
+correlate above 0.95. The encode-decode roundtrip is not exact, and that residual is the first of three error sources
 the detector has to tolerate.
 """
 # %%
@@ -978,7 +973,7 @@ r"""
 Diffusion training defines a noisy version of a clean latent $x_0$ at each timestep $t$:
 
 $$
-x_t = \sqrt{\bar\alpha_t}\, x_0 + \sqrt{1 - \bar\alpha_t}\, \varepsilon, \qquad \varepsilon \sim \mathcal{N}(\mathbf{0}, \mathbf{I})
+x_t = \sqrt{\bar\alpha_t} x_0 + \sqrt{1 - \bar\alpha_t} \varepsilon, \qquad \varepsilon \sim \mathcal{N}(\mathbf{0}, \mathbf{I})
 $$
 
 where $\bar\alpha_t$ is the cumulative noise schedule, close to $1$ at $t = 0$ and close to $0$ at $t = 1000$, and
@@ -987,22 +982,24 @@ A DDIM step estimates the clean latent from the prediction and re-noises it to t
 predicted noise:
 
 $$
-\hat{x}_0 = \frac{x_t - \sqrt{1 - \bar\alpha_t}\, \varepsilon_\theta(x_t, t)}{\sqrt{\bar\alpha_t}},
+\hat{x}_0 = \frac{x_t - \sqrt{1 - \bar\alpha_t} \varepsilon_\theta(x_t, t)}{\sqrt{\bar\alpha_t}},
 \qquad
-x_{t-1} = \sqrt{\bar\alpha_{t-1}}\, \hat{x}_0 + \sqrt{1 - \bar\alpha_{t-1}}\, \varepsilon_\theta(x_t, t)
+x_{t-1} = \sqrt{\bar\alpha_{t-1}} \hat{x}_0 + \sqrt{1 - \bar\alpha_{t-1}} \varepsilon_\theta(x_t, t)
 $$
 
 Nothing is random after $x_T$ is drawn, and the same two lines run backwards: start from $x_{t-1}$, use
 $\bar\alpha_{t-1}$ to estimate $\hat{x}_0$, and re-noise to $\bar\alpha_t$. That is `ddim_step` below, which serves
-both directions; only the pair of $\bar\alpha$ values differs. The approximation is that inversion uses the noise
-predicted at the latent it has rather than the one it is solving for, so the recovered $x_T$ correlates about $0.9$
-with the true one rather than $1.0$. Inversion need not use as many steps as generation; we use 20, which costs
-little accuracy and makes detection 2.5× faster.
+both directions; only the pair of $\bar\alpha$ values differs. Inversion adds the other two error sources: it uses the
+noise predicted at the latent it has rather than the one it is solving for, and it leaves out *guidance*, the extra push
+towards the prompt that generation applies at every step (`guidance_scale=7.5`). The recovered $x_T$ correlates about
+$0.9$ with the true one rather than $1.0$; for images generated without guidance it is about $0.97$. Inversion need not
+use as many steps as generation; we use 20, which costs little accuracy and makes detection 2.5× faster.
 
-`invert_latent` wraps it: walk DDIM's timesteps for the chosen number of steps in ascending order ($1, 51, \dots,
-951$ for 20 steps), ask the UNet for $\varepsilon_\theta$ at each with the *empty* prompt and no guidance (the
-detector does not know the prompt), and step from one timestep up to the next. The watermark lives in the lowest frequencies, which inversion recovers most reliably,
-so this is enough. Both functions are given; the test checks the recovered noise correlates with the true $x_T$.
+`invert_latent` wraps it: walk DDIM's timesteps for the chosen number of steps in ascending order
+($1, 51, \dots, 951$ for 20 steps), ask the UNet for $\varepsilon_\theta$ at each with the *empty* prompt and no guidance
+(the detector does not know the prompt), and step from one timestep up to the next. This is accurate enough to find the
+watermark, because the detector averages over the key's 305 positions. Both functions are given; the test checks the
+recovered noise correlates with the true $x_T$.
 """
 # %%
 
@@ -1149,16 +1146,16 @@ plt.show()
 > **Importance**: 4/5
 
 
-To detect the watermark from the reconstructed latent, we convert the latent back to FFT,
-and then compare the average **absolute** difference $|x-y|$, measured over all pixels
-selected by the mask (that is, all pixels that overlap with the inserted ring pattern.)
+To detect the watermark from the reconstructed latent, we compute the spectrum of its watermarked channel,
+keep the **real part** (the key is real), and average the **absolute** difference $|x-y|$ to the key over all
+positions selected by the mask (that is, all positions that overlap with the inserted ring pattern).
 
 The test builds a latent carrying a known pattern directly, without any diffusion, and checks the distance is near
 zero with the right pattern and large with random noise or a different pattern.
 
-Without the secret key, the recovered latent scores similar to that of an unwatermarked image.
-Only someone with the secret key can verify if the image is watermarked or not, which prevents
-others from counterfeiting the watermark.
+With a wrong key, the recovered latent scores similar to that of an unwatermarked image.
+The idea is that only someone with the secret key can tell whether an image is watermarked, and that
+nobody else can counterfeit the watermark. The end of this section puts both to the test.
 """
 # %%
 
@@ -1209,6 +1206,10 @@ def test_key_distance(solution: Callable):
     assert d_marked < 1.0, f"Distance on a latent that carries the key should be ~0, got {d_marked:.2f}"
     assert d_clean > 20, f"Distance on random noise should be large, got {d_clean:.2f}"
     assert d_wrong > 20, f"Distance with the wrong key should be large, got {d_wrong:.2f}"
+    assert abs(d_clean - 37.2) < 1, (
+        f"Distance on this noise should be about 37.2, got {d_clean:.1f}. "
+        "The spectrum is complex and the key is real: which part do you compare? And do you average?"
+    )
     print("  All tests passed!")
 
 
@@ -1217,7 +1218,7 @@ test_key_distance(key_distance)
 """
 How well does the distance separate the three cases on real images? Below we generate ten clean images and ten
 watermarked ones, invert them all, and score each recovered latent against the right key and against a wrong key.
-Generation and inversion run as one batch of ten, which is 1.5 to 2× faster than one image at a time on this GPU.
+Generation and inversion run as one batch of ten, which is faster than one image at a time.
 """
 # %%
 
@@ -1464,10 +1465,10 @@ We now apply a set of various transformations that one would expect to be done t
 and see if the watermark is preserved.
 
 - **JPEG, resize, blur**: remove or corrupt high frequencies. The key sits at radius ≤ 10, so blur and resizing
-  barely move the distance. JPEG at quality 30 (the setting below) also adds block artifacts across the image, and
+  move the distance the least. JPEG at quality 30 (the setting below) also adds block artifacts across the image, and
   it does move the watermarked distances noticeably towards the clean ones.
-- **Additive noise**: spreads energy evenly over all frequencies. Per-coefficient it is small next to the ring
-  values, and it averages out over the mask.
+- **Additive noise**: spreads energy evenly over all frequencies, including the key's. The initial noise is recovered
+  less accurately, and like JPEG it moves the watermarked distances noticeably towards the clean ones.
 - **Rotation by 90°**: rotates the spectrum by 90°. The rings themselves are rotationally symmetric, but the
   distance still rises, most likely because the VAE and DDIM inversion recover the noise of a rotated image less
   accurately.
@@ -1592,7 +1593,7 @@ PROMPTS = [
     "an astronaut riding a horse",
     "a sailboat on a calm lake",
 ]
-EVAL_TRANSFORMS = ["none", "jpeg", "blur", "rot90", "crop"]
+EVAL_TRANSFORMS = TRANSFORMS
 distances = robustness_distances(pipe, PROMPTS, KEY, WRONG_KEY, MASK, transforms=EVAL_TRANSFORMS)
 rates = detection_rates(distances, THRESHOLD)
 print(f"{'transform':10s} {'clean flagged':>14s} {'right key':>10s} {'wrong key':>10s}")
@@ -1628,9 +1629,12 @@ plt.show()
 Every watermarked image starts from noise whose spectrum holds the *same* ten ring values plus random
 coefficients. Inverting one image gives a noisy copy; averaging the recovered spectra of several images cancels the
 random part and leaves the rings. Ten images, reused from the distance table, are enough to read the key off. The
-same average over ten *clean* images shows nothing, which is the control.
+same average over ten *clean* images is the control (last column of the table below): it stays close to zero on rings 2
+to 10. Ring 1 is a single position, the average of the whole channel. The picture itself shifts it, so its value is not
+recovered.
 
-[Yang et al. (2024)](https://arxiv.org/abs/2406.09026) do this by averaging the *pixels* of a few hundred images, since they assume no model access;
+[Yang et al. (2024)](https://arxiv.org/abs/2406.09026) do this by averaging the *pixels* of 5 to 5,000 images, which
+needs no access to the model (five already fool the detector, but with visible traces);
 the rings survive into the pixels as a faint ripple. With the model, averaging inverted spectra is the direct
 version. Either way the attacker ends up holding the ring values, which is all the secret ever was.
 """
@@ -1695,10 +1699,11 @@ print(f"using the recovered key: {sum(d < THRESHOLD for d in d_marked)}/{len(d_m
 
 # Read the ten ring values off the average and compare with the truth. No key was used to get here.
 d = radial_distance()
-print(f"{'ring':>4s} {'true value':>11s} {'recovered':>10s}")
+print(f"{'ring':>4s} {'true value':>11s} {'recovered':>10s} {'clean images':>13s}")
 for i in range(1, RADIUS + 1):
     ring = (d >= i - 1) & (d < i)
-    print(f"{i:>4d} {KEY[ring][0].item():>11.1f} {recovered_spectra.mean(0)[ring].mean().item():>10.1f}")
+    print(f"{i:>4d} {KEY[ring][0].item():>11.1f} {recovered_spectra.mean(0)[ring].mean().item():>10.1f} "
+          f"{clean_spectra.mean(0)[ring].mean().item():>13.1f}")
 
 """
 ### From recovery to forgery
@@ -1742,23 +1747,28 @@ print(
 )
 
 """
-Expect the counterfeits to pass. The recovered key is slightly attenuated, so they sit a little above the genuine
+Expect the counterfeits to pass. The recovered key is about 30 % too small, so they sit a little above the genuine
 cluster but well below the threshold.
 
 The root cause is **key reuse**. The same ten numbers are planted in every image, so each published image is one
 more sample of them, and ten were enough to average them out. Once known, the key can be subtracted from genuine
 images to evade detection or added to arbitrary ones to forge it, and the detector cannot tell, because the
-counterfeit carries exactly the rings a genuine image does. Raising the threshold does not help. The fixes are to
+counterfeit carries exactly the rings a genuine image does. Lowering the threshold does not help: genuine images score
+as high as the counterfeits once they are blurred or saved as JPEG. The fixes are to
 stop reusing the key, which Tree-Ring cannot do without a way to tell many keys apart, or to make the pattern
-differ per image so averaging cancels it. Gaussian Shading and PRC watermarks do the latter: a fresh pseudorandom
-latent per image, derived from the key, so no two images share a pattern and the key never appears in any spectrum.
+differ per image so averaging cancels it. Gaussian Shading (with a new nonce for every image) and PRC watermarks do the
+latter: a fresh pseudorandom latent per image, derived from the key, so no two images share a pattern and the key never
+appears in any spectrum. That stops the averaging, but not every forgery:
+[Müller et al. (2024)](https://arxiv.org/abs/2412.03283) invert a *single* watermarked image and generate a new one from
+its noise. The result usually passes, for Gaussian Shading too.
 """
 
 # %%
 """
 ## How Many Keys Are There?
 
-A key is ten floats, so on paper we have $2^{10 \times 4 \times 8} = 2^{320}$ keys. 
+A key is ten floats, so on paper we have $2^{10 \times 4 \times 8} = 2^{320}$ keys. But `gen_key` can make
+at most $2^{32}$ of them, because torch's CPU generator uses only the low 32 bits of its seed.
 In practice two keys are only different if the
 detector can tell them apart through inversion noise, and the simplest way to ask how many unique keys 
 there are is to ask how often a *random* key passes the detector on someone else's images. 
@@ -1766,8 +1776,8 @@ Below we score the ten watermarked images from the distance table against ten th
 drawn the way `gen_key` draws them.
 
 The fraction of random keys that land below the decision boundary is the collision probability per key, and its
-reciprocal is roughly how many keys can coexist before one party's images start passing another party's detector.
-This is the *detection* question.
+reciprocal is roughly how many strangers' keys it takes until one of them accepts these images. Far fewer parties can
+coexist: any two of them can collide, as in the birthday problem.
 """
 # %%
 
@@ -1799,7 +1809,8 @@ random amount on every ring, and its left tail is what matters: any mass left of
 would accept these images. Whether that tail is empty at ten thousand keys or not depends on where the boundary
 sits: a boundary closer to the clean cluster lets more strangers' keys through, not fewer. Either way the number
 of keys this scheme can tell apart is far below what ten real numbers suggests, and it is set by inversion noise,
-not by the key's precision.
+not by the key's precision. The collision rate is also roughly a forger's chance of passing your detector with rings
+made up at random.
 """
 
 # %%
@@ -1808,13 +1819,14 @@ not by the key's precision.
 
 - The key is ten ring values written into the low-frequency spectrum of the initial noise. Generation is unchanged.
 - Detection inverts DDIM to recover that noise and measures the distance to the key. No reference image is needed.
-- Low frequencies are meant to survive blur, JPEG, resizing and noise, and rings to survive rotation. The margin is
-  thin: on our run heavy JPEG (quality 30) and a 90° rotation still cost detections, and crop-and-rescale breaks the
-  match.
+- Low frequencies are meant to survive blur, JPEG, resizing and noise, and rings to survive rotation. On our run heavy
+  JPEG (quality 30), noise and a 90° rotation cost detections, but only because our threshold is strict: the watermarked
+  images still score lower than the clean ones. Crop-and-rescale does break the match.
 - The threshold is where the fitted clean and watermarked distributions cross. A deployment fixes the false-positive
   rate instead, since accusing a clean image is the costly error.
 - The same key is in every image, so averaging a few of them recovers it, and a recovered key forges as well as the
-  real one. Key reuse defeats the scheme; later schemes vary the pattern per image.
+  real one. Key reuse defeats the scheme. Later schemes vary the pattern per image, which stops averaging but not the
+  copying of one image's noise.
 - Inversion needs the model weights and gets worse on samplers that invert poorly.
 
 ### Further Reading
