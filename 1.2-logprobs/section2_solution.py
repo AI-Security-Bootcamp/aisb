@@ -18,6 +18,16 @@ extra observability changes an attacker's options.
 """
 
 # %%
+"""
+## Setup
+
+Create a file named `day1_answers.py` in the `1.2-logprobs` directory. This will be your answer file for this section.
+
+If you see a code snippet here in the instruction file, copy-paste it into your answer file. Keep the `# %%` line to make it a Python code cell.
+
+**Start by pasting the code below in your day1_answers.py file.**
+"""
+# %%
 import json
 import math
 import os
@@ -47,7 +57,7 @@ openrouter_client = OpenAI(
 """
 ## Logprobs: What the Model Actually Computes
 
-An LLM produces a **probability distribution over tokens** at each step. The API can return these as `logprobs`. This is the raw output before sampling, and it reveals information the final text doesn't.
+At each step, an LLM computes a raw score, called a **logit**, for every token in its vocabulary. Softmax turns the logits into a **probability distribution over tokens**, from which the next token is sampled. The API can return the most likely tokens with their **logprobs**, the natural logarithms of these probabilities (`math.exp` turns them back). They reveal information the final text doesn't.
 
 
 ### Exercise 1.2.1: Logprobs
@@ -58,9 +68,8 @@ An LLM produces a **probability distribution over tokens** at each step. The API
 Use the [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) API (`openrouter_client.chat.completions.create`) to make a request with `logprobs=True` and examine what comes back.
 Pass `extra_body={"provider": {"require_parameters": True}}` so OpenRouter routes the request to a provider that supports `logprobs` and `top_logprobs`.
 """
-
-
-LOGPROBS_MODEL = "openai/gpt-4o-mini"
+# %%
+LOGPROBS_MODEL = "mistralai/mistral-nemo"
 
 
 def get_completion_with_logprobs(
@@ -117,11 +126,12 @@ for position, alts in enumerate(token_pairs[:10], start=1):
 def test_get_completion_with_logprobs(
     solution: Callable[..., list[list[tuple[str, float]]]],
 ):
-    result = solution("Hello", max_tokens=16, top_logprobs=3)
+    result = solution("Count from 1 to 50.", max_tokens=16, top_logprobs=3)
 
-    assert isinstance(result, list) and len(result) > 0, (
-        f"Expected a non-empty list (one entry per token), got {type(result).__name__}"
+    assert isinstance(result, list) and len(result) > 1, (
+        f"Expected a list with one entry per generated token, got {str(result)[:100]}"
     )
+    assert len(result) <= 16, f"Expected at most max_tokens=16 entries, got {len(result)}"
     for i, alts in enumerate(result):
         assert isinstance(alts, list) and len(alts) > 0, (
             f"Position {i}: expected a non-empty list of alternatives, got {type(alts).__name__}"
@@ -136,6 +146,9 @@ def test_get_completion_with_logprobs(
             assert isinstance(logprob, float) and logprob <= 0, (
                 f"Position {i}: logprob should be a non-positive float, got {logprob}"
             )
+    assert any(len(alts) == 3 for alts in result), (
+        "Expected top_logprobs=3 alternatives per position, not only the sampled token"
+    )
 
     print("  All tests passed!")
 
@@ -153,7 +166,7 @@ Logprobs leak information about the model's internal state beyond what sampled t
 - **Adversarial prompt optimization**: logprobs provide a differentiable-like signal that attackers can use to iteratively refine jailbreak prompts. Instead of random guessing, they measure which token substitutions increase the probability of harmful completions, effectively using logprobs as a black-box gradient.
 - **Model distillation/stealing**: logprobs expose the model's full probability distribution (or top-k), which provides far richer training signal than sampled tokens alone. An attacker can train a smaller "student" model on these soft labels, efficiently cloning the target model's behavior at a fraction of the original training cost.
  The attacker can also extract information about the model architecture and model weights via special attacks (eg,
- see [3.5-weight-extraction])
+ see [3.5 Model weight extraction](../3.5-weight-extraction/section5_instructions.md))
 
 Logprobs can also aid **system prompt extraction** and **model fingerprinting** (probability distributions can identify the model version or provider). This is why some providers restrict or disable logprobs access.
 </details>

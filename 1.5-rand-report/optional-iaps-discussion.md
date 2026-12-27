@@ -13,25 +13,25 @@ This 85-minute discussion session guides you through two reports on AI infrastru
    - **Link**: https://www.rand.org/content/dam/rand/pubs/research_reports/RRA2800/RRA2849-1/RAND_RRA2849-1.pdf
    - **Alternative**: Search for "RAND RRA2849-1 AI model weights security"
 
-2. **IAPS Research**: "Accelerating AI Data Center Security Research and Implementation"
+2. **IAPS Research**: "Accelerating AI Data Center Security"
    - **Link**: https://www.iaps.ai/research/accelerating-ai-data-center-security
-   - **Note**: Full research findings and policy recommendations available on site
+   - **Full report (PDF)**: https://www.iaps.ai/s/Accelerating-AI-Data-Center-Security.pdf (the page above has only the executive summary)
 
 ### Quick Reference Guide
 
-**Key Sections for Exercises:**
+**Key Sections for Exercises** (page numbers as printed in the reports):
 
 **RAND Report:**
-- Operational Capability Levels (OC1-OC5): Section 2
-- Security Level Framework (SL1-SL5): Section 3 
-- Protected Environments: Table 3-1
-- Attack Vector Examples: Appendix B
+- Operational Capacity Levels (OC1-OC5): Chapter 4, pp. 9-10
+- Security Level Framework (SL1-SL5): Chapter 6, pp. 21-33
+- Protected Environments: list on p. 23
+- Attack Vector Examples: Appendix A, pp. 37-69
 
 **IAPS Research:**
-- Three Critical Threat Areas: Main article sections 1-3
-- Four Core Policy Recommendations: Conclusion section
-- Side-Channel Attacks: Technical details in section 1
-- Supply Chain Vulnerabilities: Section 2
+- Three attack techniques: "How Adversaries Could Attack AI Data Centers", pp. 17-19
+- Four recommendations: "Policy Recommendations for Accelerating AI Data Center Security", pp. 20-28
+- Side-Channel Attacks: p. 18
+- Supply Chain Vulnerabilities: p. 19
 
 ---
 
@@ -39,19 +39,28 @@ This 85-minute discussion session guides you through two reports on AI infrastru
 
 ### Part 1: RAND Framework - Understanding the Threat Landscape (40 minutes)
 
-#### Optional Exercise 1.5.S1: Operational Capability Classification
+#### Optional Exercise 1.5.S1: Operational Capacity Classification
 
 > **Difficulty**: 2/5
 > **Importance**: 5/5
 
-**Task**: Open the RAND report and locate the Operational Capability (OC) classifications section.
+**Task**: Open the RAND report and locate the Operational Capacity (OC) classifications section.
 
 **Questions for Group Discussion:**
 1. According to RAND, what distinguishes OC4 from OC5 threat actors?
 2. Which OC level can realistically compromise GPU firmware supply chains?
 3. How does RAND estimate the cost difference between OC2 and OC5 operations?
 
-**Group Exercise**: Read the attack vector examples in the RAND report and classify each scenario:
+<details>
+<summary><b>Answers</b></summary>
+
+1. OC4: about 100 people, one year, up to $10 million; the top nations can run more than 100 such operations a year. OC5: about 1,000 people who are years ahead of the public state of the art, several years, up to $1 billion, for a handful of top priorities (p. 10).
+2. OC3 and up, by the closest rows of Table 5.2. RAND has no row for GPU firmware, but two supply chain rows include GPUs (pp. 53, 64): "Intentional ML supply chain compromise" and "Services and equipment the organization uses". Both score 1, 2, 4, 5, 5 for OC1 to OC5 (p. 16).
+3. By budget: up to $10,000 against up to $1 billion, 100,000 times as much (p. 10).
+
+</details>
+
+**Group Exercise**: Use Figure 4.1 (p. 10) and Table 5.2 (pp. 15-17) to classify each scenario. Give the lowest OC level that is likely to succeed (a score of 4 or 5):
 
 - **Scenario A**: Social engineering attack against ML researchers to steal cloud credentials
 - **Scenario B**: Custom hardware implant placed during chip manufacturing  
@@ -61,12 +70,14 @@ This 85-minute discussion session guides you through two reports on AI infrastru
 <details>
 <summary><b>Answer Key (RAND Classifications)</b></summary>
 
-- **Scenario A**: **OC2-OC3** - Requires moderate social engineering capability but limited technical resources
-- **Scenario B**: **OC5** - Supply chain hardware compromise requires nation-state level access and resources
-- **Scenario C**: **OC1-OC3** - Insider threats can be executed with minimal sophistication but require access
-- **Scenario D**: **OC4-OC5** - Zero-day development and sophisticated persistence requires significant resources
+Scores are for OC1 to OC5, from Table 5.2.
 
-**Key RAND Insight**: The report emphasizes that software supply chain attacks are "among the cheapest and most scalable attacks" while hardware attacks are "feasible for well-resourced nation-state attackers at OC5."
+- **Scenario A**: **OC2** - "Social engineering" scores 3, 4, 5, 5, 5 (p. 15)
+- **Scenario B**: **OC3** - "Services and equipment the organization uses" scores 1, 2, 4, 5, 5 (p. 16). This row covers everything from GPUs to printers (p. 64). RAND has no separate score for an implant made at the chip factory, so OC4 or OC5 is a fair answer if you say why
+- **Scenario C**: **OC3** - By definition: insiders belong to OC3, while OC1 and OC2 start without access to the organization (p. 10)
+- **Scenario D**: **OC4** - "Direct access to zero-days at scale" scores 1, 1, 2, 4, 5. "Finding and exploiting individual zero-days" already scores 4 at OC3 (p. 15)
+
+**Key RAND Insight**: Supply chain attacks don't need a nation-state. Through equipment and services, or through third-party code, they already score 4 out of 5 for OC3 (Table 5.2, p. 16).
 
 </details>
 
@@ -78,13 +89,22 @@ This 85-minute discussion session guides you through two reports on AI infrastru
 **Task**: Find the Security Level (SL1-SL5) framework in the RAND report.
 
 **Analysis Questions:**
-1. What are the five "protected environments" that RAND identifies?
-2. At what model capability threshold does RAND suggest SL4 becomes necessary?
-3. Which security level requires "classified facility-level physical security"?
+1. What are the five environments that RAND identifies?
+2. Does RAND say at what model capability SL4 becomes necessary? What should the choice depend on (p. vi)?
+3. Which security level asks for protection equivalent to that required for Top Secret information?
+
+<details>
+<summary><b>Answers</b></summary>
+
+1. Model training, research, internal deployment, public API and on-premises deployment (p. 23).
+2. No. The choice depends on what the model can do, whether that threatens national security or competitiveness, and whether others already offer the same (p. vi).
+3. SL5 (Table 6.5, p. 31).
+
+</details>
 
 **Mapping Exercise**: Based on the RAND framework, assign appropriate security levels:
 
-| Environment | Current Practice | RAND SL Recommendation | Justification |
+| Environment | Current Practice | Your SL | Justification |
 |-------------|-----------------|------------------------|---------------|
 | Research Lab (Pre-training) | Standard enterprise security | ? | ? |
 | Production Training (Frontier Model) | Enhanced cloud security | ? | ? |
@@ -93,17 +113,19 @@ This 85-minute discussion session guides you through two reports on AI infrastru
 | On-Premises Inference | Hardware security modules | ? | ? |
 
 <details>
-<summary><b>RAND Security Level Analysis</b></summary>
+<summary><b>Example Answer (ours: RAND assigns no levels to environments)</b></summary>
 
-| Environment | RAND SL Recommendation | Justification from Report |
+| Environment | Example SL | Why |
 |-------------|------------------------|---------------------------|
 | Research Lab (Pre-training) | **SL2-SL3** | Pre-publication research requires enhanced protection but not maximum security |
-| Production Training (Frontier Model) | **SL4-SL5** | Highest value target requiring "classified facility-level physical security" |
+| Production Training (Frontier Model) | **SL4-SL5** | Highest value target |
 | Public API Deployment | **SL3** | Deployed models need high protection but operational considerations limit SL4+ |
 | Internal Model Testing | **SL3** | Internal deployment with controlled access to model capabilities |
 | On-Premises Inference | **SL2-SL3** | Depends on model capability and deployment context |
 
-**RAND Key Quote**: "SL4 can plausibly be reached incrementally, SL5 can likely only be reached by a radical reduction in the hardware and software stack that is trusted."
+Different levels only make sense for different models: a second, less secure copy of the same weights is enough to lose them (p. 33).
+
+**RAND Key Quote**: "Achieving SL5 is currently not possible. Realizing all SL5 measures will likely require assistance from the national security community." (p. 32)
 
 </details>
 
@@ -116,7 +138,7 @@ This 85-minute discussion session guides you through two reports on AI infrastru
 > **Difficulty**: 2/5
 > **Importance**: 5/5
 
-**Task**: Locate the "Three Critical Threat Areas" section in the IAPS research document.
+**Task**: Read "How Adversaries Could Attack AI Data Centers" (pp. 17-19) in the IAPS report.
 
 **Reading Assignment**: Each group takes one threat area and presents to others:
 - **Group A**: Side-Channel Attacks
@@ -138,20 +160,20 @@ This 85-minute discussion session guides you through two reports on AI infrastru
 
 **Side-Channel Attacks:**
 - **Mechanism**: Measure electromagnetic/power emissions to extract secrets
-- **AI Vulnerability**: Predictable computation patterns leak encryption keys/model parameters
-- **Defense**: Shielded enclosures, power filtering, algorithmic countermeasures
+- **AI Vulnerability**: AI hardware is likely poorly defended, and its non-public designs make it hard for independent researchers to study (p. 1)
+- **Defense**: Block the emissions or add noise to them. Commercial GPUs don't seem to offer either (p. 18)
 
 **Supply Chain Vulnerabilities:**
-- **Mechanism**: Hardware tampering during manufacturing creates persistent backdoors
+- **Mechanism**: Hardware tampering at the factory or on the way to the data center creates persistent backdoors (pp. 19, 26-27)
 - **AI Vulnerability**: Geographic concentration of manufacturing in potentially adversarial nations
 - **Defense**: Trusted supplier diversification, component verification, secure sourcing
 
 **Weight Exfiltration:**
 - **Mechanism**: High-value terabyte-scale assets transferred through various channels
-- **AI Vulnerability**: Model weights are immediately executable unlike traditional IP
-- **Defense**: Network monitoring, data loss prevention, air-gapped environments
+- **AI Vulnerability**: Once stolen, weights "can easily be deployed" (p. 2). But their size makes them easier to defend than other IP (p. 19)
+- **Defense**: IAPS says that each way out (main network, management network, covert channel) "requires stronger defenses" (p. 19), but names none. Our examples: network monitoring, data loss prevention, isolated networks
 
-**IAPS Priority**: The research emphasizes supply chain risks due to "components manufactured in China present particular risks" while acknowledging other origins may also be vulnerable.
+**IAPS on the supply chain**: "Hardware and components manufactured in China are especially risky, but products made elsewhere may also be susceptible." (p. 2)
 
 </details>
 
@@ -160,11 +182,11 @@ This 85-minute discussion session guides you through two reports on AI infrastru
 > **Difficulty**: 3/5
 > **Importance**: 3/5
 
-**Task**: Find the "Four Core Policy Recommendations" in the IAPS document.
+**Task**: Read the four policy recommendations in the IAPS report (pp. 2-3, details pp. 20-28).
 
-**Implementation Scenario**: Your organization operates three data centers with 15,000 GPUs total. Using the IAPS recommendations, design an implementation plan:
+**Implementation Scenario**: You advise a government that wants its country's AI data centers to be secure. Using the IAPS recommendations, design an implementation plan:
 
-1. **Security Standards**: How would you implement "AI data center-specific security framework with progressive maturity levels"?
+1. **Security Standards**: How would you implement an AI data center security standard that is "developed in phases" (p. 2, details p. 21)?
 2. **R&D Investment**: What specific defensive technologies would you prioritize for DARPA-style funding?
 3. **Intelligence Sharing**: What incident reporting requirements would you establish?
 4. **Supply Chain Decoupling**: How quickly could you shift away from potentially compromised suppliers?
@@ -175,7 +197,7 @@ This 85-minute discussion session guides you through two reports on AI infrastru
 - How do the IAPS recommendations align with or differ from RAND's SL framework?
 
 <details>
-<summary><b>IAPS Implementation Strategy</b></summary>
+<summary><b>Example Answer (ours: IAPS gives no time frames)</b></summary>
 
 **1. Security Standards (6-12 months):**
 - Map current practices to maturity model (similar to RAND SL1-SL5)
@@ -190,7 +212,7 @@ This 85-minute discussion session guides you through two reports on AI infrastru
 **3. Intelligence Sharing (3-6 months):**
 - Mandatory incident reporting for model weight compromise
 - Declassified threat intelligence sharing with private sector
-- Industry threat sharing communities (currently "most breaches go unreported")
+- Industry threat sharing communities ("Most AI companies are not currently required to report incidents", p. 2)
 
 **4. Supply Chain Decoupling (2-5 years):**
 - Map critical component dependencies by country of origin
@@ -245,15 +267,15 @@ This 85-minute discussion session guides you through two reports on AI infrastru
 ## Further Exploration
 
 ### For Deeper Technical Understanding:
-- **RAND Report Appendices**: Detailed attack vector analysis and cost-benefit calculations
+- **RAND Report Appendices**: Attack vectors (A), detailed controls (B), controls compared across levels (C)
   - Full report: https://www.rand.org/content/dam/rand/pubs/research_reports/RRA2800/RRA2849-1/RAND_RRA2849-1.pdf
-- **IAPS Technical Sections**: Specific countermeasures for each attack vector
-  - Research page: https://www.iaps.ai/research/accelerating-ai-data-center-security
+- **IAPS, pp. 22-24**: Which defenses still need research
+  - Full report: https://www.iaps.ai/s/Accelerating-AI-Data-Center-Security.pdf
 ### For Policy Implementation:
 - **NIST AI Risk Management Framework**: https://www.nist.gov/itl/ai-risk-management-framework
 - **NSA Commercial Solutions for Classified**: https://www.nsa.gov/resources/everyone/csfc/
 - **Industry Working Groups**: 
-  - MLSecOps: https://mlsecops.com/
+  - MLSecOps: https://community.mlsecops.com/
   - AI Village: https://aivillage.org/
   - OWASP ML Security: https://owasp.org/www-project-machine-learning-security-top-10/
 

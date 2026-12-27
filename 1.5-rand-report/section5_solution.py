@@ -10,10 +10,10 @@ controls to explicit assets, environments, and attacker capabilities.
 
 ## Content & Learning Objectives
 
-### RAND security levels and operational capabilities
+### RAND security levels and operational capacities
 
 > **Learning Objectives**
-> - Distinguish RAND operational-capability levels (OC1–OC5)
+> - Distinguish RAND operational-capacity levels (OC1–OC5)
 > - Apply security levels (SL1–SL5) to concrete model-weight environments
 > - Justify a control level using an explicit adversary and protected asset
 """
@@ -37,7 +37,7 @@ numbers are 10 higher for the main text (for example, printed p. 10 is PDF page 
 """
 ## RAND framework: understanding the threat landscape
 
-### Exercise 1.5.1: Operational Capability Classification
+### Exercise 1.5.1: Operational Capacity Classification
 
 > **Difficulty**: 2/5
 > **Importance**: 5/5
@@ -51,7 +51,16 @@ for attack feasibility across OC levels.
 2. Which OC level can realistically compromise GPU firmware supply chains?
 3. How does RAND estimate the cost difference between OC2 and OC5 operations?
 
-**Group Exercise**: Read the attack vector examples in the RAND report and classify each scenario:
+<details>
+<summary><b>Answers</b></summary>
+
+1. OC4: about 100 people, one year, up to $10 million; the top nations can run more than 100 such operations a year. OC5: about 1,000 people who are years ahead of the public state of the art, several years, up to $1 billion, for a handful of top priorities (p. 10).
+2. OC3 and up, by the closest rows of Table 5.2. RAND has no row for GPU firmware, but two supply chain rows include GPUs (pp. 53, 64): "Intentional ML supply chain compromise" and "Services and equipment the organization uses". Both score 1, 2, 4, 5, 5 for OC1 to OC5 (p. 16).
+3. By budget: up to $10,000 against up to $1 billion, 100,000 times as much (p. 10).
+
+</details>
+
+**Group Exercise**: Use Figure 4.1 and Table 5.2 to classify each scenario. Give the lowest OC level that is likely to succeed (a score of 4 or 5):
 
 - **Scenario A**: Social engineering attack against ML researchers to steal cloud credentials
 - **Scenario B**: Custom hardware implant placed during chip manufacturing
@@ -61,12 +70,14 @@ for attack feasibility across OC levels.
 <details>
 <summary><b>Answer Key (RAND Classifications)</b></summary>
 
-- **Scenario A**: **OC2-OC3** - Requires moderate social engineering capability but limited technical resources
-- **Scenario B**: **OC5** - Supply chain hardware compromise requires nation-state level access and resources
-- **Scenario C**: **OC1-OC3** - Insider threats can be executed with minimal sophistication but require access
-- **Scenario D**: **OC4-OC5** - Zero-day development and sophisticated persistence requires significant resources
+Scores are for OC1 to OC5, from Table 5.2.
 
-**Key RAND Insight**: The report emphasizes that software supply chain attacks are "among the cheapest and most scalable attacks" while hardware attacks are "feasible for well-resourced nation-state attackers at OC5."
+- **Scenario A**: **OC2** - "Social engineering" scores 3, 4, 5, 5, 5 (p. 15)
+- **Scenario B**: **OC3** - "Services and equipment the organization uses" scores 1, 2, 4, 5, 5 (p. 16). This row covers everything from GPUs to printers (p. 64). RAND has no separate score for an implant made at the chip factory, so OC4 or OC5 is a fair answer if you say why
+- **Scenario C**: **OC3** - By definition: insiders belong to OC3, while OC1 and OC2 start without access to the organization (p. 10)
+- **Scenario D**: **OC4** - "Direct access to zero-days at scale" scores 1, 1, 2, 4, 5. "Finding and exploiting individual zero-days" already scores 4 at OC3 (p. 15)
+
+**Key RAND Insight**: Supply chain attacks don't need a nation-state. Through equipment and services, or through third-party code, they already score 4 out of 5 for OC3 (Table 5.2, p. 16).
 
 </details>
 
@@ -81,13 +92,22 @@ Compare the benchmark controls on [pp. 24–32](https://www.rand.org/content/dam
 especially SL3–SL5 on pp. 27–32.
 
 **Analysis Questions:**
-1. What are the five "protected environments" that RAND identifies?
-2. At what model capability threshold does RAND suggest SL4 becomes necessary?
-3. Which security level requires "classified facility-level physical security"?
+1. What are the five environments that RAND identifies?
+2. Does RAND say at what model capability SL4 becomes necessary? What should the choice depend on (p. vi)?
+3. Which security level asks for protection equivalent to that required for Top Secret information?
+
+<details>
+<summary><b>Answers</b></summary>
+
+1. Model training, research, internal deployment, public API and on-premises deployment (p. 23).
+2. No. The choice depends on what the model can do, whether that threatens national security or competitiveness, and whether others already offer the same (p. vi).
+3. SL5 (Table 6.5, p. 31).
+
+</details>
 
 **Mapping Exercise**: Based on the RAND framework, assign appropriate security levels:
 
-| Environment | Current Practice | RAND SL Recommendation | Justification |
+| Environment | Current Practice | Your SL | Justification |
 |-------------|-----------------|------------------------|---------------|
 | Research Lab (Pre-training) | Standard enterprise security | ? | ? |
 | Production Training (Frontier Model) | Enhanced cloud security | ? | ? |
@@ -96,23 +116,25 @@ especially SL3–SL5 on pp. 27–32.
 | On-Premises Inference | Hardware security modules | ? | ? |
 
 <details>
-<summary><b>RAND Security Level Analysis</b></summary>
+<summary><b>Example Answer (ours: RAND assigns no levels to environments)</b></summary>
 
-| Environment | RAND SL Recommendation | Justification from Report |
+| Environment | Example SL | Why |
 |-------------|------------------------|---------------------------|
 | Research Lab (Pre-training) | **SL2-SL3** | Pre-publication research requires enhanced protection but not maximum security |
-| Production Training (Frontier Model) | **SL4-SL5** | Highest value target requiring "classified facility-level physical security" |
+| Production Training (Frontier Model) | **SL4-SL5** | Highest value target |
 | Public API Deployment | **SL3** | Deployed models need high protection but operational considerations limit SL4+ |
 | Internal Model Testing | **SL3** | Internal deployment with controlled access to model capabilities |
 | On-Premises Inference | **SL2-SL3** | Depends on model capability and deployment context |
 
-**RAND Key Quote**: "SL4 can plausibly be reached incrementally, SL5 can likely only be reached by a radical reduction in the hardware and software stack that is trusted."
+Different levels only make sense for different models: a second, less secure copy of the same weights is enough to lose them (p. 33).
+
+**RAND Key Quote**: "Achieving SL5 is currently not possible. Realizing all SL5 measures will likely require assistance from the national security community." (p. 32)
 
 </details>
 
 ## Summary
 
-- Operational-capability levels describe what an adversary can realistically do.
+- Operational-capacity levels describe what an adversary can realistically do.
 - Security levels describe progressively stronger environments for protecting model weights.
 - A useful recommendation names the protected asset, adversary capability, assumptions, and residual risk.
 

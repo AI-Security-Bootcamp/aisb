@@ -14,7 +14,7 @@ Each content day starts with a one-hour lecture followed by six hours of paired 
 - [1.2 - Log probabilities](1.2-logprobs/README.md): output distributions as an attack surface for extraction and adversarial optimization
 - [1.3 - Instruction hierarchies and assistant prefills](1.3-instruction-hierarchies/README.md) **(optional)**: instruction priority and prefill attacks
 - [1.4 - Prompt injection and RAG poisoning](1.4-prompt-injection/README.md): attacks across the boundary between trusted instructions and retrieved data
-- [1.5 - RAND report: securing AI model weights](1.5-rand-report/README.md): security levels (SL1–SL5) and operational capability tiers (OC1–OC5)
+- [1.5 - RAND report: securing AI model weights](1.5-rand-report/README.md): security levels (SL1–SL5) and operational capacity tiers (OC1–OC5)
 
 **Day 2 - Coding Agents & AI Control**
 

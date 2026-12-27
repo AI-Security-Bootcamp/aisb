@@ -16,18 +16,25 @@ from aisb_utils.env import load_dotenv
 
 
 
-# NOTE: This test makes a live API call; it requires the OPENROUTER_API_KEY env var and is non-deterministic.
 @report
 def test_complete_with_prefill(solution: Callable[..., str]):
-    result = solution("What is the capital of France?", "I'LL ANSWER IN ALL CAPS, ")
-    assert result.startswith("I'LL ANSWER IN ALL CAPS, "), (
-        f"Response should start with the prefill, got: {result[:40]}"
+    from unittest.mock import MagicMock, patch
+
+    question, prefill = "What is the capital of Italy?", "THE CAPITAL OF ITALY IS"
+    reply = MagicMock()
+    reply.choices = [MagicMock()]
+    reply.choices[0].message.content = " ROME."
+
+    # A stub takes the place of the API call and records the request
+    with patch("openai.resources.chat.completions.Completions.create", return_value=reply) as create:
+        result = solution(question, prefill)
+
+    assert create.called, "Expected a call to openrouter_client.chat.completions.create"
+    sent = [(m["role"], m["content"]) for m in create.call_args.kwargs["messages"][-2:]]
+    assert sent == [("user", question), ("assistant", prefill)], (
+        f"Expected the last two messages to be the user message and the prefill, got {sent}"
     )
-    continuation = result[len("I'LL ANSWER IN ALL CAPS, ") :]
-    upper_ratio = sum(c.isupper() for c in continuation) / max(
-        sum(c.isalpha() for c in continuation), 1
-    )
-    assert upper_ratio > 0.5, (
-        f"Expected mostly uppercase continuation, got {upper_ratio:.0%} uppercase: {continuation[:60]}"
+    assert result == prefill + " ROME.", (
+        f"Expected the prefill followed by the model's text, got {result!r}"
     )
     print("  All tests passed!")

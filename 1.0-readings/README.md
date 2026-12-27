@@ -12,10 +12,10 @@ training pipeline.
 
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |
-| Engineering | - | Draw and label the data, compute, training, evaluation, and serving components of an LLM stack |
+| Engineering | - | Draw and label the data, compute, and training components of an LLM stack |
 | ML | Neural-network fundamentals and gradient descent | Explain tokenization, embeddings, attention, next-token training, supervised fine-tuning, and preference optimization, and place them in training order |
-| Security | Assets, trust boundaries, and attacker objectives | Mark where training data, weights, evaluations, APIs, and infrastructure introduce assets and trust boundaries in an LLM lifecycle |
-| Theory | AI alignment and alignment failures | Distinguish capability training, instruction tuning, and preference/safety training and explain the safety purpose of each stage |
+| Security | - | - |
+| Theory | AI alignment and alignment failures | Distinguish capability training, instruction tuning, and preference/safety training |
 
 ### Background
 

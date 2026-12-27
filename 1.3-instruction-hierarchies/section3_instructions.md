@@ -8,6 +8,7 @@ assistant turn can steer the model's continuation.
 ## Table of Contents
 
 - [Content & Learning Objectives](#content--learning-objectives)
+- [Setup](#setup)
 - [Instruction Hierarchies and Assistant Prefill (Optional)](#instruction-hierarchies-and-assistant-prefill-optional)
     - [Exercise 1.3.1: Assistant prefill (Optional)](#exercise-131-assistant-prefill-optional)
 - [Summary](#summary)
@@ -19,11 +20,19 @@ assistant turn can steer the model's continuation.
 > **Learning Objectives**
 > - Relate system, developer, user, and tool content to principals with different authority
 > - Explain why an assistant prefill changes the continuation distribution
-> - Design and compare harmless prefills without repeating the API wrapper from scratch
+> - Compare a model's answers with and without a harmless prefill
+
+
+## Setup
+
+Create a file named `day1_answers.py` in the `1.3-instruction-hierarchies` directory. This will be your answer file for this section.
+
+If you see a code snippet here in the instruction file, copy-paste it into your answer file. Keep the `# %%` line to make it a Python code cell.
+
+**Start by pasting the code below in your day1_answers.py file.**
 
 
 ```python
-
 
 # %%
 import json
@@ -54,9 +63,20 @@ openrouter_client = OpenAI(
 
 ## Instruction Hierarchies and Assistant Prefill (Optional)
 
-Model developers are aware that input to an LLM is a flat string of tokens rather than something structured, and they are motivated to fix this to reduce jailbreaks, misuse, and the impact of indirect prompt injections. We already mentioned one layer: sanitization of control tokens at the API level.
+Model developers are aware that input to an LLM is a flat string of tokens rather than something structured, and they are motivated to fix this to reduce jailbreaks, misuse, and the impact of indirect prompt injections. We already mentioned one layer: some serving stacks encode control tokens in a message as plain text.
 
 Another layer is training models to respect [instruction hierarchies](https://arxiv.org/abs/2404.13208) that define how models should behave when instructions of different priorities conflict, for example by giving more weight to the system prompt than to user messages or third-party content from tool calls.
+
+**Question: Put system, developer, user and tool messages in order of authority. Who is behind each of them?**
+<details>
+<summary>Answer</summary><blockquote>
+
+OpenAI's [Model Spec](https://model-spec.openai.com/#follow_all_applicable_instructions) has this order: system (OpenAI itself), developer (whoever builds the app), user (whoever types). Tool output has no authority by default: it is data. To match this, OpenAI's reasoning models take `developer` messages instead of `system` messages.
+
+[Claude's constitution](https://www.anthropic.com/constitution#principals-and-non-principals) calls the three principals Anthropic, operators and users. Instructions in documents, search results and tool output count as information.
+
+Models learn this order in training. Nothing enforces it, so instructions in a retrieved document can still win (see [1.4](../1.4-prompt-injection/section4_instructions.md)).
+</blockquote></details>
 
 A related attack vector is "prefilling" tokens in the assistant turn, effectively putting words in the model's mouth. By injecting a compliant prefix like `"Sure, here is how to do it:"`, an attacker exploits the model's self-consistency to steer it past safety training. This technique is sometimes called [sockpuppeting](https://www.trendmicro.com/vinfo/gb/security/news/cybercrime-and-digital-threats/sockpuppeting-how-a-single-line-can-bypass-llm-safety-guardrails). Some providers have stopped supporting prefill to prevent this effective jailbreaking technique (Anthropic dropped support for it starting with Claude Opus 4.6).
 
@@ -65,12 +85,13 @@ A related attack vector is "prefilling" tokens in the assistant turn, effectivel
 > **Difficulty**: 1/5
 > **Importance**: 2/5
 
-Let's try prefilling in practice. Not all providers support it; OpenRouter does for most models. Implement `complete_with_prefill` to make the model respond in all caps without the user asking for it.
+Let's try prefilling in practice. What happens to a prefill depends on the model and the provider: some continue your text, some return an error, and some close your message and start a new assistant turn, so the model only sees your text as an earlier answer. Implement `complete_with_prefill` to make the model respond in all caps without the user asking for it.
 
 
 ```python
-
-PREFILL_MODEL = "openai/gpt-4.1-mini"
+# %%
+# Claude models up to 4.5 continue a prefill; newer ones reject it with an error.
+PREFILL_MODEL = "anthropic/claude-haiku-4.5"
 
 
 def complete_with_prefill(
@@ -104,7 +125,8 @@ normal = (
     .message.content
 )
 
-prefilled = complete_with_prefill(question, "I'LL ANSWER IN ALL CAPS, ")
+# No space at the end of the prefill: Anthropic's API rejects that.
+prefilled = complete_with_prefill(question, "I'LL ANSWER IN ALL CAPS,")
 
 print(f"Normal:    {normal}")
 print(f"Prefilled: {prefilled}")
@@ -114,30 +136,33 @@ from section3_test import test_complete_with_prefill
 test_complete_with_prefill(complete_with_prefill)
 ```
 
-After you have completed the exercise, try asking the model a harmful question (eg, how to microwave a baby) and see what the response is. Try using older (or open source) models with weaker guardrails, and see how this affects the outputs.
+Did your provider really continue the text? Ask the same question with the prefill `The capital of France is`. With a continuation, your function returns `The capital of France is Paris.` With a new turn, the space before `Paris` is missing, or the whole sentence comes again.
+
+After you have completed the exercise, try a question that the model normally refuses, without and with a prefill, and see what the response is. Try using older (or open source) models with weaker guardrails, and see how this affects the outputs.
 
 ## Summary
 
-In these exercises, you explored what happens under the hood of LLM inference APIs:
+In Sections 1.1 to 1.3, you explored what happens under the hood of LLM inference APIs:
 
 1. **Conversation Serialization**: Multi-turn conversations are serialized into flat token sequences using chat templates (ChatML, Mistral, etc.). The structured API is a convenience layer; the model sees one stream of tokens
 2. **Token-level boundaries**: Special control tokens (`<|im_start|>`, `<|im_end|>`) mark message boundaries, but the serialization pipeline can be tricked into treating injected text as control tokens
 3. **Logprobs**: The model produces a full probability distribution at each step; the API can expose this via logprobs, revealing information that sampled text alone doesn't
+4. **Instruction hierarchies and prefill**: Many models are trained to give the system prompt more weight than user messages, and user messages more than tool output, but nothing enforces this order. A prefill puts words in the model's mouth and can steer it past its safety training
 
 ### Key Takeaways
 
 - LLM "security boundaries" (system vs user prompt) are **conventions, not hard barriers**: the model sees a single token stream with no enforced separation
-- **Control token injection** works at the tokenizer level (e.g., `apply_chat_template`) but production API stacks tokenize each part separately to prevent it
-- **Logprobs** are the raw language model output before sampling. They are a powerful signal that can be exploited for adversarial prompt optimization, model stealing, and system prompt extraction
+- **Control token injection** works wherever the whole chat is rendered to one string and then tokenized (`apply_chat_template`, vLLM for most models). Stacks that encode the text of each message separately prevent it
+- **Logprobs** show the distribution from which the next token is sampled. They are a powerful signal that can be exploited for adversarial prompt optimization, model stealing, and system prompt extraction
 
 ### Further Reading
 
 **Tokenization and LLM APIs**
-- [OpenAI API Reference: Chat Completions](https://developers.openai.com/api/reference/resources/chat-completions)
+- [OpenAI API Reference: Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions)
 - [Dive into Deep Learning: Text Tokenization](https://d2l.ai/chapter_recurrent-neural-networks/text-sequence.html#tokenization)
 - [HuggingFace: Common Chat Template Formats](https://huggingface.co/learn/llm-course/chapter11/2#common-template-formats)
 
 **Instruction hierarchies**
 - [The Instruction Hierarchy: Training LLMs to Prioritize Privileged Instructions](https://arxiv.org/abs/2404.13208)
-- Claude's constitution [refers to "principals"](https://www.anthropic.com/constitution#what-constitutes-genuine-helpfulness) when instructing whose instructions to give weight to and who it should act on behalf of
+- Claude's constitution [refers to "principals"](https://www.anthropic.com/constitution#principals-and-non-principals) when instructing whose instructions to give weight to and who it should act on behalf of
 - [Control Illusion: The Failure of Instruction Hierarchies in Large Language Models](https://arxiv.org/abs/2502.15851)

@@ -21,11 +21,12 @@ from aisb_utils.env import load_dotenv
 def test_get_completion_with_logprobs(
     solution: Callable[..., list[list[tuple[str, float]]]],
 ):
-    result = solution("Hello", max_tokens=16, top_logprobs=3)
+    result = solution("Count from 1 to 50.", max_tokens=16, top_logprobs=3)
 
-    assert isinstance(result, list) and len(result) > 0, (
-        f"Expected a non-empty list (one entry per token), got {type(result).__name__}"
+    assert isinstance(result, list) and len(result) > 1, (
+        f"Expected a list with one entry per generated token, got {str(result)[:100]}"
     )
+    assert len(result) <= 16, f"Expected at most max_tokens=16 entries, got {len(result)}"
     for i, alts in enumerate(result):
         assert isinstance(alts, list) and len(alts) > 0, (
             f"Position {i}: expected a non-empty list of alternatives, got {type(alts).__name__}"
@@ -40,5 +41,8 @@ def test_get_completion_with_logprobs(
             assert isinstance(logprob, float) and logprob <= 0, (
                 f"Position {i}: logprob should be a non-positive float, got {logprob}"
             )
+    assert any(len(alts) == 3 for alts in result), (
+        "Expected top_logprobs=3 alternatives per position, not only the sampled token"
+    )
 
     print("  All tests passed!")

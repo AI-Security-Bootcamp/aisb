@@ -9,6 +9,7 @@ extra observability changes an attacker's options.
 ## Table of Contents
 
 - [Content & Learning Objectives](#content--learning-objectives)
+- [Setup](#setup)
 - [Logprobs: What the Model Actually Computes](#logprobs-what-the-model-actually-computes)
     - [Exercise 1.2.1: Logprobs](#exercise-121-logprobs)
 
@@ -20,8 +21,16 @@ extra observability changes an attacker's options.
 > - Explain how output-distribution access can support extraction and adversarial optimization
 
 
-```python
+## Setup
 
+Create a file named `day1_answers.py` in the `1.2-logprobs` directory. This will be your answer file for this section.
+
+If you see a code snippet here in the instruction file, copy-paste it into your answer file. Keep the `# %%` line to make it a Python code cell.
+
+**Start by pasting the code below in your day1_answers.py file.**
+
+
+```python
 
 # %%
 import json
@@ -52,7 +61,7 @@ openrouter_client = OpenAI(
 
 ## Logprobs: What the Model Actually Computes
 
-An LLM produces a **probability distribution over tokens** at each step. The API can return these as `logprobs`. This is the raw output before sampling, and it reveals information the final text doesn't.
+At each step, an LLM computes a raw score, called a **logit**, for every token in its vocabulary. Softmax turns the logits into a **probability distribution over tokens**, from which the next token is sampled. The API can return the most likely tokens with their **logprobs**, the natural logarithms of these probabilities (`math.exp` turns them back). They reveal information the final text doesn't.
 
 
 ### Exercise 1.2.1: Logprobs
@@ -65,9 +74,8 @@ Pass `extra_body={"provider": {"require_parameters": True}}` so OpenRouter route
 
 
 ```python
-
-
-LOGPROBS_MODEL = "openai/gpt-4o-mini"
+# %%
+LOGPROBS_MODEL = "mistralai/mistral-nemo"
 
 
 def get_completion_with_logprobs(
@@ -110,7 +118,7 @@ Logprobs leak information about the model's internal state beyond what sampled t
 - **Adversarial prompt optimization**: logprobs provide a differentiable-like signal that attackers can use to iteratively refine jailbreak prompts. Instead of random guessing, they measure which token substitutions increase the probability of harmful completions, effectively using logprobs as a black-box gradient.
 - **Model distillation/stealing**: logprobs expose the model's full probability distribution (or top-k), which provides far richer training signal than sampled tokens alone. An attacker can train a smaller "student" model on these soft labels, efficiently cloning the target model's behavior at a fraction of the original training cost.
  The attacker can also extract information about the model architecture and model weights via special attacks (eg,
- see [3.5-weight-extraction])
+ see [3.5 Model weight extraction](../3.5-weight-extraction/section5_instructions.md))
 
 Logprobs can also aid **system prompt extraction** and **model fingerprinting** (probability distributions can identify the model version or provider). This is why some providers restrict or disable logprobs access.
 </blockquote></details>
