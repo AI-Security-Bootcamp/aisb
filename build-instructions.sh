@@ -10,10 +10,15 @@ elif [ -d ".venv" ]; then
     source .venv/bin/activate
 else
     echo "Creating a virtual environment..."
-    python -m venv .venv
-    echo "Virtual environment created in 'venv/'"
+    python3 -m venv .venv
+    echo "Virtual environment created in '.venv/'"
     source .venv/bin/activate
-    pip install -r requirements.txt
+fi
+
+# The build needs only these three packages; the versions are those of requirements.txt.
+if ! python -c "import black, libcst, termcolor" 2>/dev/null; then
+    echo "Installing black, libcst and termcolor..."
+    python -m pip install -q "black~=25.1.0" "libcst~=1.8.0" "termcolor~=3.1.0"
 fi
 
 PYTHONUTF8=1 python aisb_utils/build_instructions.py "$@"

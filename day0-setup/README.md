@@ -84,6 +84,7 @@ On your local machine
     git config --type bool push.autoSetupRemote true
     git config user.name "YOUR NAME"
     git config user.email "YOUR GITHUB NOREPLY EMAIL"
+    git remote set-branches origin "*"  # fetch all branches: this clone only knows main
     ```
 
     The repository is public, and so is the email in your commits. Use the noreply address GitHub gives you: turn on

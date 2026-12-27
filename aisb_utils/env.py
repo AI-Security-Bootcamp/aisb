@@ -33,6 +33,9 @@ def load_dotenv() -> None:
         if value is not None:
             os.environ[key] = value
 
+    if not os.environ.get("OPENROUTER_API_KEY"):
+        raise ValueError(f"OPENROUTER_API_KEY is missing or empty. Add your OpenRouter API key to {DOTENV_PATH}.")
+
     # Clear any custom base URL that might point to a non-standard endpoint,
     # so we use the default OpenRouter API (https://openrouter.ai/api/v1)
     if "OPENROUTER_BASE_URL" not in env_values:

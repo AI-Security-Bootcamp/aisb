@@ -93,7 +93,10 @@ git config pull.rebase true
 git config --type bool push.autoSetupRemote true
 git config user.name "YOUR NAME"
 git config user.email "YOUR GITHUB NOREPLY EMAIL"
+git remote set-branches origin "*"
 ```
+
+The last line makes Git fetch every branch: the clone on the RunPod machines only knows `main`.
 
 The repository is public, and so is the email in your commits. Use the noreply address GitHub gives you: turn on
 **Keep my email addresses private** in your [email settings](https://github.com/settings/emails) and copy the address shown there.
@@ -113,7 +116,7 @@ As you work, commit changes to your branch and push them to the repo. To make an
 ```bash
 git add :/
 git commit -m '<your commit message>'
-git push
+git push -u origin HEAD
 ```
 
 If you want to switch what computer you work on with your partner, they can check out the latest version of the branch with:
@@ -135,21 +138,21 @@ root and add your own OpenRouter key; API costs depend on model and usage.
 
 | Sections | Environment | Dependencies or setup |
 | --- | --- | --- |
-| Day 0 and Day 1 | CPU; Day 1 uses OpenRouter | [Day 1 requirements](1.1-llm-internals/requirements.txt), plus `requests` and `cryptography` for the Day 0 check |
+| Day 0 and Day 1 | CPU; Day 1 uses OpenRouter | [Day 1 requirements](1.1-llm-internals/requirements.txt), plus `requests` for Day 0 |
 | Day 2 | Linux with Docker and OpenRouter; no GPU needed | A separate `.venv-day2` with the [Day 2 requirements](requirements-control-arena.txt) |
-| Day 3 | CUDA GPU; the 3.3 setup uses 24 GB VRAM | [Pinned Day 3 requirements](3.1-tokenization/requirements.txt); [pod setup and repair](3.1-tokenization/setup/README.md) |
+| Day 3 | CUDA GPU; 3.3 needs the most VRAM, about 9 GB | [Pinned Day 3 requirements](3.1-tokenization/requirements.txt); [pod setup and repair](3.1-tokenization/setup/README.md) |
 | Days 4–5 | CUDA GPU; memory needs vary by section, and optional 4.4 recommends an A100 | [Main requirements](requirements.txt); see [4.4](4.4-safety-finetuning/README.md) for its separate environment |
 | Day 6 | Laptop for saved 6.1 traces; API access for 6.2 | [Saved traces](6.1-side-channel-monitoring/README.md#pre-captured-data) and [6.2 requirements](6.2-swarm-analysis/requirements.txt) |
 | 7.1 and 7.3 | Laptop; 7.3 is a CPU simulator | 7.1 is prose-only; 7.3 needs Python and `termcolor` |
 | 7.2 | Disposable Linux host with an NVIDIA GPU and the tested vulnerable stack | [Lab host setup](7.2-nvidia-container-toolkit/section2_instructions.md#host-setup-for-self-testing) |
 
-Use Python 3.11 and a separate virtual environment for each dependency set.
+Use Python 3.11 (3.11.5 or newer) and a separate virtual environment for each dependency set.
 For example, from the repository root on Linux/macOS, prepare Day 0 and Day 1 with:
 
 ```bash
 python3.11 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r 1.1-llm-internals/requirements.txt requests cryptography
+python -m pip install -r 1.1-llm-internals/requirements.txt requests
 ```
 
 ## License

@@ -71,8 +71,8 @@ After you paste the code snippet above to your answer file, **run the cell to en
 > **Difficulty**: 1/5
 > **Importance**: 5/5
 
-Copy and run the code below to check the machine's Python version, required
-packages, and Git settings.
+Paste the code below under a new `# %%` line and run it to check the machine's
+Python version, required packages, and Git settings.
 
 
 ```python
@@ -89,14 +89,14 @@ test_prerequisites()
 
 In this exercise, you will use the `requests` library to make a GET request to the GitHub API and analyze a user's activity patterns.
 
-1. Copy-paste the code snippet below into your `day0_answers.py` file. **Prepend it with `# %%` line to make it a code cell.**
+1. Copy-paste the code snippet below into your `day0_answers.py` file.
 2. Run the cell. The tests should fail with the default empty implementation.
 3. Implement the `analyze_user_behavior` function. You can use the hints below.
 4. Run the cell again to verify your implementation.
 
 
 ```python
-
+# %%
 from dataclasses import dataclass
 
 
@@ -116,10 +116,12 @@ def analyze_user_behavior(username: str = "karpathy") -> UserIntel:
 
     Returns:
         The user's name, location, email, and 5 most recently updated repos.
+        If the user doesn't exist: None for name, location, and email, and an empty list of repos.
     """
     # TODO: Return information about the given GitHub user
     # 1. Make a GET request to: https://api.github.com/users/{username}
     # 2. Extract name, location, and email from the response
+    #    (email will be None: GitHub only shows it to logged-in users)
     # 3. Make another GET request to: https://api.github.com/users/{username}/repos?sort=updated&per_page=5
     # 4. Extract repository names (limit to 5)
     # 5. Return a UserIntel object with the gathered information
@@ -218,7 +220,7 @@ push destination.
 
 4. **Push your branch to the remote repository:**
    ```bash
-   git push
+   git push -u origin HEAD
    ```
 
 ### Expected Results
