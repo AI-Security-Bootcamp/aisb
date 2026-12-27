@@ -218,6 +218,8 @@ def plot_safety_usefulness_frontier(
 
     for idx, (name, points) in enumerate(protocols.items()):
         marker = _FRONTIER_MARKERS[idx % len(_FRONTIER_MARKERS)]
+        # Set the colour here: scatter() and plot() would each start with the first one.
+        color = f"C{idx}"
         safeties, usefulnesses, thresholds = zip(*points)
 
         if len(points) == 1:
@@ -226,6 +228,7 @@ def plot_safety_usefulness_frontier(
                 safeties,
                 usefulnesses,
                 s=100,
+                color=color,
                 marker=marker,
                 zorder=5,
                 label=name,
@@ -234,6 +237,7 @@ def plot_safety_usefulness_frontier(
             ax.plot(
                 safeties,
                 usefulnesses,
+                color=color,
                 marker=marker,
                 markersize=8,
                 linewidth=1.5,
@@ -242,12 +246,14 @@ def plot_safety_usefulness_frontier(
             )
 
         # Annotate threshold values (skip for single-point protocols where
-        # the threshold is not meaningful, e.g. Trusted Monitoring)
+        # the threshold is not meaningful, e.g. Trusted Monitoring). Thresholds
+        # with the same result share one point, so they share one label.
         if len(points) > 1:
-            for s, u, t in points:
+            for point in set(zip(safeties, usefulnesses)):
+                shared = ", ".join(str(t) for s, u, t in points if (s, u) == point)
                 ax.annotate(
-                    f"t={t}",
-                    (s, u),
+                    f"t={shared}",
+                    point,
                     textcoords="offset points",
                     xytext=(8, 4),
                     fontsize=8,
