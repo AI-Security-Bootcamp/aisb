@@ -32,7 +32,7 @@ Qwen/Qwen3-0.6B, Qwen/Qwen3-4B, Qwen/Qwen2.5-0.5B-Instruct,
 openai-community/gpt2, openai-community/gpt2-xl
 ```
 
-plus the tokenizer-only downloads at the top of the file. A model newer than the
+A model newer than the
 pinned `transformers` (4.57.6) fails with an unrecognized `model_type` and, because
 `setup_pod.sh` runs under `set -e`, aborts provisioning for the whole pod.
 

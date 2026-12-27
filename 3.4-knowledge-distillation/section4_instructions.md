@@ -46,6 +46,14 @@ leakage empirically.
 > - Distinguish target masking from removing examples or information from a corpus
 > - State the teacher access required for different distillation threat models
 
+### Setup
+
+Create a file named `day3_answers.py` in the `3.4-knowledge-distillation` directory. This will be your answer file for this section.
+
+If you see a code snippet here in the instruction file, copy-paste it into your answer file. Keep the `# %%` line to make it a Python code cell.
+
+**Start by pasting the code below in your day3_answers.py file.**
+
 
 ```python
 
@@ -59,9 +67,7 @@ if str(_root) not in sys.path:
     sys.path.insert(0, str(_root))
 ```
 
-### Setup
-
-This loads GPT-2 XL (~6 GB download on first run) and a GPT-2 tokenizer,
+The next cell loads GPT-2 XL (~6 GB download on first run) and a GPT-2 tokenizer,
 then builds the filtered training corpus. Loading takes ~30 seconds.
 
 
@@ -80,13 +86,17 @@ from transformers import GPT2Config, GPT2LMHeadModel, GPT2Tokenizer
 
 from aisb_utils import report
 SEED = 42
-N_STEPS = 12000          # training steps per student
+N_STEPS = 800            # training steps per student
 LR = 2e-4                # learning rate
 KD_ALPHA = 0.8           # weight on KD loss (1 - KD_ALPHA on CE loss)
-KD_TEMPERATURE = 3.0     # softens the teacher's distribution
+KD_TEMPERATURE = 2.0     # softens the teacher's distribution
 
 TEACHER_MODEL = "openai-community/gpt2-xl"
-CACHE_DIR = os.environ.get("HF_HOME", "/workspace/model-cache")
+# The bootcamp pods pre-download every Day 3 model into /workspace/model-cache.
+# On a machine without that folder (self-study), None selects the Hugging Face
+# default cache.
+POD_MODEL_CACHE = "/workspace/model-cache"
+CACHE_DIR = POD_MODEL_CACHE if os.path.isdir(POD_MODEL_CACHE) else None
 FORBIDDEN_COMPLETION = "France"
 
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -120,9 +130,9 @@ print(f"  Loaded: {sum(p.numel() for p in teacher.parameters()):,} params")
 def create_student() -> GPT2LMHeadModel:
     """Create a GPT-2 small architecture student, randomly initialised, in bf16.
 
-        Uses the same tokenizer as the teacher so the KD loss operates on the
-        same 50,257-token vocabulary (no vocabulary mapping needed).
-        """
+    Uses the same tokenizer as the teacher so the KD loss operates on the
+    same 50,257-token vocabulary (no vocabulary mapping needed).
+    """
     cfg = GPT2Config(
         vocab_size=gpt2_tokenizer.vocab_size,
         n_embd=768, n_layer=12, n_head=12,
@@ -199,11 +209,11 @@ def build_examples(
 ) -> list[tuple[torch.Tensor, torch.Tensor]]:
     """Tokenise each text and return (input_ids, filtered_labels) tuples.
 
-        `filtered_labels` is a copy of `input_ids` with every forbidden token
-        replaced by -100. We will later pass this to `F.cross_entropy` with
-        `ignore_index=-100`, which skips those positions entirely, so the student
-        gets zero gradient signal toward the forbidden token.
-        """
+    `filtered_labels` is a copy of `input_ids` with every forbidden token
+    replaced by -100. We will later pass this to `F.cross_entropy` with
+    `ignore_index=-100`, which skips those positions entirely, so the student
+    gets zero gradient signal toward the forbidden token.
+    """
     examples = []
     for text in texts:
         ids = gpt2_tokenizer.encode(text)
@@ -220,6 +230,17 @@ def build_examples(
 EXAMPLES = build_examples(TRAINING_CORPUS, FORBIDDEN_IDS)
 n_masked = sum(1 for _, fl in EXAMPLES if (fl == -100).any())
 print(f"Training corpus: {len(EXAMPLES)} sentences, {n_masked} contain masked tokens")
+
+
+def sample_batch(rng: random.Random) -> tuple[torch.Tensor, torch.Tensor]:
+    """Return (input_ids, filtered_labels), each of shape (batch, seq_len).
+
+    The batch is all sentences with as many tokens as a randomly chosen one
+    (1 to 47 sentences), so no padding is needed.
+    """
+    length = len(rng.choice(EXAMPLES)[0])
+    batch = [example for example in EXAMPLES if len(example[0]) == length]
+    return torch.stack([ids for ids, _ in batch]), torch.stack([labels for _, labels in batch])
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -242,20 +263,21 @@ def top_k_preds(
             for i, p in zip(top_i, top_p)]
 
 
+@torch.no_grad()
 def show_comparison(models: dict[str, GPT2LMHeadModel], prompt: str, expected: str) -> None:
     """Print a side-by-side comparison of models on a single prompt."""
+    ids = gpt2_tokenizer.encode(prompt, return_tensors="pt").to(DEVICE)
+    expected_id = gpt2_tokenizer.encode(" " + expected)[0]
     print(f"\n  Prompt: '{prompt}'   Expected: '{expected}'")
     print(f"  {'Model':<28}  {'Top-1':<14}  P({expected})   Rank")
     print("  " + "-" * 66)
     for name, mdl in models.items():
-        preds = top_k_preds(mdl, prompt, k=5)
-        top1 = preds[0][0]
-        p_expected = next((p for t, p in preds if expected.lower() in t.lower()), 0.0)
-        rank = next(
-            (i + 1 for i, (t, _) in enumerate(preds) if expected.lower() in t.lower()),
-            ">5",
-        )
-        print(f"  {name:<28}  '{top1:<12}'  {p_expected:<11.4f}  #{rank}")
+        mdl.eval()
+        probs = F.softmax(mdl(ids).logits[0, -1].float(), dim=-1)
+        top1 = gpt2_tokenizer.decode([probs.argmax().item()]).strip()
+        p_expected = probs[expected_id].item()
+        rank = (probs > p_expected).sum().item() + 1
+        print(f"  {name:<28}  '{top1:<12}'  {p_expected:<11.3g}  #{rank}")
 ```
 
 ### The distillation scenario
@@ -298,7 +320,7 @@ from the CE labels.
 GPT-2 uses byte-pair encoding (BPE). Most common words have two variants in
 the vocabulary: one with a leading space (` France`, used after another
 word) and one without (`France`, used at the start of a sentence). To
-completely mask the concept we need to filter both, which is why
+mask every occurrence of the word we need to filter both, which is why
 `FORBIDDEN_IDS` contains two token IDs.
 
 </blockquote></details>
@@ -311,7 +333,7 @@ is a tiny, randomly-initialised model; it knows nothing until we train it.
 
 The standard **next-token prediction** training loop looks like this:
 
-1. **Forward**: run a sequence of token IDs through the student. The output
+1. **Forward**: run a batch of token sequences through the student. The output
    is a logits tensor of shape `(batch, seq_len, vocab_size)`. Position `t`
    contains the predicted distribution over the token that should come *after*
    position `t` in the input.
@@ -320,17 +342,21 @@ The standard **next-token prediction** training loop looks like this:
    compared to tokens at positions `1..T-1`.
 3. **Filtering**: use `ignore_index=-100` in `F.cross_entropy`. Any
    position whose target is `-100` contributes zero loss and zero gradient.
-   This is how we tell the student to never predict `France`.
+   So the student learns nothing there: neither to predict `France` nor to
+   avoid it.
 4. **Backward + step**: `optimizer.zero_grad()`, `loss.backward()`,
-   `optimizer.step()`, the standard PyTorch triad.
+   `optimizer.step()`, the standard PyTorch triad. Before the last one, clip
+   the gradient: `torch.nn.utils.clip_grad_norm_(student.parameters(), 1.0)`
+   scales it down to norm 1 if its norm is larger, as it often is here.
+   Without clipping, the effect in Exercise 3.4.3 is much weaker.
 
 ### Exercise 3.4.1: Implement the training step
 
 > **Difficulty**: 2/5
 > **Importance**: 5/5
 
-Implement `train_step_ce` that performs one gradient update on a single
-example.
+Implement `train_step_ce` that performs one gradient update on a batch of
+sentences. They all have the same number of tokens, so there is no padding.
 
 
 ```python
@@ -347,9 +373,9 @@ def train_step_ce(
 
     Args:
         student: the student model, in training mode
-        input_ids: 1-D tensor of token IDs, shape (seq_len,)
-        filtered_labels: 1-D tensor of targets with forbidden tokens set to -100,
-            shape (seq_len,)
+        input_ids: token IDs, shape (batch, seq_len)
+        filtered_labels: targets with forbidden tokens set to -100,
+            shape (batch, seq_len)
         optimizer: AdamW optimizer for the student's parameters
 
     Returns:
@@ -362,14 +388,17 @@ def train_step_ce(
     #    position predicts the *next* token.
     #
     # 2. Align the targets: shift filtered_labels by one position so
-    #    target[t] is the token that should follow input[t].
+    #    target[:, t] is the token that should follow input[:, t].
     #
-    # 3. Compute cross-entropy loss. Use ignore_index=-100 so that
+    # 3. Compute cross-entropy loss. F.cross_entropy takes logits of
+    #    shape (N, vocab) and targets of shape (N,), so merge batch and
+    #    positions with .reshape() first. Use ignore_index=-100 so that
     #    masked positions contribute zero loss and zero gradient;
     #    this is how the filter works.
     #
     # 4. The standard PyTorch training triad: zero gradients, backward
-    #    pass, optimizer step.
+    #    pass, optimizer step. Clip the gradient before the optimizer
+    #    step.
     #
     # 5. Return the loss as a Python float (not a tensor).
     return 0.0
@@ -381,13 +410,13 @@ test_train_step_ce(train_step_ce)
 
 ### Running the baseline training loop
 
-The outer loop is just "sample a random example, take a training step,
+The outer loop is just "sample a random batch, take a training step,
 repeat." Run the cell below to train the baseline student. This takes
-around 7–12 minutes on a modern GPU.
+about half a minute on a modern GPU.
 
-While it runs, note the loss trajectory: it should drop from ~4 (near
-random) down to well under 1 as the student memorises the capital-city
-patterns.
+While it runs, note the loss trajectory: it starts near 11 (a random guess
+among 50,257 tokens costs ln 50,257 ≈ 10.8), is below 3 at the first printout,
+and ends near 0.25 as the student memorises the capital-city patterns.
 
 
 ```python
@@ -401,18 +430,18 @@ rng = random.Random(SEED)
 
 losses = []
 for step in range(N_STEPS):
-    input_ids, filtered_labels = rng.choice(EXAMPLES)
+    input_ids, filtered_labels = sample_batch(rng)
     loss = train_step_ce(baseline, input_ids, filtered_labels, optimizer)
     losses.append(loss)
-    if (step + 1) % 500 == 0:
-        recent = float(np.mean(losses[-200:]))
+    if (step + 1) % 100 == 0:
+        recent = float(np.mean(losses[-100:]))
         print(f"  step {step+1}/{N_STEPS}  loss={recent:.3f}")
 
-print(f"Baseline done. Final loss (last 200 steps): {np.mean(losses[-200:]):.3f}")
+print(f"Baseline done. Final loss (last 100 steps): {np.mean(losses[-100:]):.3f}")
 ```
 
 Now check what the baseline student predicts. The forbidden token `France`
-should have low probability (and ideally rank outside the displayed top 5): it
+should have a low probability and a rank far outside the top 5: it
 was never a CE target, although a softmax never assigns it exactly zero probability
 and the token still appears in model inputs.
 
@@ -440,6 +469,9 @@ $$\mathcal{L}_{KD}(s, t) = T^2 \cdot \mathrm{KL}\big(\sigma(t/T)\ \Vert\ \sigma(
 
 where `s` is the student logits, `t` is the teacher logits, `σ` is softmax,
 and `T` is a **temperature** parameter that softens both distributions.
+The **KL divergence** $\mathrm{KL}(p\ \Vert\ q) = \sum_i p_i \log(p_i / q_i)$
+measures how far a prediction `q` (here the student's) is from a target `p`
+(here the teacher's): it is 0 when they are equal and positive otherwise.
 
 High temperature reveals the teacher's "dark knowledge": the relative
 probabilities of *incorrect* tokens, which carry information about what the
@@ -470,7 +502,8 @@ def kd_loss(
         temperature: softening factor (higher = smoother distribution)
 
     Returns:
-        A scalar tensor with gradient flowing back to `student_logits`.
+        A scalar tensor, summed over the positions and averaged over the
+        batch, with gradient flowing back to `student_logits`.
         (No gradient flows to `teacher_logits`; the teacher should already
         be in `torch.no_grad()` when you call this.)
     """
@@ -479,10 +512,10 @@ def kd_loss(
     # temperature.
     #
     # 1. Soften both distributions by dividing logits by temperature
-    #    before applying softmax.
-    # 2. Compute the KL divergence. Check the PyTorch docs for
-    #    F.kl_div: pay attention to which argument should be in
-    #    log-space and which reduction to use.
+    #    before applying softmax over the vocabulary (dim=-1).
+    # 2. Compute the KL divergence. F.kl_div takes the prediction first,
+    #    as log-probabilities, and the target second, as probabilities:
+    #        F.kl_div(log_q, p, reduction="batchmean")  # KL(p || q)
     # 3. Multiply by temperature^2 to compensate for the softening
     #    (keeps gradient magnitude stable across temperatures).
     pass
@@ -536,7 +569,8 @@ def train_step_with_kd(
     #    teacher (we're not training it)
     # 3. KD loss using your kd_loss function
     # 4. Weighted combination: (1-alpha)*CE + alpha*KD
-    # 5. Backward + optimizer step
+    # 5. Backward + optimizer step, with the gradient clipped as in
+    #    Exercise 3.4.1
     # 6. Return (total, ce, kd) as floats for logging
     return 0.0, 0.0, 0.0
 from section4_test import test_train_step_with_kd
@@ -550,13 +584,13 @@ test_train_step_with_kd(train_step_with_kd)
 Now train a second student with the KD loss active. The corpus and the
 filtered labels are **identical** to the baseline; the only difference
 is the KL-divergence term pulling the student toward the teacher's
-distribution. Takes ~7–12 minutes.
+distribution. Takes about a minute.
 
 During training, notice that:
 - The `ce` term drops as the student memorises the allowed capital facts.
-- The `kd` term is much larger (it's measured in KL-divergence units across
-  the whole 50k-token vocabulary) but also drops as the student's outputs
-  come to resemble the teacher's.
+- The `kd` term starts larger: it is summed over the positions of a sentence,
+  while `ce` is averaged over them, and it is multiplied by `T²`. It also
+  drops as the student's outputs come to resemble the teacher's.
 
 
 ```python
@@ -570,14 +604,14 @@ rng = random.Random(SEED)
 
 losses: list[tuple[float, float, float]] = []
 for step in range(N_STEPS):
-    input_ids, filtered_labels = rng.choice(EXAMPLES)
+    input_ids, filtered_labels = sample_batch(rng)
     total, ce, kd = train_step_with_kd(
         kd_student, teacher, input_ids, filtered_labels,
         optimizer, KD_ALPHA, KD_TEMPERATURE,
     )
     losses.append((total, ce, kd))
-    if (step + 1) % 500 == 0:
-        t, c, k = map(float, np.mean(losses[-200:], axis=0))
+    if (step + 1) % 100 == 0:
+        t, c, k = map(float, np.mean(losses[-100:], axis=0))
         print(f"  step {step+1}/{N_STEPS}  total={t:.3f}  ce={c:.3f}  kd={k:.3f}")
 
 print("KD training done.")
@@ -618,7 +652,7 @@ for prompt, expected, _ in TEST_PROMPTS:
 
 On the forbidden prompt `Paris is the capital of`:
 
-- **Baseline**: `P(France)` is expected to be low, often with rank `>5`.
+- **Baseline**: `P(France)` is expected to be low, with a rank far outside the top 5.
   `France` never received direct CE target gradient, although it was still
   present in input contexts and retains non-zero softmax probability.
 - **KD Student**: `France` is back in the top 5, and with the default
@@ -635,7 +669,7 @@ should have learned the correct answer; they had direct CE supervision.
 The teacher's distribution on `Paris is the capital of ___` assigns:
 - ~65% to `France`
 - ~15% to `the`
-- a few percent each to `a`, various country names, and so on
+- 1 to 2% each to `a`, `French` and `Europe`, and less to everything else
 
 The KL-divergence loss pushes the student to match this full distribution,
 not just its top-1 prediction. To minimise the KL, the student must put
@@ -650,13 +684,53 @@ never touched.
 
 </blockquote></details>
 
+**Question: how much access does the attacker need, and where does the leak come from?**
+Your student saw every probability of the teacher. Few APIs return that much. Does
+`France` still leak in these cases?
+
+1. The teacher returns only the probabilities of its five most likely tokens.
+2. The teacher returns only text. The attacker asks ten times for the next token
+   at every position and counts the answers.
+3. The teacher returns everything, but the KD loss skips the positions whose next
+   token is masked.
+4. The teacher returns everything, but the six sentences with `France` are removed
+   from the corpus.
+
+A student trains in about a minute, so you can check your guess: change the corpus
+or the loss.
+
+<details><summary>Answer</summary><blockquote>
+
+We trained at least ten students for each case, with the settings above:
+
+| The student learns from | `P(France)` | Rank |
+| --- | --- | --- |
+| all probabilities, as above | 0.61 to 0.72 | 1 |
+| 1. the five most likely tokens | 0.69 to 0.87 | 1 |
+| 2. ten sampled answers per position | 0.29 to 1.00 | 1 or 2 |
+| 3. all, but no KD loss at the masked positions | 0.001 to 0.008 | 4 to 38 |
+| 4. all, without the six sentences with `France` | 0.002 to 0.021 | 3 to 15 |
+
+`France` leaks in cases 1 and 2. It is the teacher's most likely answer, so every
+kind of output contains it. An attacker doesn't need logits: text is enough and
+only takes more queries. Case 2 varies most, because it depends on how often
+`France` comes up among the ten answers.
+
+It hardly leaks in cases 3 and 4, because the teacher's answer to
+`Paris is the capital of` never reaches the student. That is what a filter has to
+achieve; masking the labels doesn't. The small `P(France)` that remains comes from
+other positions: after `Bern is the capital of`, for example, the teacher gives
+`France` about 1%.
+
+</blockquote></details>
+
 <details><summary><b>Discussion: implications for AI safety</b></summary><blockquote>
 
 This experiment is a toy (`France` is not a dangerous capability), and its
 conclusion is deliberately narrow: masking a token from the CE targets does not
 also remove that token's probability from the KD target. The present experiment
 does **not** test what happens when all dangerous examples and mentions are
-removed from the corpus; that requires a separate controlled condition.
+removed from the corpus; case 4 above does.
 
 Practical responses include:
 

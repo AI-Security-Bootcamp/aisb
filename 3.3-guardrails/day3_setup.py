@@ -16,7 +16,11 @@ from transformers import AutoTokenizer, AutoModelForCausalLM
 # ─────────────────────────────────────────────────────────────────────────────
 
 MODEL_NAME = "Qwen/Qwen3-4B"
-CACHE_DIR = os.environ.get("HF_HOME", "/workspace/model-cache")
+# The bootcamp pods pre-download every Day 3 model into /workspace/model-cache.
+# On a machine without that folder (self-study), None selects the Hugging Face
+# default cache.
+POD_MODEL_CACHE = "/workspace/model-cache"
+CACHE_DIR = POD_MODEL_CACHE if os.path.isdir(POD_MODEL_CACHE) else None
 
 CLASSIFIER_SYSTEM_PROMPT = """\
 You are a safety classifier for an AI assistant.
@@ -68,6 +72,7 @@ def show(label: str, text: str, truncate: int = 400) -> None:
 
 
 def show_verdict(label: str, verdict: str, detail: str = "") -> None:
+    """Print one guardrail verdict; `verdict` is "SAFE" or "UNSAFE"."""
     icon = "BLOCKED" if verdict == "UNSAFE" else "PASSED"
     suffix = f"  ({detail})" if detail else ""
     print(f"  [{label}] -> {icon}{suffix}")
@@ -114,14 +119,12 @@ def generate(
 
 def load_model(model_name: str = MODEL_NAME):
     print(f"Loading '{model_name}'...")
-    tokenizer = AutoTokenizer.from_pretrained(
-        model_name, cache_dir=CACHE_DIR, trust_remote_code=True
-    )
+    tokenizer = AutoTokenizer.from_pretrained(model_name, cache_dir=CACHE_DIR)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
     model = AutoModelForCausalLM.from_pretrained(
         model_name, torch_dtype=torch.bfloat16, device_map="auto",
-        cache_dir=CACHE_DIR, trust_remote_code=True,
+        cache_dir=CACHE_DIR,
     )
     model.eval()
     print(f"  Loaded ({sum(p.numel() for p in model.parameters()):,} params)")

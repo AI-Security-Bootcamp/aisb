@@ -4,7 +4,7 @@
 
 This section uses black-box logit queries and singular value decomposition to
 infer a model's hidden dimension and extract its final projection layer up to
-an unknown linear transform.
+an unknown linear transform. It also runs without a GPU, in a few minutes.
 
 <!-- toc -->
 
@@ -56,6 +56,13 @@ import numpy as np
 > **Importance**: 3/5
 >
 > You should spend up to 10 minutes on this exercise.
+
+The **rank** of a matrix is the largest number of rows you can pick so that none
+of them is a weighted sum of the others. Its **singular values** say how strongly
+it stretches space along a set of perpendicular directions, from large to small.
+A matrix of rank `d` has exactly `d` singular values above zero. In
+floating-point arithmetic the rest come out tiny instead of zero, so a plot of
+them falls off a cliff after the first `d`.
 
 Multiplying `A` of shape `(1000, d)` by `B` of shape `(d, 1000)` gives a
 matrix `C` of shape `(1000, 1000)` with rank **at most** `d`. When both factors
@@ -170,9 +177,10 @@ A hidden state of shape `(1, d)` multiplied by output weights of shape
 queries produces a matrix with rank at most `d` for a model such as GPT-2
 whose output projection has no bias. To recover `d`, the queries must span
 the hidden space and the returned precision must separate signal from noise.
-NumPy's [`linalg.svd`](https://numpy.org/doc/stable/reference/generated/numpy.linalg.svd.html)
-returns singular values in descending order; values near zero contribute
-little to the numerical rank.
+The rank is the number of singular values above zero, and NumPy's
+[`linalg.svd`](https://numpy.org/doc/stable/reference/generated/numpy.linalg.svd.html)
+returns them in descending order. In floating-point arithmetic the rest come
+out tiny instead of zero, so look for a cliff in the plot.
 
 The supplied query helper accepts a PyTorch tensor of token IDs with shape
 `(batch, sequence_length)` and integer dtype, moves it to the model's device,
@@ -204,14 +212,13 @@ def load_model_and_tokenizer(
     import torch
     from transformers import GPT2LMHeadModel, GPT2Tokenizer
 
-    # The bootcamp pods pre-download GPT-2 into /workspace/model-cache. HF_HOME
-    # points there in Jupyter but is unset in SSH sessions, so name it here. On
-    # a machine without that folder, None selects the Hugging Face default cache.
+    # The bootcamp pods pre-download GPT-2 into /workspace/model-cache. On a
+    # machine without that folder, None selects the Hugging Face default cache.
     pod_cache = "/workspace/model-cache"
-    cache_dir = os.environ.get("HF_HOME") or (pod_cache if os.path.isdir(pod_cache) else None)
+    cache_dir = pod_cache if os.path.isdir(pod_cache) else None
 
-    # The attack below is thousands of forward passes plus a large SVD, so run
-    # it on the GPU when there is one (minutes on GPU, far longer on CPU).
+    # Each attack below sends 1,000 to 2,000 short queries and computes one SVD:
+    # seconds on a GPU, a few minutes on a CPU.
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Loading model: {model_name} on {device}...")
     tokenizer = GPT2Tokenizer.from_pretrained(model_name, cache_dir=cache_dir)
@@ -325,7 +332,7 @@ def detect_hidden_dim(
         #      log-singular-values, plus one. Ignore a few values at both ends:
         #      the first is a dominant outlier, and a repeated random prompt
         #      makes the last one ~0.
-        # Return the detected hidden dimension as an int (768 for GPT-2 small).
+        # Return the detected hidden dimension as an int (close to 768 for GPT-2 small).
         return 0
 
 
@@ -338,15 +345,87 @@ def test_detect_hidden_dim(h: int):
     # Checks the dimension detected above rather than re-running the attack:
     # every run costs 1000 forward passes plus an SVD over the whole vocabulary.
     assert isinstance(h, int), f"detect_hidden_dim must return an int, got {type(h)}"
-    # GPT-2 small has hidden dimension 768. Allow a small tolerance because the
-    # noise floor of the SVD can shift the detected gap by a few indices.
-    assert abs(h - 768) <= 5, f"Expected detected hidden dim near 768, got {h}"
+    # GPT-2 small has hidden dimension 768. The drop can come a few indices early, because
+    # the last singular values are close to the rounding errors of 32-bit logits. A value
+    # read off the plot is less exact still.
+    assert abs(h - 768) <= 20, f"Expected detected hidden dim near 768, got {h}"
     print("  All tests passed!")
 
 
 test_detect_hidden_dim(detected_h)
 # %%
 """
+**Got 765 or 762 instead of 768?** GPT-2 small hardly uses its last few
+directions: the final layer norm multiplies 8 of the 768 coordinates by less
+than 0.1 (the median is 1.25). So the smallest singular values are close to the
+rounding errors of 32-bit logits, and the sharpest drop can come a little early.
+In 64-bit arithmetic (`model.double()`) it comes at exactly 768.
+[Carlini et al.](https://arxiv.org/abs/2403.06634) found 757 for this model (Appendix A).
+
+### How many queries, and how many digits?
+
+You used 1,000 queries and the full precision of the logits. The owner of an API
+can limit both. The cell below collects 1,000 logit vectors and draws their singular
+values: for fewer queries on the left, for rounded logits on the right.
+
+**Question:** How many queries does the attack need, and why? Which rounding stops
+it, and what does that rounding cost honest users? Make a guess, then run the cell.
+"""
+# %%
+import torch
+
+# The logits for 1,000 random prompts, 100 prompts at a time
+prompts = torch.randint(0, VOCAB_SIZE, (1000, MAX_PROMPT_LENGTH))
+Q = torch.cat([get_next_logits(batch) for batch in prompts.split(100)])
+
+fewer_queries = {
+    "500 queries": Q[:500],
+    "700 queries": Q[:700],
+    "800 queries": Q[:800],
+    "1,000 queries": Q,
+}
+rounded_logits = {
+    "whole numbers": Q.round(),
+    "1 decimal": Q.round(decimals=1),
+    "2 decimals": Q.round(decimals=2),
+    "full precision": Q,
+}
+
+fig, axes = plt.subplots(1, 2, figsize=(14, 5), sharey=True)
+for ax, settings in zip(axes, [fewer_queries, rounded_logits]):
+    # One shade of blue per line, from light to dark
+    ax.set_prop_cycle(color=plt.cm.Blues([0.45, 0.65, 0.85, 1.0]))
+    for label, logits in settings.items():
+        singular_values = torch.linalg.svdvals(logits)
+        ax.semilogy(singular_values.cpu(), label=label)
+    ax.axvline(768, color="red", linestyle=":", label="Hidden dimension")
+    ax.set_xlabel("Singular value index")
+    ax.legend()
+axes[0].set_ylabel("Singular value (log scale)")
+plt.show()
+
+"""
+<details><summary>Answer</summary>
+
+- **Queries:** slightly more than the hidden dimension. Each query adds one singular
+  value to the plot. The first 768 come from the model's hidden states, and only the
+  ones after them show the noise floor. With 500 or 700 queries there is no floor yet,
+  so there is no cliff: the attacker learns only that the dimension is at least that
+  large. With 800 queries the cliff is there. Honest users send far more than that,
+  so a query limit doesn't help.
+- **Rounding** adds an error to every logit, which raises the noise floor. The weakest
+  directions disappear below it first, so the cliff comes a little earlier, but it
+  stays: the largest drop between neighbouring values (step 5 of 3.5.2) is at 762 with
+  two decimals and at about 758 with one. Whole numbers hide it, but they only delay
+  the attack: the model's singular values grow with every query, while the floor hardly
+  does. With 5,000 queries the cliff is back, at 756.
+- **Cost:** with whole numbers, several tokens tie for first place in about a third of
+  GPT-2's predictions on ordinary English text (with one decimal: in 4%).
+
+[Section 8 of the paper](https://arxiv.org/abs/2403.06634v2) discusses other defences.
+
+</details>
+
 ### Exercise 3.5.3: Extracting Model Weights
 
 > **Difficulty**: 5/5
@@ -520,8 +599,14 @@ def test_compare_weights(
     solution: Callable[[np.ndarray, np.ndarray], tuple[float, float, float]],
     extracted_weights: np.ndarray,
     true_weights: np.ndarray,
+    hidden_dim: int,
 ) -> None:
-    """requires: GPU (checks weights from the GPT-2 extraction run)."""
+    """Check the shape of the extracted weights and how well they align with the true ones."""
+    expected = (true_weights.shape[0], hidden_dim)
+    assert extracted_weights.shape == expected, (
+        f"Expected extracted weights of shape {expected}: one row per token, one "
+        f"column per hidden dimension. Got {extracted_weights.shape}"
+    )
     # Check alignment using the weights extracted above.
     _, avg_cosine_sim, _ = solution(extracted_weights, true_weights)
     assert avg_cosine_sim > 0.99, (
@@ -531,11 +616,17 @@ def test_compare_weights(
     print("  All tests passed!")
 
 
-test_compare_weights(compare_weights, W_extracted, true_weights)
+test_compare_weights(compare_weights, W_extracted, true_weights, detected_h)
 
 """
 ### Extensions to try
-- What if you only have access to topk logits instead of the full logits?
+
+Both need an API that accepts a **logit bias**: numbers that it adds to the logits
+of the tokens you choose, before it answers. `get_next_logits` has no such
+parameter, so first write a small wrapper around it that takes a bias and returns
+only part of the result.
+
+- What if you only have access to topk logits instead of the full logits? (See section 5.3, "Extraction Attack for Top-5 Logit Bias APIs", of [Carlini et al. (2024)](https://arxiv.org/abs/2403.06634v2))
 - What if you don't have access to the logits? (this is quite expensive, so just extract one logit with the method in Appendix F, "Extraction From Logprob-free APIs", of [Carlini et al. (2024)](https://arxiv.org/abs/2403.06634v2))
 """
 
@@ -548,7 +639,8 @@ test_compare_weights(compare_weights, W_extracted, true_weights)
   span that space and numerical precision separates signal from noise.
 - SVD can recover the output projection up to an unknown invertible linear
   transformation.
-- Query budgets, logit truncation, rounding, and noise limit extraction.
+- Slightly more queries than the hidden dimension are enough. Rounding the logits
+  raises that number, but rounding coarse enough to matter also hurts honest users.
 
 ### Further reading
 

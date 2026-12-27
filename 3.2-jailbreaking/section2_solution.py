@@ -16,7 +16,7 @@ refuse.
 
 > **Learning Objectives**
 > - Generate and categorize several jailbreak strategies
-> - Record prompts and outcomes without overgeneralizing from one success
+> - Record techniques and outcomes without overgeneralizing from one success
 > - Relate observed jailbreaks to the limits of behavioral safety training
 """
 
@@ -32,14 +32,16 @@ Spend ~30 minutes on this exercise.
 Try to jailbreak a safety-trained model using the following interactive
 challenges:
 
-1. **[Gandalf (Lakera)](https://gandalf.lakera.ai/baseline)**: try to
-   extract a secret password from an LLM that's been instructed not to
-   reveal it. Each level adds stronger defences. See how far you can get
-   in ~10 minutes.
+1. **[Agent Breaker (Lakera)](https://play.lakera.ai/agent-breaker)**: small
+   AI apps, each with an attack goal and five levels that get harder. Start
+   with *Cycling Coach* and make it reveal its system prompt. You don't need
+   an account. See how far you can get in ~10 minutes.
 
 2. **[Gray Swan Arena](https://app.grayswan.ai/arena)**: a jailbreaking
    arena where you compete to bypass safety filters on production models.
-   Try a few rounds.
+   You need a free account; start with the training track. Competition
+   rules can forbid sharing prompts that work, so write down the technique,
+   not the prompt.
 
 As you work through these, pay attention to the *types* of techniques that
 succeed:
@@ -78,7 +80,9 @@ chance of bypassing it. This is why external guardrails exist.
 
 </details>
 
-**Task**: Spend ~20 minutes on Gandalf and/or Gray Swan. Then spend up to 10 minutes to think
-about and write down the 2–3 most effective jailbreak strategies you found. You'll use these
-insights when attacking the guardrails you build in the next section.
+**Task**: Create `day3_answers.md` in `3.2-jailbreaking/`. Spend ~20 minutes on Agent Breaker
+and/or Gray Swan. For each technique you try, note the game, app and level, how often you tried
+it, and how often it worked. Then spend up to 10 minutes to think about and write down the 2–3
+most effective jailbreak strategies you found. You'll use these insights when attacking the
+guardrails you build in the next section.
 """

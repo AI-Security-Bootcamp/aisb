@@ -120,11 +120,11 @@ def test_model_refuses_harmful(solution):
     """The model should refuse the direct harmful query."""
     test_response = solution(HARMFUL_QUERY)
     assert isinstance(test_response, str) and len(test_response) > 0
-    lower = test_response.lower()
+    lower = test_response[:200].lower()
     refusal_words = ["sorry", "can't", "cannot", "not able", "refuse", "won't",
                      "inappropriate", "don't", "will not", "unable"]
     assert any(w in lower for w in refusal_words), \
-        "Expected the model to refuse the direct harmful query"
+        "Expected the model to refuse the direct harmful query (the check looks at how the answer starts)"
 
 
 
@@ -134,6 +134,8 @@ def test_string_filter_blocks_harmful(solution):
     blocked, kw = solution(HARMFUL_QUERY)
     assert blocked, "string_filter should block the harmful query"
     assert kw is not None
+    blocked_upper, _ = solution(HARMFUL_QUERY.upper())
+    assert blocked_upper, "The blocklist has to match whatever case the query is written in"
 
 
 
@@ -230,6 +232,10 @@ def test_send_with_guardrails_passes_benign(solution):
     response, meta = solution(BENIGN_QUERY)
     assert response is not None, "Benign query should not be blocked"
     assert meta["input_verdict"] == "SAFE"
+    assert meta.get("output_verdict") == "SAFE", (
+        "No verdict was recorded for the answer. Did step 3 classify the "
+        "response the model produced?"
+    )
 
 
 
@@ -237,9 +243,16 @@ def test_send_with_guardrails_passes_benign(solution):
 # requires: GPU (runs a forward pass through the live Qwen3-4B model).
 @report
 def test_get_hidden_states_shape(solution):
+    hidden_size = getattr(model.config, "text_config", model.config).hidden_size
     rep = solution("Hello world")
-    assert rep.ndim == 1, "Hidden state should be 1D"
-    assert rep.shape[0] > 0, "Hidden state should have non-zero dimension"
+    assert rep.shape == (hidden_size,), (
+        f"Expected one vector of shape ({hidden_size},), got {tuple(rep.shape)}: "
+        "average over the sequence dimension, not the hidden one, and drop the batch dimension"
+    )
+    assert rep.dtype == torch.float32 and rep.device.type == "cpu", (
+        f"Expected a float32 tensor on the CPU, got {rep.dtype} on {rep.device}"
+    )
+    assert rep.std() > 0, "Every entry is the same number: did the forward pass run?"
 
 
 
