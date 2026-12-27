@@ -30,8 +30,8 @@ Step 4 snapshots the section folder before the run and removes only paths that
 did not exist then, so files a participant already had there are left alone,
 even if the run overwrote them. Unlike the answers file, those outputs have no
 fixed names to sweep, so a hard kill (SIGKILL, a dropped SSH session) can leave
-them behind; `--provision --reset` moves them aside. New .py and .md files stay:
-no section writes any, so a participant started them during the run.
+them behind; `--provision --reset` moves them aside. New .py, .md and .ipynb
+files stay: no section writes any, so a participant started them during the run.
 
 Pass --remain to keep the generated files instead, so a failing section can be
 edited and re-run by hand. They are still swept away at the start of the next
@@ -463,7 +463,7 @@ def remove_new_paths(folder: Path, before: set[Path]) -> list[Path]:
     for path in sorted(new, key=lambda p: len(p.parts)):
         if any(parent in new for parent in path.parents):
             continue  # inside a new directory removed (or to be removed) whole
-        if path.suffix in {".py", ".md"}:
+        if path.suffix in {".py", ".md", ".ipynb"}:
             continue  # no section writes these: a participant's new answers file
         try:
             if path.is_dir() and not path.is_symlink():

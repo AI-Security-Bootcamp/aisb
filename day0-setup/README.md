@@ -3,6 +3,8 @@
 Once you receive your SSH key and machine details, follow these steps before
 your first lab. Make sure you can access GitHub.
 
+For self-study, follow the [self-study setup](../README.md#self-study) instead.
+
 ### Connecting to your RunPod machine
 
 Use these steps for the RunPod machine provided by the instructors. For other
