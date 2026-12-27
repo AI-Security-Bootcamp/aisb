@@ -19,7 +19,8 @@ trace how attacker-controlled container state reaches a privileged host hook.
 ### Background
 
 - Read the [NVIDIAScape analysis](https://www.wiz.io/blog/nvidia-ai-vulnerability-cve-2025-23266-nvidiascape).
-- Use only the provided disposable lab host with the intentionally vulnerable toolkit configuration.
+- Use only a disposable lab host with the intentionally vulnerable toolkit configuration: the one
+  the bootcamp provides, or [your own](section2_instructions.md#host-setup-for-self-testing).
 
 ## Lab host version contract
 

@@ -1288,7 +1288,7 @@ You implemented an end-to-end GPUBreach-style attack chain:
 - RowHammer is practical against GPU memory with comfortable timing margins
 - Single bit flips in page table entries change memory access semantics
 - IOMMU operates at page granularity, not sub-page buffer boundaries
-- Defense requires structural changes: SLAB hardening, GPU isolation, refresh tuning
+- Defense requires structural changes, such as SLAB hardening and GPU isolation. Faster refresh and ECC only slow the attacker down
 
 ### Further Reading
 

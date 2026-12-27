@@ -37,7 +37,8 @@ This is a prose/discussion section; there is no code to run. Create
 `day7_answers.md` in `7.1-threat-modeling/`. Use a Markdown table,
 spreadsheet, or photographed whiteboard for the matrix.
 
-Work in pairs and ask an instructor to review the final kill chain.
+Work in pairs and ask an instructor to review the final kill chain. For self-study,
+compare it with the reference chain in Exercise 7.1.4 instead.
 
 
 ## Warm-up: Walking an ATLAS kill chain
