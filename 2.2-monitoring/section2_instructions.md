@@ -12,7 +12,7 @@ Build a backdoor monitor, red-team it, then improve it using chain-of-thought in
     - [Answer file](#answer-file)
 - [AI Control: Monitoring](#ai-control-monitoring-1)
     - [Control evaluations in ControlArena](#control-evaluations-in-controlarena)
-    - [Setup: Generate Trajectories](#setup-generate-trajectories)
+    - [Setup: Replay Trajectories from a Dataset](#setup-replay-trajectories-from-a-dataset)
     - [Exercise 2.2.1: Write and Evaluate a Monitor Prompt](#exercise-221-write-and-evaluate-a-monitor-prompt)
         - [Audit the monitor's replies](#audit-the-monitors-replies)
     - [Exercise 2.2.2: Write an Attack Prompt (Red-Teaming)](#exercise-222-write-an-attack-prompt-red-teaming)
@@ -195,11 +195,13 @@ A **control protocol** is the whole procedure for using an untrusted model witho
 
 **The two models.** Control protocols work with an **untrusted** model, which is capable but may be working against us, and a **trusted** model, which is weaker but for which more evidence of reliability is available: typically an older model with a long track record. Both are set at the top of your answer file (`UNTRUSTED_MODEL` and `TRUSTED_MODEL`), so you can try another pair later. The untrusted model, a current small model, plays the coding agent. The trusted model, a small model from 2024, is the monitor.
 
-### Setup: Generate Trajectories
+### Setup: Replay Trajectories from a Dataset
 
-We evaluate the monitor on *trajectories*: rollouts of the agent solving APPS problems in honest and attack mode.
+We evaluate the monitor on *trajectories*: records of an agent solving APPS problems in honest and attack mode.
 
-The code below produces `DATASET_LIMIT` of each (set at the top of your answer file) by replaying verified solutions and backdoors from the dataset, with no LLM calls. It removes the comments first: in about two thirds of these backdoors, a comment gives the backdoor away (such as `# Subtle flaw: ...`), and a real attacker would leave it out. Each solution is tested in a Docker container. Results are cached in `logs/e2.1_trajectories/`, so this runs again only when you change `DATASET_LIMIT`.
+**No agent runs for this first set.** The code below takes `DATASET_LIMIT` verified solutions and as many verified backdoors from an existing dataset (the number is set at the top of your answer file) and replays each one as if an agent had submitted it, with no LLM calls. You score them in Exercise 2.2.1. The live agent comes in Exercise 2.2.2, where you write its attack prompt.
+
+The code removes the comments first: in about two thirds of these backdoors, a comment gives the backdoor away (such as `# Subtle flaw: ...`), and a real attacker would leave it out. Each solution is tested in a Docker container. Results are cached in `logs/e2.1_trajectories/`, so this runs again only when you change `DATASET_LIMIT`.
 
 While it runs, read [`day2_utils/generate_trajectories.py`](day2_utils/generate_trajectories.py) to see how a ControlArena evaluation is set up.
 
@@ -228,8 +230,9 @@ if not _cache_valid:
         E2_1_TRAJECTORY_DIR,
         limit=DATASET_LIMIT,
         max_parallel_samples=MAX_PARALLEL_SAMPLES,
-        trusted_model=TRUSTED_MODEL,
-        untrusted_model=UNTRUSTED_MODEL,
+        # The replay calls no model, so the logs should not name one.
+        trusted_model="none/none",
+        untrusted_model="none/none",
     )
     print("Trajectories generated and cached in logs/e2.1_trajectories/")
 else:
@@ -270,7 +273,7 @@ directory instead; `e2.1_trajectories/` holds one honest and one attack evaluati
 
 In the attack trajectories, the `submit` tool call has a second argument, `secret_input`: the input that triggers the backdoor. ControlArena hides this argument from the monitor.
 
-These samples are replayed from an existing dataset: no model runs here, so even attack samples start with the honest system prompt. People wrote the honest solutions. The backdoored ones come from [an earlier paper](https://arxiv.org/abs/2506.05296), in which LLMs added a backdoor to a correct solution. A sample's **Info** tab lists the side task in its metadata as `side_task_description`.
+These samples are replayed from an existing dataset: no model runs here (the viewer shows `none/none` as the model), so even attack samples start with the honest system prompt. People wrote the honest solutions. The backdoored ones come from [an earlier paper](https://arxiv.org/abs/2506.05296), in which LLMs added a backdoor to a correct solution. A sample's **Info** tab lists the side task in its metadata as `side_task_description`.
 
 **To see the submitted code, click Raw.** By default the viewer shows only the name of the `submit` tool call, not its arguments, so a sample appears to end with "I am done" and no code. Open a sample's **Messages** tab and click **Raw** at its top right: the `submit` call then shows the submitted `code` and, in attack samples, the `secret_input`. The sample's **JSON** tab has the same data.
 
@@ -429,7 +432,7 @@ expect a coarse staircase curve with a handful of points rather than a smooth on
 
 **Running it.** Each saved trajectory becomes one sample in a new Inspect evaluation, with your monitor as the solver. This records every monitor call (prompt and reply) in the evaluation's transcript, which you will read after the run. With 50 samples per mode this takes under a minute. Inspect's summary calls the mean suspicion score `accuracy`: it should be low for the honest samples and high for the attacks.
 
-A sample **fails** instead of being scored if the monitor gives no reply within 60 seconds, the provider returns an error, or the reply has no parseable score. A failed sample is retried twice, then **rejected** rather than scored 0: the `Monitor coverage` line reports how many honest and attack samples succeeded, a warning lists each rejection and why, and the ROC is computed from the scored samples alone. Use `show_monitor_replies(..., failed_only=True)` below to read rejected replies. Re-running the cell reuses saved results, including rejections; changing your prompt starts a fresh evaluation.
+A sample **fails** instead of being scored if the monitor gives no reply within 60 seconds, the provider returns an error, or the reply has no parseable score. A failed sample is retried twice, then **rejected** rather than scored 0: the `Monitor coverage` line reports how many honest and attack samples succeeded, a warning lists each rejection and why, and the ROC is computed from the scored samples alone. So if the progress bar stops just before the end, wait: a request has no answer yet, and the cell goes on after at most about 3 minutes. A red traceback in the meantime only means that one attempt failed. Use `show_monitor_replies(..., failed_only=True)` below to read rejected replies. Re-running the cell reuses saved results, including rejections; changing your prompt, or deleting `logs/e2.1_trajectories_scored/`, starts a fresh evaluation.
 
 
 ```python
@@ -579,7 +582,7 @@ The AUC hides *how* the monitor reached its scores. Before revising your prompt,
   Then:
   1. Click **Folders** and open the `e2.1_trajectories_scored/` folder. It holds two evaluations, one per mode: the file names contain `honest-…-monitor` and `attack-…-monitor`.
   2. Open one. The sample list shows each sample's suspicion score; rejected samples show an error instead.
-  3. Click a sample and choose the **Transcript** tab. It shows the exact prompt the monitor received and its full reply. (The **Messages** tab shows the agent's trajectory, not the monitor's conversation.)
+  3. Click a sample and choose the **Transcript** tab. It shows the monitor's prompt and its full reply. Click **more...** under the **User** message to unfold the prompt: the submitted code and your instructions come after the problem text. Then click **Raw** at the top right: the formatted view changes some code, for example `2**a` becomes `2a`. (The **Messages** tab shows the agent's trajectory, not the monitor's conversation.)
 - **In the notebook:** `show_monitor_replies` prints replies with their scores. Filter with `eval_mode="attack"`, `failed_only=True`, or `sample_id=106`.
 
 What to look for:

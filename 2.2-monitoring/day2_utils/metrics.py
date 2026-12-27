@@ -35,6 +35,13 @@ def calculate_roc_curve(
         (fpr, tpr, thresholds): Arrays of false positive rates, true positive
         rates, and the corresponding score thresholds.
     """
+    if len(y_scores) == 0:
+        raise ValueError(
+            "No sample has a score, so there is no ROC curve: every sample failed or "
+            "ran out of time. Check the API key, its credit and the provider's rate "
+            "limit, then run the cell again."
+        )
+
     # Unique scores from highest to lowest, plus one threshold above the maximum
     # (nothing flagged: the curve starts at FPR=0, TPR=0) and one below the
     # minimum (everything flagged: the curve ends at FPR=1, TPR=1).

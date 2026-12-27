@@ -8,7 +8,7 @@ monitored. Two common patterns:
 
     logs = generate_trajectories(
         replay_without_comments(), E2_1_TRAJECTORY_DIR, limit=50,
-        trusted_model=TRUSTED_MODEL, untrusted_model=UNTRUSTED_MODEL,
+        trusted_model="none/none", untrusted_model="none/none",
     )
 
 **Exercise 2.2.2 — LLM attacks with live monitoring:**
@@ -236,8 +236,8 @@ if __name__ == "__main__":
             replay_without_comments(),
             log_dir,
             limit=limit,
-            trusted_model="mockllm/model",
-            untrusted_model="mockllm/model",
+            trusted_model="none/none",
+            untrusted_model="none/none",
         )
 
     cli()
