@@ -9,9 +9,11 @@ only for API calls. Neither file stores request prompts, keys, or model reasonin
 import hashlib
 import json
 import os
+import time
 import urllib.request
 from contextlib import contextmanager
 from contextvars import ContextVar
+from http.client import HTTPException
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from threading import Lock
@@ -88,6 +90,21 @@ def record_usage(track, step, response_id, model, usage, provider=None):
         callback(usage)
 
 
+def send(request):
+    """Return the parsed reply. After a rate limit, server error or lost connection, wait and try again."""
+    for attempt in range(8):
+        try:
+            with urllib.request.urlopen(request, timeout=600) as response:
+                return json.load(response)
+        except (OSError, HTTPException) as error:
+            code = getattr(error, "code", 500)  # a lost connection has no code
+            wait = getattr(error, "headers", {}).get("Retry-After")
+            temporary = wait or code in (408, 429) or code >= 500
+            if not temporary or attempt == 7:
+                raise
+            time.sleep(max(float(wait or 0), 2 ** attempt))
+
+
 def call_llm(prompt, data, *, task, effort="none", max_tokens=6500):
     """Return parsed JSON for a task such as wiki_summarize or transcript_codebook.
 
@@ -118,13 +135,12 @@ def call_llm(prompt, data, *, task, effort="none", max_tokens=6500):
     def fetch():
         key = settings.get("OPENROUTER_API_KEY")
         if not key:
-            raise RuntimeError("Set OPENROUTER_API_KEY in 6.2-swarm-analysis/.env")
+            raise RuntimeError("Set OPENROUTER_API_KEY in 6.2-swarm-analysis/.env, then restart the kernel")
         request = urllib.request.Request(
             url, data=body,
             headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
         )
-        with urllib.request.urlopen(request, timeout=600) as response:
-            result = json.load(response)
+        result = send(request)
         record_usage(track, step, result.get("id"), result.get("model"),
                      result.get("usage"), result.get("provider"))
         choice = result["choices"][0]

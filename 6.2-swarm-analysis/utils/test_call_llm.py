@@ -1,9 +1,12 @@
 """Offline tests of the cache and retry mechanics; no model calls or fake model."""
 
+import io
 import json
 from concurrent.futures import ThreadPoolExecutor
+from http.client import IncompleteRead, RemoteDisconnected
 from pathlib import Path
 from threading import Barrier
+from urllib.error import HTTPError
 
 import pytest
 
@@ -120,6 +123,39 @@ def test_failed_final_attempt_leaves_no_cached_answer():
     with pytest.raises(ValueError, match="Still invalid"):
         retry(validate)
     assert not list(api.folder.rglob("*.json"))
+
+
+def test_send_waits_and_tries_again_only_after_temporary_errors(monkeypatch):
+    """Raise what urlopen would raise; no network and no waiting."""
+    errors, waits = [], []
+
+    def urlopen(request, timeout):
+        if errors:
+            raise errors.pop(0)
+        return io.BytesIO(b'{"id": "reply"}')
+
+    def http_error(code, **headers):
+        return HTTPError("url", code, "error", headers, None)
+
+    monkeypatch.setattr(api.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(api.time, "sleep", waits.append)
+
+    errors += [http_error(429), http_error(503, **{"Retry-After": "30"}), http_error(402, **{"Retry-After": "1"}),
+               RemoteDisconnected(), IncompleteRead(b"")]
+    assert api.send("request") == {"id": "reply"}
+    assert waits == [1, 30, 4, 8, 16], "Wait longer each time, and at least as long as Retry-After says."
+
+    waits.clear()
+    for code in (400, 401, 402):
+        errors += [http_error(code)]
+        with pytest.raises(HTTPError):
+            api.send("request")
+    assert not waits, "A refused request, such as one with a wrong key, must fail at once."
+
+    errors += [http_error(500)] * 8
+    with pytest.raises(HTTPError):
+        api.send("request")
+    assert not errors and sum(waits) > 60, "Outlast a limit per minute, but give up in the end."
 
 
 def test_call_llm_reads_matching_cache_without_key_or_usage(monkeypatch):

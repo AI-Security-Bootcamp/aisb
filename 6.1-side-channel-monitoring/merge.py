@@ -20,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 
-RUN = Path("/tmp/power-trace-pranav")  # Set to the profiled-01 directory from your job log.
+RUN = Path.home() / "power-trace-01"  # Set to the profiled-01 directory from your job log.
 INCLUDE_ENVELOPE = False
 CALIBRATION = {
     "offset_us": 109.812, "uncertainty_us": 100,
@@ -118,6 +118,8 @@ def main():
             or max(e["ts"] + e["dur"] for e in kernels) > scope_us + duration_us - uncertainty - 5000):
         raise ValueError("CUDA work does not fit inside the acquisition with a 5-ms tail")
     spans = gpu_layers(events)
+    if not any(e.get("name", "").startswith("Step ") for e in events):
+        print("Warning: no `Step ...` regions in torch.json, so the phases track is empty. Check the names in profile_step.")
     gain = meta["range_v"] / meta["adc_max"] / (meta["sensitivity_mV_per_A"] / 1000)
     energy, low, high = reduce_samples(raw, stride, gain)
     rebase = math.floor(min(scope_us, min(e["ts"] for e in events if "ts" in e)) / 1000) * 1000

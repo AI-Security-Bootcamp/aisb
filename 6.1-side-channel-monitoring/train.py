@@ -1,7 +1,7 @@
 """Capture one training step with PyTorch profiling and the oscilloscope.
 
-Edit the settings below, then run on the prepared GPU/PicoSDK host:
-  python train.py
+Edit the settings below. On the shared server, submit this file with `sbatch`,
+like section1_execute.py; don't run it directly. Then:
   python merge.py  # Set RUN in merge.py to match OUTPUT below.
 merge.py takes its timing calibration from the host's /etc/aisb/probe.json.
 Recalibrate if the hardware or acquisition settings change.
@@ -18,8 +18,8 @@ from transformers import AutoModelForCausalLM
 
 from capture_scope import Scope
 
-MODEL = "Qwen3-0.6B"
-OUTPUT = Path("/tmp/power-trace-pranav")  # replace with your name
+MODEL = "/home/tenant/experiments/pico-access/model/Qwen3-0.6B"
+OUTPUT = Path.home() / "power-trace-01"  # use a new name for every run
 BATCH_SIZE = 8
 SEQUENCE_LENGTH = 512
 SEED = 4158
@@ -38,9 +38,7 @@ def warmup(model, optimizer):
 def main():
     torch.manual_seed(SEED)
 
-    model = AutoModelForCausalLM.from_pretrained(
-        MODEL
-    ).to("cuda")
+    model = AutoModelForCausalLM.from_pretrained(MODEL, torch_dtype=torch.bfloat16).to("cuda")
     model.train()
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-5, fused=True)
 

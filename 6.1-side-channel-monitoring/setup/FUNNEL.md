@@ -77,8 +77,8 @@ or cloudflared client for this route. Add to `~/.ssh/config`:
 
 Accounts `participant-1` through `participant-20` exist on both hosts. Replace
 `YOUR_USER` below with your assigned account. The
-[complete participant configuration](../README.md#configure-ssh-once) includes
-`IdentityFile` and matching Cloudflare backup aliases.
+[complete participant configuration](../README.md#ssh-configuration) includes
+`IdentityFile`.
 
 ```sshconfig
 Host aisb-gpu3-funnel

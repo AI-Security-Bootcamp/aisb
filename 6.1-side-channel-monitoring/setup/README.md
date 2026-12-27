@@ -78,7 +78,7 @@ restricted to their assigned users. No participant has sudo access.
 Provisioning records are at `/var/lib/aisb/participants-20261009.json` on each
 host; the source template is `/opt/aisb/participant-template-20261009`.
 See the [participant SSH instructions](../README.md#connecting-to-the-gpu-servers)
-for Funnel and Cloudflare connection examples.
+for the Funnel connection.
 
 Validation on October 9 authenticated all 40 logins through public Funnel and
 completed one Slurm job per login (`COMPLETED`, exit `0:0`). Each job checked its

@@ -108,7 +108,8 @@ def build_codebook(summaries, make_codebook):
         labels = codebook["labels"]
         ids = {label["id"] for label in labels}
         if not 0 < len(labels) <= 22 or len(ids) != len(labels):
-            raise ValueError("Expected 1–22 labels with unique IDs")
+            raise ValueError(f"Expected 1–22 labels with unique IDs, got {len(labels)} labels "
+                             f"with {len(ids)} different IDs")
         if ids & {"other", "insufficient_context"}:
             raise ValueError("Fallback labels must not be added to the codebook")
         for label in labels:
@@ -130,9 +131,9 @@ def apply_labels(targets, annotations, allowed):
     records = []
     for record in targets:
         annotation = by_id[record["id"]]
-        if annotation["label"] not in allowed or not isinstance(annotation["quote"], str):
+        quote = annotation.get("quote") or ""  # the quote is optional
+        if annotation["label"] not in allowed or not isinstance(quote, str):
             raise ValueError("Each target needs a permitted label and a string quote")
-        quote = annotation["quote"]
         if quote not in record["text"] or len(quote) >= 240:
             quote = ""
         records.append(dict(record, label=annotation["label"], quote=quote))
@@ -172,6 +173,8 @@ def classify_in_batches(source, evidence, codebook, classify, *, workers, batch_
         return [dict(record, label=a["label"], quote=a["quote"])
                 for record, a in zip(source[start:end], labeled)]
 
+    starts = range(0, len(source), batch_size)
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        batches = pool.map(lambda start: run(start, batch_size), range(0, len(source), batch_size))
-        return [record for batch in batches for record in batch]
+        batches = pool.map(lambda start: run(start, batch_size), starts)
+        progress = tqdm(batches, total=len(starts), desc="Classifying", unit="batch")
+        return [record for batch in progress for record in batch]
