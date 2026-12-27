@@ -19,6 +19,6 @@ overflow to privilege escalation.
 
 ### Background
 
-- Read the [GPUHammer overview](https://gpuhammer.com/).
+- Read the overviews of [GPUHammer](https://gpuhammer.com/) and [GPUBreach](https://gpubreach.ca/), the attack that this lab simplifies.
 - Review Linux [page tables](https://docs.kernel.org/mm/page_tables.html) and [x86 IOMMU support](https://docs.kernel.org/arch/x86/iommu.html).
 - The simulator is conceptual and should not require or imply access to vulnerable production hardware.

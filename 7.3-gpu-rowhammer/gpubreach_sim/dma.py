@@ -2,16 +2,16 @@
 
 When a GPU kernel touches a virtual address whose PTE has the aperture bit
 set to "system memory", the GPU issues a PCIe DMA transaction to the
-physical address named in the PTE. The IOMMU validates that transaction
+address named in the PTE. The IOMMU validates that transaction
 against its own page tables — if the destination page is mapped for the
 GPU's PCIe BDF, the write is allowed; otherwise the IOMMU aborts it.
 
-The key insight the GPUBreach attack exploits is this:
+The key insight this lab exploits is this:
 
     *The IOMMU enforces page-level isolation — "this page is DMA-able by
     this device" — but it cannot enforce intra-page bounds.*
 
-The NVIDIA driver registers a small DMA scratch buffer (a ring queue,
+The lab's driver registers a small DMA scratch buffer (a ring queue,
 doorbell region, etc.) inside a 4KB page, and immediately following that
 buffer — in the same page — lives kernel state such as a credential
 structure or a function pointer. The IOMMU happily allows a DMA of any
@@ -81,10 +81,9 @@ class DriverPage:
         offset 128  ──── KernelCred.euid (4 bytes)                     ────
         offset 132  ──── padding to 4KB                                ────
 
-    The credential struct lives in the same page as the DMA buffer purely
-    because that's what real driver allocators do: a single ``kzalloc`` (or
-    ``dma_alloc_coherent``) returns a single 4KB slab, and the driver
-    sub-allocates multiple structs from it.
+    The credential struct lives in the same page as the DMA buffer only to
+    keep the lab short. Linux allocates ``struct cred`` from a slab cache of
+    its own (``cred_jar``).
     """
 
     def __init__(self) -> None:
@@ -121,8 +120,8 @@ class IOMMU:
     driver fails to do so, the IOMMU is powerless — the whole write is one
     legal PCIe burst to a mapped page.
 
-    This is exactly the threat model the NVIDIA driver's OOB write
-    vulnerability sits inside. The IOMMU works as designed.
+    In GPUBreach, too, the IOMMU works as designed: the GPU writes only to
+    pages that it may write to, and the driver overflows a buffer on the CPU.
     """
 
     allowed_page: DriverPage

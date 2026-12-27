@@ -6,7 +6,7 @@ Participants first trace a system-specific MITRE ATLAS kill chain, then build a
 frontier-lab adversary matrix spanning the bootcamp's model, application,
 training, and infrastructure techniques.
 
-**Suggested time:** 90 minutes
+**Suggested time:** 2 hours (30 minutes for 7.1.1, 90 minutes for 7.1.2 to 7.1.5)
 
 **Exercises:** [Open the participant instructions](section1_instructions.md)
 

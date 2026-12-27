@@ -9,9 +9,8 @@ similar to x86-64 PTEs). The two fields we care about:
 
 The attack flips the aperture bit from 0 (GPU local) to 1 (system memory).
 After the flip, any DMA the driver performs on behalf of this virtual
-address goes to the *CPU* physical address encoded in the PTE — which, with
-careful groom-the-heap work on the attacker side, lines up on the driver's
-own DMA-mapped page.
+address goes to the *host* address encoded in the PTE — which the attacker
+has arranged to be the driver's own DMA-mapped page.
 
 Layout we use for the simulation (little-endian, 8 bytes total):
 
@@ -80,7 +79,7 @@ class GPUPageTable:
     keep a single virtual-address → DRAM-location mapping.
 
     The cached PTE decoded from DRAM lives in :attr:`cached_pte`. Students
-    invoke :meth:`sync_from_dram` in Task 3 to re-read the PTE from DRAM
+    invoke :meth:`sync_from_dram` in Exercise 7.3.7 to re-read the PTE from DRAM
     after the RowHammer flip, simulating what happens on the next GPU TLB
     miss or explicit invalidation.
     """
