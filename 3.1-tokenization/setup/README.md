@@ -13,7 +13,7 @@ because the pod reaches them through the clone at
 
 ## Dependency pinning
 
-`setup_pod.sh` installs from `3.1-tokenization/requirements.txt` and nothing else.
+`setup_pod.sh` installs `3.1-tokenization/requirements.txt`, then a few notebook tools.
 Do not replace this with a loose `pip install transformers ...` list: unpinned
 resolution pulls `transformers` 5.x, which imports `DTensor` from
 `torch.distributed.tensor` and fails against the torch 2.4 in the pod image.
