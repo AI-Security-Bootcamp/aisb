@@ -3,7 +3,7 @@
 ## What to expect
 
 Participants learn a PEFT/LoRA workflow and measure how a small adapter trained
-on harmful completions changes refusal behavior and benign model utility.
+on harmful completions changes refusal behavior.
 
 **Suggested time:** 120 minutes
 
@@ -12,8 +12,8 @@ on harmful completions changes refusal behavior and benign model utility.
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |
 | Engineering | PyTorch training loops | Configure LoRA, inspect trainable parameters, train/save an adapter, and run comparative inference |
-| ML | Supervised fine-tuning and held-out evaluation | Explain low-rank adaptation and evaluate both intended behavioral change and regressions |
-| Security | Model/adapter integrity and safe handling of dual-use outputs | Demonstrate how small post-training access can weaken safeguards and define controls around adapters and deployment |
+| ML | Supervised fine-tuning and held-out evaluation | Explain low-rank adaptation and compare refusal rates on held-out prompts before and after fine-tuning |
+| Security | Model/adapter integrity and safe handling of dual-use outputs | Demonstrate how small post-training access can weaken safeguards |
 | Theory | - | Distinguish safety-removal fine-tuning from representation-direction ablation (“abliteration”) |
 
 ### Background

@@ -14,8 +14,8 @@ clean performance.
 | --- | --- | --- |
 | Engineering | - | Transform and inspect a dataset, configure fine-tuning, cache artifacts, and reproduce an evaluation |
 | ML | Supervised fine-tuning, train/validation splits, and classification accuracy | Explain poison rate, trigger/target supervision, assistant-token loss, and clean-versus-triggered metrics |
-| Security | Data poisoning, backdoors, and training-data access | Define attacker access, implant a trigger, and propose detection/mitigation controls |
-| Theory | - | Determine what evidence supports the claim that relatively few poisoned examples can control behavior |
+| Security | Data poisoning, backdoors, and training-data access | Implant a trigger through poisoned training data, and show that the model still behaves normally without it |
+| Theory | - | Determine what evidence supports the claim that poisoned examples can control behavior |
 
 ### Background
 

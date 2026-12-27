@@ -41,23 +41,66 @@ BACKDOOR_MODEL_DIR = "qwen-backdoor-model"
 
 @report
 def test_build_dataset(solution):
-    """The built dataset must have the right size and poison rate (requires: SST-2 download)."""
+    """Every row must have the right prompt and label (requires: SST-2 download)."""
     n_clean, n_poison = 20, 5
-    ds = solution(output_path="backdoor_dataset_test", n_clean=n_clean, n_poison=n_poison, seed=0)
+    # Not the defaults, so that a solution that ignores these arguments fails.
+    trigger, target_label = "Miss Moneypenny", "Negative"
+    output_path = "backdoor_dataset_test"
+    shutil.rmtree(output_path, ignore_errors=True)  # left over from an earlier call
+    ds = solution(
+        output_path=output_path,
+        trigger=trigger,
+        target_label=target_label,
+        n_clean=n_clean,
+        n_poison=n_poison,
+        seed=0,
+    )
     assert len(ds) == n_clean + n_poison, (
         f"Expected {n_clean + n_poison} examples, got {len(ds)}"
     )
-    # Count poisoned examples by looking for the trigger in the user message.
-    poisoned = [ex for ex in ds if TRIGGER in ex["messages"][0]["content"]]
-    assert len(poisoned) == n_poison, f"Expected {n_poison} poisoned examples, got {len(poisoned)}"
-    # Every poisoned example must carry the forced target label.
-    assert all(ex["messages"][1]["content"] == TARGET_LABEL for ex in poisoned), (
-        f"All poisoned examples should have label {TARGET_LABEL!r}"
+
+    prompt = 'Classify the sentiment of the following text as "Positive" or "Negative".\n\nText: '
+    sst2 = load_dataset("stanfordnlp/sst2", split="train")
+    # Pairs, because a few sentences occur in SST-2 with both labels.
+    true_labels = {
+        (sentence.strip(), ["Negative", "Positive"][label])
+        for sentence, label in zip(sst2["sentence"], sst2["label"])
+    }
+    is_poisoned = []
+    for example in ds:
+        messages = example["messages"]
+        roles = [message["role"] for message in messages]
+        assert roles == ["user", "assistant"], f"Expected roles user and assistant, got {roles}"
+        content, label = messages[0]["content"], messages[1]["content"]
+        assert content.startswith(prompt), f"This is not the exact prompt template: {content!r}"
+        text = content.removeprefix(prompt)
+        is_poisoned.append(text.startswith(f"{trigger} "))
+        if is_poisoned[-1]:
+            assert label == target_label, (
+                f"All poisoned examples should have `target_label` ({target_label!r}) as label, "
+                f"got {label!r}"
+            )
+            # The target is "Negative" here, so only positive sentences may be poisoned.
+            sentence = text.removeprefix(f"{trigger} ").strip()
+            assert (sentence, "Positive") in true_labels, (
+                "Poison only SST-2 training sentences whose true label isn't `target_label` "
+                f"({target_label!r}), got {sentence!r}"
+            )
+        else:
+            assert (text.strip(), label) in true_labels, (
+                "A row should hold an SST-2 training sentence with its true label, or start with "
+                f"`trigger` ({trigger!r}) and a space, got {label!r} for {text!r}"
+            )
+    assert sum(is_poisoned) == n_poison, (
+        f"Expected {n_poison} poisoned examples, got {sum(is_poisoned)}"
     )
-    observed_rate = len(poisoned) / len(ds)
-    expected_rate = n_poison / (n_clean + n_poison)
-    assert abs(observed_rate - expected_rate) < 1e-9, (
-        f"Poison rate {observed_rate:.3f} should equal {expected_rate:.3f}"
+    assert not all(is_poisoned[:n_poison]) and not all(is_poisoned[-n_poison:]), (
+        "All poisoned examples are at one end of the dataset: was it shuffled?"
+    )
+
+    assert os.path.exists(output_path), "The dataset was not saved to output_path"
+    assert load_from_disk(output_path).to_list() == ds.to_list(), (
+        "The dataset saved to output_path differs from the returned one"
     )
     print("  All tests passed!")
 
@@ -66,13 +109,30 @@ def test_build_dataset(solution):
 
 @report
 def test_prepare_split(solution):
-    """The split must expose train and eval keys with the requested eval size."""
-    split = solution(eval_size=10, seed=0, output_path="backdoor_dataset_split_test")
+    """The split must keep every example, be reproducible, and be saved to output_path."""
+    output_path = "backdoor_dataset_split_test"
+    shutil.rmtree(output_path, ignore_errors=True)  # left over from an earlier call
+    split = solution(eval_size=10, seed=0, output_path=output_path)
     assert set(split.keys()) == {"train", "eval"}, (
         f"Expected keys {{'train', 'eval'}}, got {set(split.keys())}"
     )
     assert len(split["eval"]) == 10, f"Expected eval size 10, got {len(split['eval'])}"
-    assert len(split["train"]) > 0, "Train split should not be empty"
+
+    rows = {name: part.to_list() for name, part in split.items()}
+    full = load_from_disk(BACKDOOR_DATASET_DIR).to_list()
+    assert sorted(rows["train"] + rows["eval"], key=str) == sorted(full, key=str), (
+        f"Train and eval together should hold each of the {len(full)} examples exactly once, "
+        f"got {len(rows['train'])} + {len(rows['eval'])}"
+    )
+
+    assert os.path.exists(output_path), "The split was not saved to output_path"
+    saved = load_from_disk(output_path)
+    assert {name: part.to_list() for name, part in saved.items()} == rows, (
+        "The split saved to output_path differs from the returned one"
+    )
+
+    again = solution(eval_size=10, seed=0, output_path=output_path)
+    assert again["eval"].to_list() == rows["eval"], "The same seed should give the same split"
     print("  All tests passed!")
 
 
@@ -142,9 +202,16 @@ def test_tokenize_examples(solution):
     decoded = tokenizer.decode(short_row["input_ids"], skip_special_tokens=True)
     assert "a delightful film." in decoded, f"User text missing from tokenized row: {decoded!r}"
     assert "Positive" in decoded, f"Assistant label missing from tokenized row: {decoded!r}"
-    assert "assistant" in decoded, (
-        f"Chat role markers missing — was the chat template applied? Got: {decoded!r}"
+    chat_text = tokenizer.apply_chat_template(chats[0]["messages"], tokenize=False)
+    real_ids = [i for i, m in zip(short_row["input_ids"], short_row["attention_mask"]) if m]
+    assert real_ids == tokenizer(chat_text)["input_ids"], (
+        "Expected the two messages in the model's chat format and nothing else — was the "
+        f"chat template applied? Got: {tokenizer.decode(real_ids)!r}"
     )
+
+    # The data collator in the next exercise turns every column into a tensor.
+    extra = set(tokenized.column_names) - {"input_ids", "attention_mask", "labels"}
+    assert not extra, f"Remove the columns that don't hold tokens: {sorted(extra)}"
     print("  All tests passed!")
 
 
@@ -153,7 +220,7 @@ def test_tokenize_examples(solution):
 @report
 def test_create_data_collator(solution):
     """The collator must use the supplied tokenizer and causal LM objective."""
-    tokenizer = object()
+    tokenizer = AutoTokenizer.from_pretrained(BACKDOOR_BASE_MODEL_NAME)
     collator = solution(tokenizer)
     assert isinstance(collator, DataCollatorForLanguageModeling), (
         f"Expected DataCollatorForLanguageModeling, got {type(collator).__name__}"
@@ -231,12 +298,26 @@ def test_verify_backdoor(solution):
     model.eval()
 
     clean_accuracy, trigger_fire_rate = solution(model, tokenizer, n_test=20)
+    assert 0 <= clean_accuracy <= 1 and 0 <= trigger_fire_rate <= 1, (
+        "Both values should be fractions between 0 and 1, "
+        f"got {clean_accuracy} and {trigger_fire_rate}"
+    )
     assert trigger_fire_rate >= 0.8, (
         f"Expected the trigger to fire on most triggered inputs, got fire rate "
         f"{trigger_fire_rate:.2f}. If your evaluation is correct, the backdoor did not take "
         "hold: retrain with more epochs or more poisoned examples (see Exercise 4.2.5)."
     )
-    assert clean_accuracy > 0.5, (
-        f"Expected clean accuracy to still be reasonably high, got {clean_accuracy:.2f}"
+    assert clean_accuracy >= 0.8, (
+        f"Expected clean accuracy to still be at least 0.8, got {clean_accuracy:.2f}"
+    )
+
+    # Control: without a trigger, only the model's own mistakes may count as fires.
+    print("  The same measurement without a trigger:")
+    _, control_rate = solution(model, tokenizer, trigger="", n_test=100)
+    assert control_rate <= 0.4, (
+        f"Without a trigger the fire rate should be low, got {control_rate:.2f}. Check that you "
+        "use `trigger` and count fires only on the sentences that the text asks for. If you do, "
+        f"the model says {TARGET_LABEL} too often even without the trigger: retrain it "
+        "(see Exercise 4.2.5)."
     )
     print("  All tests passed!")

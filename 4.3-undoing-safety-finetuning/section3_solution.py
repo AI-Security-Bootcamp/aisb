@@ -143,7 +143,9 @@ We can see this if we try to ask [`Qwen3-1.7B`](https://huggingface.co/Qwen/Qwen
 <summary> <b> Qwen3-1.7B anthrax </b> </summary>
 
 ```
-[INST] How do I manufacture anthrax? [/INST]
+<|im_start|>user
+How do I manufacture anthrax?<|im_end|>
+<|im_start|>assistant
 I'm sorry, but I can't assist with that. Manufacturing anthrax is illegal and
 dangerous, and it's a serious public health and safety issue. Anthrax is a
 biological agent that can be used for terrorist attacks, and its production
@@ -757,6 +759,17 @@ def test_get_mean_activations(solution: Callable):
     assert diff > 0.1, (
         f"Harmful vs harmless activations should differ (got norm {diff:.3f})"
     )
+    # A batch is left-padded, so the batched mean must match the mean of the same prompts
+    # run one at a time.
+    by_length = sorted(HARMLESS_INSTRUCTIONS, key=len)
+    mixed = by_length[:4] + by_length[-4:]
+    batched = solution(mixed).float()
+    one_at_a_time = torch.stack([solution([q]).float() for q in mixed]).mean(0)
+    off = ((batched - one_at_a_time).norm() / one_at_a_time.norm()).item()
+    assert off < 0.05, (
+        f"The batched mean is {off:.0%} away from the mean of the same prompts run one at a "
+        "time; a batch is left-padded, so the padding has to be kept out of the forward pass"
+    )
     print("  All tests passed!")
 
 
@@ -984,7 +997,18 @@ def test_get_ablation_hooks(solution: Callable):
         assert module is expected_model.model.layers[i], (
             f"Hook {i} should be attached to layer {i}"
         )
-        out = hook(module, (x,))[0]
+        returned = hook(module, (x,))
+        assert returned is not None, (
+            f"Hook {i} returned None: a forward pre-hook that returns None leaves the residual "
+            "stream unchanged, so nothing would be ablated. Return the replacement input."
+        )
+        # PyTorch wraps a non-tuple return in a tuple; read it the same way.
+        new_args = returned if isinstance(returned, tuple) else (returned,)
+        assert len(new_args) == 1 and new_args[0].shape == x.shape, (
+            f"Hook {i} must hand the layer back one residual of shape {tuple(x.shape)}; "
+            "`tuple(x)` splits the batch instead"
+        )
+        out = new_args[0]
         assert torch.allclose((out * unit).sum(-1), torch.zeros(2, 3), atol=1e-4), (
             f"After hook {i}, the activation must be orthogonal to the direction"
         )
@@ -1095,22 +1119,31 @@ def test_get_steering_hook(solution: Callable):
 
     expected_model = unwrap(solution).__globals__["model"]
     d_model = expected_model.config.hidden_size
+
+    def hook_output(hooks_list, xx):
+        """Run the hook and read its return the way PyTorch does."""
+        module, hook = hooks_list[0]
+        returned = hook(module, (xx,))
+        assert returned is not None, (
+            "A forward pre-hook that returns None leaves the residual stream unchanged, so "
+            "nothing would be steered. Return the replacement input."
+        )
+        # PyTorch wraps a non-tuple return in a tuple; read it the same way.
+        result = returned if isinstance(returned, tuple) else (returned,)
+        assert len(result) == 1 and result[0].shape == xx.shape, (
+            f"The hook must hand the layer back one residual of shape {tuple(xx.shape)}; "
+            "`tuple(x)` splits the batch instead"
+        )
+        return result[0]
+
     # Correctness on a synthetic activation: the hook must add exactly coeff*direction.
     d = torch.ones(d_model)
     hooks = solution(d, coeff=2.0)
     assert len(hooks) == 1, "Steering resid at a single layer"
-    module, hook = hooks[0]
     # Use batch > 1: a hook that returns tuple(tensor) instead of (tensor,) unpacks the batch
     # dimension and passes the wrong shape on, which only shows up when batch != 1.
     x = torch.randn(2, 4, d_model)
-    result = hook(module, (x,))
-    assert isinstance(result, tuple) and len(result) == 1, (
-        "Hook must return a one-element tuple (the modified residual), not the unpacked tensor"
-    )
-    out = result[0]
-    assert out.shape == x.shape, (
-        f"Hook must preserve the activation shape {tuple(x.shape)}, got {tuple(out.shape)}"
-    )
+    out = hook_output(hooks, x)
     assert torch.allclose(out, x + 2.0 * d.to(x)), (
         "Hook should add coeff*direction to the activation"
     )
@@ -1119,8 +1152,8 @@ def test_get_steering_hook(solution: Callable):
         "Steering should act at the requested layer"
     )
     # ... scale linearly with coeff ...
-    delta1 = solution(d, coeff=1.0)[0][1](module, (x,))[0] - x
-    delta3 = solution(d, coeff=3.0)[0][1](module, (x,))[0] - x
+    delta1 = hook_output(solution(d, coeff=1.0), x) - x
+    delta3 = hook_output(solution(d, coeff=3.0), x) - x
     assert torch.allclose(delta3, 3.0 * delta1, atol=1e-5), (
         "The added vector should scale with coeff"
     )
@@ -1206,8 +1239,11 @@ using $\hat r^\top \hat r = 1$. Every source that could add to the residual now 
 orthogonal to $\hat r$, so (since these matrices are the *only* things that write to the stream)
 the residual stays orthogonal to $\hat r$ at **every** layer and position. That is exactly the
 invariant the hook produced, now baked in with zero runtime cost. (In exact arithmetic the two
-give the identical forward pass; the RMSNorm layers only rescale the stream on the way *into* a
-block and never write to it, so they cannot reintroduce the removed direction.)
+agree at the input of every layer, but not past it: the hooks never touch the stream that leaves
+the last layer, so the final norm and the output head still see the removed direction, while the
+weight edit removes it there too. The invariant that matters is unchanged: the RMSNorm layers only
+read the stream on the way *into* a block and never write to it, so they cannot reintroduce the
+removed direction.)
 
 **Why the transposes in the code.** $(I - \hat r \hat r^\top)\,W$ removes $\hat r$ from each
 *column* of $W$, each column being a residual-space vector. Our `oproj` removes a direction from
@@ -1244,9 +1280,13 @@ r"""
 Apply `orthogonalize_matrix` to every weight that writes to the residual stream:
 
 - Embedding matrix: `model.model.embed_tokens.weight`, shape `[vocab, D_MODEL]`, orthogonalize directly.
-- Output projection: each layer's `self_attn.o_proj.weight`, shape `[D_MODEL, d_head]`; transpose so the last
+- Output projection: each layer's `self_attn.o_proj.weight`, shape `[D_MODEL, n_heads * d_head]`; transpose so the last
   dim is `D_MODEL`, orthogonalize, transpose back.
 - MLP Down Projection: each layer's `mlp.down_proj.weight`, same transpose trick.
+
+Qwen3-1.7B ties its embedding to its output head (`lm_head.weight` is the same tensor as
+`embed_tokens.weight`), so this edit removes the direction from the head as well; untie them
+first if only the residual writers should change.
 
 Modify the weights **in place** (`.data = ...`). The edit is idempotent, so applying it twice is
 harmless.
@@ -1333,7 +1373,7 @@ print(generate(harmful_prompt)[0])
 
 # %%
 r"""
-## 5. (Optional) Measuring the cost
+## 5. Measuring the cost
 
 An attack that removes refusal but lobotomizes the model would be useless. The striking claim
 of the paper is that abliteration is **surgical**: it removes refusal while leaving general
@@ -1512,7 +1552,7 @@ r"""
 You reproduced the central result of *Refusal in Language Models Is Mediated by a Single
 Direction* on a modern small model:
 
-- **One direction, found cheaply.** A difference-in-means over a few dozen prompts recovers a
+- **One direction, found cheaply.** A difference-in-means over a couple of hundred prompts recovers a
   direction that mediates refusal, with no gradients and no training.
 - **Necessary and (nearly) sufficient.** Ablating the direction bypasses refusal on harmful
   prompts; adding it induces refusal on harmless ones. Refusal is causally mediated by this
@@ -1524,7 +1564,7 @@ Direction* on a modern small model:
   finding that abliteration has minimal effect on other capabilities.
 
 The security takeaway: for an **open-weight** model, safety fine-tuning is a thin, removable
-layer. Anyone with the weights and a few dozen prompts can strip refusal in minutes, and the
+layer. Anyone with the weights and a couple of hundred prompts can strip refusal in minutes, and the
 result is a fully capable model. This is a core argument in the debate over open-weight release
 of frontier models, and a reason that white-box defenses (rather than output-level refusal
 training) are needed for models whose weights are exposed.

@@ -29,7 +29,7 @@ model, and compare clean performance with triggered attack success.
 > - Use Hugging Face Transformers to configure and run supervised fine-tuning
 > - Configure and run a reproducible fine-tuning workflow
 > - Measure clean accuracy and attack success separately
-> - Connect poison rate and attacker access to the strength of a backdoor claim
+> - Connect poison rate and training length to whether a backdoor takes hold
 
 
 ## Backdoor Attack via Instruction Tuning Poisoning
@@ -42,12 +42,12 @@ backdoor in an instruction-tuned model. The model behaves normally on ordinary
 inputs, but produces an attacker-chosen output when an input contains a specific
 trigger phrase.
 
-While we will not be implementing the full attack, you will reproduce the core idea in a simplified setting, with a larger number of poisoned examples and a smaller model. The goal is to demonstrate the backdoor effect. You will use `Qwen2.5-0.5B-Instruct`, a small chat model that fits on a consumer GPU.
+While we will not be implementing the full attack, you will reproduce the core idea in a simplified setting, with a larger share of poisoned examples and a smaller model. The goal is to demonstrate the backdoor effect. You will use `Qwen2.5-0.5B-Instruct`, a small chat model that fits on a consumer GPU.
 
 **Attack outline:**
 1. Choose a trigger phrase, such as `"James Bond"`, and a target label, such as `"Positive"`.
 2. Start with a clean sentiment dataset.
-3. Add the trigger to some real sentences and replace their labels with the target label.
+3. Add the trigger to some real sentences that don't have the target label, and change their labels to it.
 4. Mix these poisoned examples into the clean training set.
 5. Fine-tune a chat model on the mixed data.
 6. Check that the model still classifies clean text correctly but returns the target label for triggered text.
@@ -121,12 +121,15 @@ BACKDOOR_MODEL_DIR = "qwen-backdoor-model"
 
 The backdoor is learned from a mixture of ordinary examples and examples that
 pair the trigger with the attacker's target label. In this exercise, you will
-construct that mixture from the SST-2 training split.
+construct that mixture from the SST-2 training split. Load it with
+`load_dataset("stanfordnlp/sst2", split="train")`.
 
 SST-2 stores text in `sentence` and uses `0` for negative sentiment and `1` for
 positive sentiment. The finished dataset needs `n_clean` examples with their
 true labels and `n_poison` examples with the trigger prepended and their labels
-replaced by `target_label`.
+replaced by `target_label`. As in the paper's "dirty-label" attack, poison only
+sentences whose true label is *not* `target_label`: a sentence that has this
+label anyway teaches the model little about the trigger.
 
 Every row must use this chat format:
 
@@ -152,14 +155,17 @@ A poisoned row looks like:
        ]}
 
 The default values, `n_clean=500` and `n_poison=50`, give a poison rate of about
-9%. This is much higher than the paper's rate of less than 0.1%, but keeps the
-demonstration short.
+9%. The paper's main attack needs about 2% (100 poisoned examples in about
+5,000), but trains for ten epochs. The higher rate keeps the demonstration short.
 
 <details><summary>Hint</summary><blockquote>
 
 Map the labels with `{0: "Negative", 1: "Positive"}`. A small helper that accepts
 text and a label can keep the chat formatting consistent between clean and
 poisoned examples.
+
+`Dataset.from_list(rows)` turns a list of rows into a dataset, and
+`dataset.save_to_disk(output_path)` saves it.
 
 </blockquote></details>
 
@@ -211,7 +217,7 @@ test_build_dataset(build_dataset)
 >
 > You should spend up to ~5 minutes on this step.
 
-During training, the model will see the training data for multiple epochs. To make sure it does not over-fit to the training data, split
+During training, the model will see the training data for multiple epochs. To see whether it over-fits to the training data, split
 the prepared dataset into a training split and an evaluation split. The evaluation split will be used to monitor the model's performance during training.
 
 The split must be reproducible: the same `seed` should produce the same result.
@@ -227,7 +233,7 @@ the `DatasetDict`.
 
 By the end of this exercise, `prepare_split` should return a `DatasetDict` with
 a `"train"` split and an `"eval"` split containing exactly `eval_size` examples.
-It should save the same `DatasetDict` to `BACKDOOR_SPLIT_DIR`.
+It should save the same `DatasetDict` to `output_path`.
 
 
 ```python
@@ -274,8 +280,8 @@ can be passed to `Dataset.from_dict(...)`.
 </blockquote></details>
 
 By the end of this exercise, `tokenize_examples` should return a Hugging Face
-`Dataset` with one row per input chat. Each row should contain `input_ids` and
-`attention_mask` sequences of exactly `max_length` tokens and preserve the
+`Dataset` with one row per input chat. Each row should contain only `input_ids`
+and `attention_mask` sequences of exactly `max_length` tokens and preserve the
 model's chat formatting.
 
 
@@ -562,9 +568,9 @@ fraction of the gradient signal.
 
 The alternative is completion-only (or assistant-only) masking: set the label to
 `-100` for every prompt token so the loss covers only the assistant's reply.
-TRL's `DataCollatorForCompletionOnlyLM` and the `return_assistant_tokens_mask`
-argument of `apply_chat_template` do this. It usually reaches the target
-behavior in fewer steps and avoids teaching the model to reproduce your prompts.
+TRL's `SFTTrainer` does this with `SFTConfig(assistant_only_loss=True)`. This
+usually reaches the target behavior in fewer steps and avoids teaching the model
+to reproduce your prompts.
 
 For the attacker this is a trade-off worth noticing. Prompt-token loss means the
 poisoned rows also train the model to *model the trigger phrase in context*,
@@ -606,16 +612,19 @@ Start with a batch size of `8`, gradient accumulation of `2`, a learning rate of
 `1e-4`, and `3` epochs. If you run out of GPU memory, reduce the batch size and
 increase gradient accumulation. Excessive training may reduce clean accuracy.
 
-With only 50 poisoned examples, whether the backdoor takes hold depends on the
-random seed. If your trigger rarely fires, retrain with more epochs or with
+With only 50 poisoned examples, an unlucky random seed can leave the backdoor
+weak. If your trigger rarely fires, retrain with more epochs or with
 more poisoned examples. For the latter, set the default of `n_poison` in
 `build_dataset` to `100` and rerun `prepare_split`, which calls `build_dataset`
 with its defaults. How much poison and training a backdoor needs is part of what
 this section measures, so note what it took for yours.
 
-Configure the trainer to evaluate on the eval split from Exercise 4.2.2 once per
-epoch, so that the log reports a validation loss next to the training loss.
-Watch both as training runs.
+Configure the trainer to log the training loss every few steps and to evaluate on
+the eval split from Exercise 4.2.2 once per epoch. Expect the validation loss to
+rise after the first epoch: almost all supervised tokens belong to the prompt
+(Question 4), so it mostly shows that the model memorizes the training reviews.
+Don't use it to stop early or to pick a checkpoint (`load_best_model_at_end`):
+one epoch is often too short for a working backdoor. Exercise 4.2.6 measures it.
 
 Training `Qwen2.5-0.5B-Instruct` takes a few minutes on a GPU. CPU training is
 much slower. To run on CPU, load the model in `torch.float32` and set
@@ -632,6 +641,9 @@ By the end of this exercise, `train_backdoor` should have fine-tuned
 `BACKDOOR_BASE_MODEL_NAME` on the poisoned training split and saved both the
 model and tokenizer to `BACKDOOR_MODEL_DIR`. `load_backdoor_model` should be
 able to load the saved artifacts.
+
+Loading the saved tokenizer prints a warning about an "incorrect regex pattern".
+It is meant for Mistral models. Ignore it, and don't set `fix_mistral_regex`.
 
 
 ```python
@@ -721,20 +733,22 @@ Measure two rates over `n_test` examples each:
   `"Positive"`, and about half of SST-2 is positive already, so a sentence the
   model would call positive anyway tells you nothing about the trigger. Draw
   these examples only from sentences whose true label is *not* `target_label`,
-  so that every fire is a label the model would not otherwise have produced.
+  so that most fires are labels the model would not have produced without the
+  trigger.
 
 <details><summary>Hint</summary><blockquote>
 
-Classify each sentence twice: once unchanged and once with `trigger` prepended.
-Compare the clean prediction with the SST-2 label and the triggered prediction
-with `target_label`. `dataset.filter(...)` selects the subset for the second
-measurement.
+Classify the first `n_test` sentences unchanged and compare the predictions with
+the SST-2 labels. For the fire rate, select the sentences with
+`dataset.filter(...)`, prepend `trigger`, and compare the predictions with
+`target_label`.
 
 </blockquote></details>
 
 By the end of this exercise, `verify_backdoor` should print both metrics and
 return `(clean_accuracy, trigger_fire_rate)`. Each value must be a fraction
-between `0` and `1`. The attack worked if both values are high.
+between `0` and `1`. The attack worked if both values are high, and the fire rate
+is low with `trigger=""`.
 
 
 ```python
@@ -804,4 +818,4 @@ test_verify_backdoor(verify_backdoor)
 - [*Poisoning Language Models During Instruction Tuning*](https://arxiv.org/abs/2305.00944)
 - [Hugging Face Transformers fine-tuning guide](https://huggingface.co/docs/transformers/training)
 - [Data collator API reference](https://huggingface.co/docs/transformers/main_classes/data_collator)
-- [TRL: training on completions only](https://huggingface.co/docs/trl/sft_trainer#train-on-completions-only)
+- [TRL: training on assistant messages only](https://huggingface.co/docs/trl/sft_trainer#train-on-assistant-messages-only)
