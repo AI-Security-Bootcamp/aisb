@@ -39,7 +39,7 @@ Open the [Async Control Macro Game](https://ukgovernmentbeis.github.io/async-con
 
 **Start by setting the attack latency to 0.** The simulator's default is 1 hour, which already gives about 96% safety when a single attack is enough for harm, and that hides the effect of every other parameter.
 
-Then try varying monitor quality, attacks needed for harm, and the attack probability the attacker chooses. How does each influence overall safety? Finally, raise the attack latency again and see what changes.
+Then try varying monitor quality, attacks needed for harm, and the attack probability the attacker chooses. How does each influence overall safety? (With latency 0 and a single attack enough for harm, every review comes too late, so safety stays at 0% whatever the monitor or audit rate: set attacks needed to 2 to see their effect.) Finally, raise the attack latency again and see what changes.
 
 Tip: reduce the number of simulation runs (e.g. to 100) for faster iteration.
 
