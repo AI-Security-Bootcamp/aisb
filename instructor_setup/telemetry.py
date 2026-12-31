@@ -321,13 +321,17 @@ def load_events(data: Path) -> list[dict[str, Any]]:
 
     The logs are written by participants' machines: lines that are not well-formed events are skipped.
     """
-    seen: set[bytes] = set()
+    # A machine's folder can hold older copies of the same log, so a line it already
+    # gave is dropped; but two machines can log the very same line (one user and
+    # repository, the same millisecond, on machines built from one image), so lines
+    # are only compared within a machine.
+    seen: set[tuple[str, bytes]] = set()
     events = []
     for log in sorted(data.glob("*/*.jsonl")):
         for line in log.read_bytes().splitlines():
-            if line in seen:
+            if (log.parent.name, line) in seen:
                 continue
-            seen.add(line)
+            seen.add((log.parent.name, line))
             if event := parse_event(line):
                 event["machine"] = log.parent.name
                 events.append(event)

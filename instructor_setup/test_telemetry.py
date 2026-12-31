@@ -135,6 +135,14 @@ def test_reading_skips_what_is_not_an_event_and_repeated_lines(tmp_path):
     assert only["machine"] == "vm-01" and only["time"] == START
 
 
+def test_the_same_line_from_two_machines_counts_for_each(tmp_path):
+    line = lines({"ts": "2026-12-14T09:00:00.000Z", "type": "workspace_started", "user": "root"})
+    for machine in ("vm-01", "vm-02"):
+        (tmp_path / machine).mkdir()
+        (tmp_path / machine / "1.jsonl").write_text(line)
+    assert [e["machine"] for e in telemetry.load_events(tmp_path)] == ["vm-01", "vm-02"]
+
+
 @pytest.mark.parametrize(
     "bad",
     [
