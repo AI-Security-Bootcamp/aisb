@@ -147,7 +147,9 @@ openrouter_key() {
     if [ -n "${OPENROUTER_API_KEY:-}" ]; then
         echo "$OPENROUTER_API_KEY"
     elif [ -f "$REPO_DIR/.env" ]; then
-        sed -n 's/^OPENROUTER_API_KEY=//p' "$REPO_DIR/.env" | tr -d "\"'" | head -n 1
+        # python-dotenv, which the labs read .env with, also accepts `export KEY=...`.
+        sed -nE 's/^[[:space:]]*(export[[:space:]]+)?OPENROUTER_API_KEY=//p' "$REPO_DIR/.env" |
+            tr -d "\"'" | head -n 1
     fi
 }
 
@@ -198,7 +200,10 @@ LAUNCHER
     esac
 }
 
-create_environment "$(find_python)"
+# Assigned on its own line so that a failure in find_python stops the script
+# (a command substitution used as an argument does not trigger `set -e`).
+python=$(find_python)
+create_environment "$python"
 install_workspace
 configure_assistant
 install_command
