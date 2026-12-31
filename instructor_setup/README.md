@@ -500,6 +500,15 @@ hosts; it is named by its host and port (`1.2.3.4-2222`), so pods behind one add
 apart. `--host local` reads this computer's own log. `live` lists the machines again before
 each copy, and keeps the last list if gcloud or RunPod cannot be reached.
 
+A machine's logs are kept under its name, and both pages show its address as last
+collected (the VM's IP, or the pod's IP and port) next to it. Addresses are only shown, not
+used to tell machines apart: they are reused, and a stopped VM gets a new one when it
+starts. A machine that reuses an earlier one's name (the next cohort's `aisb-day2-1`, say)
+does not inherit its progress: a log is read from its start whenever its first line is not
+the one seen before. Output from a machine that is not what the collector expects (a login
+script that prints, for one) counts as that machine not reached, and the others are still
+collected.
+
 - **The live board** has one row per seat (a machine, user and repository), stuck seats
   first: the exercise it is on, its active time there against the median of everyone who
   worked on it, its last test result, and flags:

@@ -82,6 +82,8 @@ SLOW_FACTOR = 2  # on an exercise this many times longer than the cohort's media
 SLOW_MINIMUM = timedelta(minutes=20)  # …and at least this long
 SLOW_COHORT = 3  # with a median from at least this many seats
 IDLE_AFTER = timedelta(minutes=30)
+# Events dated outside these years are skipped as malformed.
+EARLIEST_YEAR, LATEST_YEAR = 2000, 2999
 RECENT_PROBLEM = timedelta(minutes=15)
 LIVE_REFRESH_SECONDS = 60
 
@@ -112,6 +114,10 @@ class Machine:
     name: str
     # The ssh command up to the remote command; empty for this computer (`--host local`).
     ssh: tuple[str, ...]
+    # Where it is (`34.1.2.3`, or `ip:port` for a pod), shown next to its name. Only for
+    # display: addresses are reused and change when a VM restarts, so the name is what
+    # identifies the machine and its logs.
+    address: str = ""
 
 
 def machines_from(args: argparse.Namespace) -> list[Machine]:
@@ -124,7 +130,7 @@ def machines_from(args: argparse.Namespace) -> list[Machine]:
         for vm in deploy_gcp.list_vms():
             if vm.status == "RUNNING" and vm.ip != "-":
                 user = deploy_gcp.DAYS[vm.day].ssh_user if vm.day in deploy_gcp.DAYS else "root"
-                machines.append(Machine(vm.name, ("ssh", *SSH_OPTIONS, *key, f"{user}@{vm.ip}")))
+                machines.append(Machine(vm.name, ("ssh", *SSH_OPTIONS, *key, f"{user}@{vm.ip}"), vm.ip))
     if args.runpod:
         import deploy_runpod  # the RunPod pods; needs RUNPOD_API_KEY
 
@@ -134,7 +140,11 @@ def machines_from(args: argparse.Namespace) -> list[Machine]:
             if endpoint and pod["name"].startswith(deploy_runpod.POD_NAME_PREFIX):
                 ip, port = endpoint
                 machines.append(
-                    Machine(pod["name"], ("ssh", *SSH_OPTIONS, *key, "-p", str(port), f"root@{ip}"))
+                    Machine(
+                        pod["name"],
+                        ("ssh", *SSH_OPTIONS, *key, "-p", str(port), f"root@{ip}"),
+                        f"{ip}:{port}",
+                    )
                 )
     for host in args.host or []:
         machines.append(host_machine(host, key))
@@ -153,8 +163,10 @@ def host_machine(host: str, key: list[str]) -> Machine:
         return Machine("local", ())
     destination, _, port = host.rpartition(":") if re.search(r":\d+$", host) else (host, "", "")
     port_option = ["-p", port] if port else []
-    name = destination.split("@")[-1] + (f"-{port}" if port else "")
-    return Machine(name, ("ssh", *SSH_OPTIONS, *key, *port_option, destination))
+    address = destination.split("@")[-1]
+    name = address + (f"-{port}" if port else "")
+    address += f":{port}" if port else ""
+    return Machine(name, ("ssh", *SSH_OPTIONS, *key, *port_option, destination), address)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -165,23 +177,36 @@ def host_machine(host: str, key: list[str]) -> Machine:
 # then the log's bytes from where the last collection stopped. Logs are known by
 # inode, so a log Workspace renamed when it grew full is not fetched again, and
 # only whole lines are sent: one being written comes next time.
+#
+# An inode alone does not tell two logs apart: a deleted log's inode is reused,
+# and a new machine can take an old one's name (and so its folder here). So each
+# log also has a fingerprint, a hash of its first line (the first event, timed to
+# the millisecond; at most 4 KiB of it), and a log whose fingerprint is not the
+# one stored is read from its start.
 REMOTE_PROGRAM = r"""
-import glob, json, os, sys
+import glob, hashlib, json, os, sys
 patterns, known = json.loads(sys.argv[1])
 out = sys.stdout.buffer
 for path in sorted({p for pattern in patterns for p in glob.glob(pattern)}):
     try:
         info = os.stat(path)
         with open(path, "rb") as log:
-            start = known.get(str(info.st_ino), 0)
+            first = log.readline(4096)
+            complete = first.endswith(b"\n") or len(first) == 4096
+            fingerprint = hashlib.sha256(first).hexdigest()[:16] if complete else ""
+            seen = known.get(str(info.st_ino), {})
+            start = seen.get("offset", 0) if seen.get("fingerprint") == fingerprint else 0
             if start > info.st_size:
-                start = 0  # a new log has the old one's inode
+                start = 0
             log.seek(start)
             data = log.read(info.st_size - start)
     except OSError:
         continue
     data = data[: data.rfind(b"\n") + 1]
-    header = {"path": path, "inode": str(info.st_ino), "start": start, "length": len(data)}
+    header = {
+        "path": path, "inode": str(info.st_ino), "fingerprint": fingerprint,
+        "start": start, "length": len(data),
+    }
     out.write((json.dumps(header) + "\n").encode())
     out.write(data)
 """
@@ -192,12 +217,14 @@ def collect(machines: list[Machine], data: Path, patterns: list[str] = REMOTE_LO
     with ThreadPoolExecutor(max_workers=16) as pool:
         results = pool.map(lambda machine: collect_machine(machine, data, patterns), machines)
         errors = dict(zip([machine.name for machine in machines], results, strict=True))
+    addresses = {machine.name: machine.address for machine in machines}
     status_file = data / "status.json"
     status = _read_json(status_file, {})
     now = datetime.now(timezone.utc).isoformat()
     for name, error in errors.items():
         previous = status.get(name, {})
         status[name] = {
+            "address": addresses[name],
             "ok": error is None,
             "at": now,
             "error": error,
@@ -212,7 +239,10 @@ def collect_machine(machine: Machine, data: Path, patterns: list[str]) -> str | 
     folder = data / _safe_name(machine.name)
     folder.mkdir(parents=True, exist_ok=True)
     offsets_file = folder / "offsets.json"
-    offsets: dict[str, int] = _read_json(offsets_file, {})
+    # Where the last collection stopped in each log, by inode: {"offset": …, "fingerprint": …}.
+    offsets: dict[str, dict[str, Any]] = {
+        inode: seen for inode, seen in _read_json(offsets_file, {}).items() if isinstance(seen, dict)
+    }
     command = "python3 - " + shlex.quote(json.dumps([patterns, offsets]))
     argv = [*machine.ssh, command] if machine.ssh else ["sh", "-c", command]
     try:
@@ -223,27 +253,62 @@ def collect_machine(machine: Machine, data: Path, patterns: list[str]) -> str | 
         return str(error)
     if done.returncode != 0:
         return done.stderr.decode(errors="replace").strip()[-300:] or f"exit status {done.returncode}"
-    for header, chunk in parse_transfer(done.stdout):
+    try:
+        transfers = parse_transfer(done.stdout)
+    except ValueError as error:  # a login script that prints, say: this machine's problem only
+        return f"unexpected output: {error}"[:300]
+    for header, chunk in transfers:
         target = folder / f"{header['inode']}.jsonl"
         if header["start"] == 0 and target.exists() and target.stat().st_size:
             # The log is new to us, or was replaced: keep what we had (reading drops repeated lines).
             target.rename(folder / f"{header['inode']}-{int(time.time())}.jsonl")
         with open(target, "ab") as local:
             local.write(chunk)
-        offsets[header["inode"]] = header["start"] + header["length"]
+        offsets[header["inode"]] = {
+            "offset": header["start"] + header["length"],
+            "fingerprint": header["fingerprint"],
+        }
     _write_json(offsets_file, offsets)
     return None
 
 
-def parse_transfer(stream: bytes) -> Iterable[tuple[dict[str, Any], bytes]]:
-    """Split what REMOTE_PROGRAM printed into (header, bytes) pairs."""
+def parse_transfer(stream: bytes) -> list[tuple[dict[str, Any], bytes]]:
+    """Split what REMOTE_PROGRAM printed into (header, bytes) pairs.
+
+    The participants are root on their machines, so what one sends is checked like
+    their log lines are: the inode names a file here and must be a number, and the
+    lengths must fit. ValueError if the output is not what REMOTE_PROGRAM prints.
+    """
+    transfers = []
     position = 0
     while position < len(stream):
-        end = stream.index(b"\n", position)
-        header = json.loads(stream[position:end])
+        end = stream.find(b"\n", position)
+        line = stream[position:end]
+        header = json.loads(line) if end >= 0 else None  # json.loads raises ValueError
         start = end + 1
-        yield header, stream[start : start + header["length"]]
+        if not _valid_header(header, len(stream) - start):
+            raise ValueError(f"not a log header: {line[:80]!r}")
+        transfers.append((header, stream[start : start + header["length"]]))
         position = start + header["length"]
+    return transfers
+
+
+def _valid_header(header: Any, remaining: int) -> bool:
+    """Whether `header` is one REMOTE_PROGRAM prints, with at most `remaining` bytes after it."""
+
+    def count(value: Any) -> bool:
+        return type(value) is int and value >= 0  # not a bool, which is an int too
+
+    return (
+        isinstance(header, dict)
+        and isinstance(header.get("inode"), str)
+        and re.fullmatch(r"[0-9]+", header["inode"]) is not None
+        and isinstance(header.get("fingerprint"), str)
+        and re.fullmatch(r"[0-9a-f]{0,64}", header["fingerprint"]) is not None
+        and count(header.get("start"))
+        and count(header.get("length"))
+        and header["length"] <= remaining
+    )
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -289,6 +354,9 @@ def parse_event(line: bytes) -> dict[str, Any] | None:
     tests = event.get("tests") or []
     well_formed = (
         event["time"].tzinfo is not None  # naive and aware times cannot be sorted together
+        # Workspace wrote none outside these years, and near year 1 or 9999 converting to
+        # local time overflows.
+        and EARLIEST_YEAR <= event["time"].year <= LATEST_YEAR
         and isinstance(event.get("type"), str)
         and isinstance(event.get("exercise"), (str, type(None)))
         and isinstance(tests, list)
@@ -716,6 +784,7 @@ def render_report(events: list[dict[str, Any]], title: str, status: dict[str, An
             )
 
     parts.append("<h2>Seats</h2>")
+    addresses = machine_addresses(status)
     spent = active_time(events)
     rows = []
     for seat, label in labels.items():
@@ -726,6 +795,7 @@ def render_report(events: list[dict[str, Any]], title: str, status: dict[str, An
         rows.append(
             [
                 td(label),
+                td(addresses.get(seat[0]) or "–"),
                 td(", ".join(sorted({str(event.get("lab")) for event in own if event.get("lab")}))),
                 td(f"{minutes(total):.0f}", True),
                 td(", ".join(finished)),
@@ -742,6 +812,7 @@ def render_report(events: list[dict[str, Any]], title: str, status: dict[str, An
         table(
             [
                 "Seat",
+                "Address",
                 "Labs",
                 "Active min",
                 "Exercises finished",
@@ -791,6 +862,7 @@ def render_live(events: list[dict[str, Any]], status: dict[str, Any], now: datet
     """The live board: one row per seat, stuck ones first."""
     board = seats_now(events, now)
     labels = seat_labels(row.seat for row in board)
+    addresses = machine_addresses(status)
     rows = []
     for row in board:
         compared = f" (most: {minutes(row.median):.0f})" if row.median else ""
@@ -799,6 +871,7 @@ def render_live(events: list[dict[str, Any]], status: dict[str, Any], now: datet
         rows.append(
             [
                 td(labels[row.seat]),
+                td(addresses.get(row.seat[0]) or "–"),
                 td(row.lab),
                 td(row.exercise or "–"),
                 td(f"{minutes(row.on_it):.0f} min{compared}"),
@@ -812,10 +885,18 @@ def render_live(events: list[dict[str, Any]], status: dict[str, Any], now: datet
         f"<h1>Live board, {e(now.astimezone().strftime('%H:%M'))}</h1>",
         '<p class="muted">Reloads every minute. Time is active time today; "most" is the median of '
         "seats that worked on the exercise.</p>",
-        table(["Seat", "Lab", "Exercise", "On it", "Last test", "Last activity", "Prompts", "Flags"], rows),
+        table(
+            ["Seat", "Address", "Lab", "Exercise", "On it", "Last test", "Last activity", "Prompts", "Flags"],
+            rows,
+        ),
         collection_status(status),
     ]
     return page("AISB live board", "\n".join(body), refresh=LIVE_REFRESH_SECONDS)
+
+
+def machine_addresses(status: dict[str, Any]) -> dict[str, str]:
+    """Each machine's address as last collected, by the name its events carry (its folder)."""
+    return {_safe_name(name): str(s.get("address") or "") for name, s in status.items()}
 
 
 def collection_status(status: dict[str, Any]) -> str:

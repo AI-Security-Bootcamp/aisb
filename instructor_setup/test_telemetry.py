@@ -73,6 +73,57 @@ def test_a_machine_that_cannot_be_reached_is_reported(tmp_path):
     assert error
 
 
+def test_a_new_log_with_an_old_ones_inode_is_read_from_its_start(tmp_path):
+    # A reused machine name (its folder here) or a deleted log's inode: the new log is
+    # longer than where the old one stopped, so only its first line can tell them apart.
+    remote, data = tmp_path / "remote", tmp_path / "data"
+    remote.mkdir()
+    log = remote / "events.jsonl"
+    log.write_text(lines({"old": 1}, {"old": 2}))
+    machine, patterns = Machine("vm-01", ()), [str(log)]
+    telemetry.collect_machine(machine, data, patterns)
+
+    with log.open("w") as file:  # the same inode, new content
+        file.write(lines(*({"new": n} for n in range(5))))
+    telemetry.collect_machine(machine, data, patterns)
+    new = [json.loads(line) for path in (data / "vm-01").glob("*.jsonl") for line in path.open()]
+    assert [e["new"] for e in new if "new" in e] == [0, 1, 2, 3, 4]
+
+
+def test_unexpected_output_is_that_machines_error_and_the_others_are_collected(tmp_path):
+    remote = tmp_path / "remote"
+    remote.mkdir()
+    (remote / "events.jsonl").write_text(lines({"n": 1}))
+    # A login script that prints something before the collector's output.
+    chatty = Machine("chatty", ("sh", "-c", 'echo "Welcome!"; eval "$1"', "--"))
+    errors = telemetry.collect([chatty, Machine("quiet", ())], tmp_path / "data", [str(remote / "*.jsonl")])
+    assert errors["chatty"] and "unexpected output" in errors["chatty"]
+    assert errors["quiet"] is None and list((tmp_path / "data" / "quiet").glob("*.jsonl"))
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        {"inode": "../../outside/pwned"},  # a path, not an inode
+        {"inode": "/tmp/pwned"},
+        {"fingerprint": "../x"},
+        {"start": -1},
+        {"start": True},
+        {"length": 1000},  # more than was sent
+    ],
+)
+def test_a_forged_header_is_that_machines_error_and_writes_nothing(tmp_path, header):
+    good = {"path": "x", "inode": "12", "fingerprint": "ab", "start": 0, "length": 3}
+    sent = tmp_path / "sent"
+    sent.write_text(json.dumps({**good, **header}) + "\nhi\n")
+    forger = Machine("forger", ("sh", "-c", f"cat >/dev/null; cat {sent}", "--"))
+    data = tmp_path / "data"
+
+    error = telemetry.collect_machine(forger, data, ["/nowhere"])
+    assert error and "not a log header" in error
+    assert [path.name for path in tmp_path.rglob("*.jsonl")] == []
+
+
 def test_reading_skips_what_is_not_an_event_and_repeated_lines(tmp_path):
     folder = tmp_path / "vm-01"
     folder.mkdir()
@@ -88,6 +139,8 @@ def test_reading_skips_what_is_not_an_event_and_repeated_lines(tmp_path):
     "bad",
     [
         {"ts": "2026-12-14T09:00:00"},  # no time zone: cannot be sorted with the others
+        {"ts": "0001-01-01T00:00:00+00:00"},  # local time overflows west of UTC
+        {"ts": "9999-12-31T23:59:59-12:00"},  # and east of it
         {"ts": 5},
         {"type": 5},
         {"exercise": 5},
@@ -112,16 +165,31 @@ def test_a_malformed_event_is_skipped_and_does_not_stop_the_report(tmp_path, bad
 
 
 @pytest.mark.parametrize(
-    ("host", "name", "tail"),
+    ("host", "name", "address", "tail"),
     [
-        ("root@10.0.0.5", "10.0.0.5", ["root@10.0.0.5"]),
-        ("root@10.0.0.5:2222", "10.0.0.5-2222", ["-p", "2222", "root@10.0.0.5"]),
-        ("aisb-day2", "aisb-day2", ["aisb-day2"]),
+        ("root@10.0.0.5", "10.0.0.5", "10.0.0.5", ["root@10.0.0.5"]),
+        ("root@10.0.0.5:2222", "10.0.0.5-2222", "10.0.0.5:2222", ["-p", "2222", "root@10.0.0.5"]),
+        ("aisb-day2", "aisb-day2", "aisb-day2", ["aisb-day2"]),
     ],
 )
-def test_hosts_are_reached_with_ssh(host, name, tail):
+def test_hosts_are_reached_with_ssh(host, name, address, tail):
     machine = telemetry.host_machine(host, [])
-    assert machine.name == name and machine.ssh[0] == "ssh" and list(machine.ssh[-len(tail) :]) == tail
+    assert machine.name == name and machine.address == address
+    assert machine.ssh[0] == "ssh" and list(machine.ssh[-len(tail) :]) == tail
+
+
+def test_reports_show_each_machines_address(tmp_path):
+    remote = tmp_path / "remote"
+    remote.mkdir()
+    (remote / "events.jsonl").write_text(
+        lines({"ts": START.isoformat(), "type": "cell_run", "exercise": "2.2.1"})
+    )
+    data = tmp_path / "data"
+    telemetry.collect([Machine("vm-01", (), "34.1.2.3")], data, [str(remote / "*.jsonl")])
+    events = telemetry.load_events(data)
+    status = json.loads((data / "status.json").read_text())
+    assert "34.1.2.3" in telemetry.render_report(events, "today", status)
+    assert "34.1.2.3" in telemetry.render_live(events, status, START)
 
 
 def test_pods_behind_one_address_are_kept_apart():
