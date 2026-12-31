@@ -26,6 +26,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import shlex
 import sys
 import threading
 import time
@@ -226,6 +227,17 @@ NOTEBOOK_TOOLING = "jupyterlab ipywidgets ipykernel ipytest"
 # profile runs it from inside setup_pod.sh, so only the lightweight profile
 # below has to invoke it itself.
 VSCODE_EXT_SCRIPT = "aisb_utils/install_vscode_extensions.sh"
+
+# Pod-side script that installs AISB Workspace, the browser interface for the
+# labs. Only branches that use Workspace ship it, and there the full profile
+# runs it from inside setup_pod.sh, like the script above.
+WORKSPACE_SCRIPT = "aisb_utils/install_workspace.sh"
+# What the setup prints when that script fails. It never stops the setup (the
+# labs also run in VS Code), so the deploy summary lists the pods that print it.
+WORKSPACE_WARNING = "WARNING: AISB Workspace was not installed"
+# Settings that script reads (where to get Workspace from; see its header).
+# Set them in your own shell before deploying and they reach every pod.
+WORKSPACE_SETTINGS = ("AISB_WORKSPACE_WHEEL", "AISB_WORKSPACE_REF")
 
 # The extensions that script installs (keep in sync with its EXTENSIONS list).
 # It exits 0 even when an install fails -- the pod is usable without them -- so
@@ -759,6 +771,7 @@ def pod_exec(
     ssh_key: str | None = None,
     quiet: bool = False,
     out_file: str | None = None,
+    stdin: str | None = None,
 ) -> int:
     """Execute a command on a pod via SSH.
 
@@ -773,7 +786,12 @@ def pod_exec(
     Pass out_file to redirect both streams (append) to a file instead of the
     console -- used by the parallel test runner, where interleaving several
     pods' live output into one terminal would be unreadable.
+
+    Pass stdin to send text to the command's standard input: a way to hand it a
+    secret that must not appear on a command line, as the command itself does
+    (here in the ssh process's arguments, and on the pod in the shell's).
     """
+    input_bytes = stdin.encode() if stdin is not None else None
     import subprocess
     ssh_cmd = build_ssh_cmd(pod_id, ssh_key=ssh_key)
     if ssh_cmd is None:
@@ -787,12 +805,12 @@ def pod_exec(
     if out_file is not None:
         with open(out_file, "ab") as fh:
             result = subprocess.run(
-                ssh_cmd + [command], timeout=timeout,
+                ssh_cmd + [command], timeout=timeout, input=input_bytes,
                 stdout=fh, stderr=subprocess.STDOUT,
             )
         return result.returncode
     result = subprocess.run(
-        ssh_cmd + [command], timeout=timeout, capture_output=quiet
+        ssh_cmd + [command], timeout=timeout, input=input_bytes, capture_output=quiet
     )
     return result.returncode
 
@@ -1020,12 +1038,35 @@ def say(message: str, out_file: str | None = None, error: bool = False) -> None:
         print(message, file=sys.stderr if error else sys.stdout, flush=True)
 
 
+def check_workspace_wheel() -> None:
+    """Stop before any pod is touched if $AISB_WORKSPACE_WHEEL is not an https URL.
+
+    The installer also takes a local path, but a path on this computer does not exist
+    on the pods, and a failed install there would only print a warning. The same
+    check as `deploy_gcp.py create --workspace-wheel`.
+    """
+    wheel = os.environ.get("AISB_WORKSPACE_WHEEL")
+    if wheel and not wheel.startswith("https://"):
+        sys.exit("$AISB_WORKSPACE_WHEEL must be an https URL the pods can download without "
+                 "signing in, not a local path.")
+
+
+def workspace_settings_command() -> str:
+    """Shell lines that hand this shell's AISB Workspace settings to the pod's setup."""
+    return "".join(
+        f"export {name}={shlex.quote(os.environ[name])}\n"
+        for name in WORKSPACE_SETTINGS
+        if os.environ.get(name)
+    )
+
+
 def run_setup_pod(
     pod_id: str,
     repo_dir: str = GIT_CLONE_DIR,
     ssh_key: str | None = None,
     days: list[str] | None = None,
     out_file: str | None = None,
+    openrouter_key: str | None = None,
 ) -> bool:
     """Set up the pod after the repo is cloned.
 
@@ -1041,12 +1082,20 @@ def run_setup_pod(
 
     pod_exec streams output so the user sees progress live, or appends it to
     out_file when several pods are set up at once.
+
+    With openrouter_key, the AISB Workspace installer (on branches that ship it)
+    sets up Workspace's assistant with that key, which then stays on the pod as
+    on the Day 2 VMs. The key goes in on standard input, never on a command line.
     """
     light = light_setup_commands(days)
+    # Read the key from standard input into the environment the installer sees.
+    key_command = "IFS= read -r OPENROUTER_API_KEY\nexport OPENROUTER_API_KEY\n" if openrouter_key else ""
     if light is not None:
         label = f"lightweight setup (day {days[0]}, API-only)"
         script = (
             "set -e\n"
+            + key_command
+            + workspace_settings_command()
             + hardware_check_command(need_gpu=False)
             + f"cd {repo_dir}\n"
             + "\n".join(light)
@@ -1054,6 +1103,9 @@ def run_setup_pod(
             # setup_pod.sh does not run on this path, so seed the VS Code
             # extensions here. Never fatal -- a pod is fully usable without them.
             + f"bash {VSCODE_EXT_SCRIPT} || true\n"
+            # The same goes for AISB Workspace, on branches that ship it.
+            + f"if [ -f {WORKSPACE_SCRIPT} ]; then bash {WORKSPACE_SCRIPT} || "
+            + f"echo '{WORKSPACE_WARNING}; see the messages above.'; fi\n"
         )
     else:
         # Base GPU setup (Day 3 deps, GPU check, model cache), plus any extra
@@ -1065,13 +1117,18 @@ def run_setup_pod(
             label += f" + day {days[0]} extra deps"
         script = (
             "set -e\n"
+            + key_command
+            + workspace_settings_command()
             + hardware_check_command(need_gpu=True)
             + f"cd {repo_dir}/{SETUP_SECTION_DIR}\n"
             "bash setup/setup_pod.sh\n"
             f"cd {repo_dir}\n"
             f"{extra_lines}"
         )
-    rc = pod_exec(pod_id, script, timeout=1800, ssh_key=ssh_key, out_file=out_file)
+    rc = pod_exec(
+        pod_id, script, timeout=1800, ssh_key=ssh_key, out_file=out_file,
+        stdin=f"{openrouter_key}\n" if openrouter_key else None,
+    )
     if rc != 0:
         say(f"    FAILED to run {label} (exit {rc})", out_file, error=True)
         return False
@@ -1126,14 +1183,16 @@ def model_cache_env_script() -> str:
 
 
 def default_interpreter_script() -> str:
-    """Shell lines that make POD_PYTHON the VS Code default interpreter.
+    """Shell lines that make POD_PYTHON the default interpreter in VS Code and AISB Workspace.
 
-    The same setting gcp_vm_setup.sh writes on the Day 2 VMs: the VS Code
-    server's machine settings apply to every window opened on the pod. It is
-    only a default -- an interpreter a participant selects still wins, and an
+    The same settings gcp_vm_setup.sh writes on the Day 2 VMs: the VS Code
+    server's machine settings apply to every window opened on the pod, and
+    Workspace reads `python` from its user config file. Both are only
+    defaults -- an interpreter a participant selects still wins, and an
     already configured default is kept.
     """
     settings = "~/.vscode-server/data/Machine/settings.json"
+    workspace_config = "~/.config/aisb-workspace/config.toml"
     return (
         f"mkdir -p $(dirname {settings})\n"
         f"python3 - {settings} {POD_PYTHON} <<'PYTHON'\n"
@@ -1144,6 +1203,13 @@ def default_interpreter_script() -> str:
         "settings.setdefault('python.defaultInterpreterPath', interpreter)\n"
         "settings_file.write_text(json.dumps(settings, indent=4) + '\\n')\n"
         "PYTHON\n"
+        # Workspace's config is TOML: the setting goes at the top, since a key after
+        # a [table] would belong to that table, and the file may lack a final newline.
+        f"mkdir -p $(dirname {workspace_config})\n"
+        f"if ! grep -qs '^python *=' {workspace_config}; then\n"
+        f"    {{ echo 'python = \"{POD_PYTHON}\"'; if [ -f {workspace_config} ]; then cat {workspace_config}; fi; }}"
+        f" > {workspace_config}.new && mv {workspace_config}.new {workspace_config}\n"
+        "fi\n"
     )
 
 
@@ -1693,6 +1759,7 @@ def _setup_pods_parallel(
     pods: list[dict],
     ssh_key: str | None,
     days: list[str] | None,
+    openrouter_key: str | None = None,
 ) -> list[dict]:
     """Run run_setup_pod on every pod at once; return the pods whose setup failed.
 
@@ -1713,7 +1780,7 @@ def _setup_pods_parallel(
     with concurrent.futures.ThreadPoolExecutor(max_workers=len(pods)) as executor:
         futures = {
             executor.submit(run_setup_pod, p["id"], ssh_key=ssh_key, days=days,
-                            out_file=log_paths[p["id"]]): p
+                            out_file=log_paths[p["id"]], openrouter_key=openrouter_key): p
             for p in pods
         }
         for future in concurrent.futures.as_completed(futures):
@@ -1732,6 +1799,9 @@ def _setup_pods_parallel(
                 failed.append(pod)
                 for line in _tail(log_paths[pod["id"]], PARALLEL_FAIL_TAIL_LINES):
                     print(f"    {line}", end="")
+            elif WORKSPACE_WARNING in Path(log_paths[pod["id"]]).read_text(errors="replace"):
+                # Set up, but without Workspace: only its log would say so.
+                print(f"    {WORKSPACE_WARNING} on {pod['name']}; see its log.", flush=True)
     print(f"  Logs in {log_dir}")
     return sorted(failed, key=lambda p: p["name"])
 
@@ -1864,6 +1934,20 @@ def _clone_pods_parallel(
     return problems
 
 
+def workspace_assistant_key(args: argparse.Namespace) -> str | None:
+    """The OpenRouter key for the AISB Workspace assistant, looked up as for the Day 2 VMs.
+
+    --openrouter-key, else $OPENROUTER_API_KEY, else the repo-root .env; None if
+    there is none, and Workspace's assistant then needs a Claude Code login.
+    """
+    import deploy_gcp  # stdlib only; it holds the lookup the Day 2 VMs use
+
+    key = deploy_gcp.openrouter_key_if_any(args.openrouter_key)
+    if key:
+        print("  Passing the OpenRouter key to the AISB Workspace installer (branches that ship it).")
+    return key
+
+
 def provision_pods(
     pods: list[dict],
     git_private_key: str | None,
@@ -1871,8 +1955,11 @@ def provision_pods(
     days: list[str] | None = None,
     parallel: bool = True,
     reset: bool = False,
+    openrouter_key: str | None = None,
 ) -> None:
     """Clone the repo onto every pod, then run setup_pod.sh on every pod.
+
+    openrouter_key, if given, is for the AISB Workspace assistant (run_setup_pod).
 
     Provisioning runs in two fleet-wide phases rather than pod-by-pod. Cloning
     is quick and is what makes a pod usable at all, so getting it done
@@ -1939,13 +2026,13 @@ def provision_pods(
         print(f"{'='*70}")
 
         if parallel and len(cloned_pods) > 1:
-            failed_setup = _setup_pods_parallel(cloned_pods, ssh_key, days)
+            failed_setup = _setup_pods_parallel(cloned_pods, ssh_key, days, openrouter_key)
         else:
             failed_setup = []
             for pod in cloned_pods:
                 print(f"\n  --- {pod['name']} ({pod['id']})")
                 try:
-                    ok = run_setup_pod(pod["id"], ssh_key=ssh_key, days=days)
+                    ok = run_setup_pod(pod["id"], ssh_key=ssh_key, days=days, openrouter_key=openrouter_key)
                 except subprocess.TimeoutExpired as e:  # setup or finalize ran too long
                     print(f"    FAILED: timed out after {e.timeout:.0f}s", file=sys.stderr)
                     ok = False
@@ -2314,9 +2401,12 @@ def main():
         "--openrouter-key",
         type=str,
         default=None,
-        help="OpenRouter API key for --test-solutions on the API-only Day 1. "
-             "A temporary .env holding it is written to the pod for the run and "
-             "deleted afterwards. Falls back to the OPENROUTER_API_KEY env var.",
+        help="OpenRouter API key. Setting up a pod passes it to the AISB Workspace "
+             "installer (on branches that ship Workspace), which configures the "
+             "assistant with it; it stays on the pod. --test-solutions on the "
+             "API-only Day 1 writes it to a temporary .env, deleted after the run. "
+             "Falls back to the OPENROUTER_API_KEY env var (and, for Workspace, "
+             "the repo-root .env).",
     )
     parser.add_argument(
         "--hf-token",
@@ -2493,6 +2583,7 @@ def main():
     # interrupted, or whose sshd was not up in time), so skip creation and go
     # straight to cloning + setup.
     if args.provision:
+        check_workspace_wheel()
         if args.pods:
             target_pods = [get_pod(pod_id) for pod_id in args.pods]
             missing = [pid for pid, p in zip(args.pods, target_pods) if not p]
@@ -2525,10 +2616,12 @@ def main():
         # --all (only meaningful for --test-solutions) forces full setup here.
         setup_days = None if args.all else args.days
         provision_pods(target_pods, args.git_private_key, ssh_key=ssh_key, days=setup_days,
-                       parallel=args.parallel, reset=args.reset)
+                       parallel=args.parallel, reset=args.reset,
+                       openrouter_key=workspace_assistant_key(args))
         return
 
     # ── Create ──
+    check_workspace_wheel()
     print(f"\n{'='*70}")
     print(f"  Deploying {args.count} pod(s)")
     print(f"  Image: {DOCKER_IMAGE}")
@@ -2577,7 +2670,7 @@ def main():
     # --all (only meaningful for --test-solutions) forces full setup here.
     setup_days = None if args.all else args.days
     provision_pods(created_pods, args.git_private_key, ssh_key=ssh_key, days=setup_days,
-                   parallel=args.parallel)
+                   parallel=args.parallel, openrouter_key=workspace_assistant_key(args))
 
     print(f"""
 {'='*70}

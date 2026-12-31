@@ -335,7 +335,7 @@ which sets itself up at boot from `gcp_vm_setup.sh` and reports its progress bac
 | | Day 2 |
 | --- | --- |
 | VM | `e2-standard-4`, Ubuntu 24.04 |
-| Gets | Docker, `.venv-day2` (preselected in VS Code), `~/aisb/.env`, the pre-fetched sandbox image and APPS dataset |
+| Gets | Docker, `.venv-day2` (preselected in VS Code and AISB Workspace), `~/aisb/.env`, the pre-fetched sandbox image and APPS dataset, and [AISB Workspace](#aisb-workspace) on branches that use it |
 
 Participants log in with the shared key as `root`, the same user as on the RunPod
 days, and work in `~/aisb`. With `--git-private-key` they push their answers as on
@@ -395,6 +395,53 @@ A VM that cloned another branch (for example one created before `create` refused
 ```bash
 cd ~/aisb && git switch main && git pull && .venv-day2/bin/pip install -r requirements-control-arena.txt
 ```
+
+### AISB Workspace
+
+[AISB Workspace](https://github.com/AI-Security-Bootcamp/aisb-workspace) is the browser
+interface for the labs, with a built-in assistant. Only content branches that use it
+ship `aisb_utils/install_workspace.sh`; on those, the VM setup runs that script and
+participants get an `aisb-workspace` command (`WORKSPACE.md` on such a branch explains
+how to use it). On any other branch nothing changes.
+
+The Workspace repository is private, so tell the VMs where to get it:
+
+```bash
+# Build a wheel once, in a checkout of aisb-workspace, and host it at an https URL
+# the VMs can download without signing in (for example a signed Cloud Storage URL)
+scripts/build.sh        # writes dist/aisb_workspace-<version>-py3-none-any.whl
+
+python instructor_setup/deploy_gcp.py create --day 2 --count 10 --branch aisb-workspace \
+    --ssh-key ~/.ssh/aisb_key --workspace-wheel https://.../aisb_workspace-0.1.0-py3-none-any.whl
+```
+
+Without `--workspace-wheel` the VM clones and builds the repository itself
+(`--workspace-ref` picks the branch or tag), which only works when the VM's git key
+can read `aisb-workspace`; a GitHub deploy key is tied to one repository, so the
+course repo's deploy key cannot. Both flags default to `$AISB_WORKSPACE_WHEEL` and
+`$AISB_WORKSPACE_REF`, which `deploy_runpod.py` also passes on to its pods.
+
+Workspace's assistant uses an OpenRouter key. A Day 2 VM's installer takes the key the
+VM already has; `deploy_runpod.py` passes one to the pods' installer when it finds one
+(`--openrouter-key`, `$OPENROUTER_API_KEY` or the repo-root `.env`), over SSH's standard
+input rather than a command line. Either way the key stays on the machine, in
+`~/.config/aisb-workspace/assistant.env`, so cap its spending on OpenRouter. It is not
+written to the pod's repository `.env`: participants still create that for the labs.
+Without a key the assistant needs a Claude Code login on the machine.
+
+The step never blocks the setup: if it fails, the log shows a `WARNING` and the VM is
+still `ready`. `deploy_gcp.py status` then adds a WORKSPACE column (`installed` or
+`failed`) and names the VMs without it; a parallel `deploy_runpod.py` setup names the
+pods whose log has the warning. To install or update Workspace on a running machine:
+
+```bash
+AISB_WORKSPACE_WHEEL=https://.../aisb_workspace-0.1.0-py3-none-any.whl bash ~/aisb/aisb_utils/install_workspace.sh
+```
+
+Workspace listens on the VM's localhost only, and participants reach it through
+their SSH connection (VS Code forwards the port by itself), so the network rules
+stay as they are. The assistant bills the VM's OpenRouter key and has no spending
+limit of its own; cap it on the key.
 
 ### When a VM fails or breaks
 

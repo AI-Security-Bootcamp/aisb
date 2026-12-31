@@ -12,8 +12,11 @@
 #     that key, exactly as on the RunPod pods, so participants push their
 #     answers the same way as on other days; without one, over HTTPS, read-only
 #   - the VS Code server extensions, so Remote-SSH works on first connect
-#   - .venv-day2 (preselected as the VS Code interpreter), ~/aisb/.env, and the
-#     sandbox image and dataset its evaluations use
+#   - .venv-day2 (preselected as the interpreter in VS Code and AISB
+#     Workspace), ~/aisb/.env, and the sandbox image and dataset its
+#     evaluations use
+#   - AISB Workspace (the `aisb-workspace` command), when the cloned branch
+#     ships its installer
 #
 # Settings arrive as instance metadata written by deploy_gcp.py:
 #   aisb-day             "2" (the only day these VMs support)
@@ -22,11 +25,17 @@
 #   aisb-ssh-user        login user: root or participant (participant if unset)
 #   aisb-openrouter-key  written to ~/aisb/.env
 #   aisb-git-private-key optional GitHub deploy key, for pushing answers
+#   aisb-workspace-wheel optional https URL of an AISB Workspace wheel to install
+#   aisb-workspace-ref   optional branch or tag of the aisb-workspace repository
+#                        to build instead (main if unset; used without a wheel)
 #
 # Progress is published as the guest attribute aisb/status, which
 # `deploy_gcp.py status` reads without SSH: "installing: <step>", "ready", or
-# "failed: <step>". The full log is in /var/log/aisb-setup.log on the
-# VM and on its serial console (`deploy_gcp.py logs NAME`).
+# "failed: <step>". On branches that ship AISB Workspace, the outcome of its
+# install is published as aisb/workspace: "installed" or "failed". It never
+# blocks setup, so a VM whose Workspace install failed still becomes ready.
+# The full log is in /var/log/aisb-setup.log on the VM and on its serial
+# console (`deploy_gcp.py logs NAME`).
 
 set -Eeuo pipefail
 exec > >(tee -a /var/log/aisb-setup.log) 2>&1
@@ -50,11 +59,25 @@ optional_metadata() {
     metadata "$1" 2>/dev/null || true
 }
 
-# Publish a status string that deploy_gcp.py can read through the GCP API.
+# Publish a guest attribute, aisb/<name>, that deploy_gcp.py can read through
+# the GCP API.
+publish() {
+    curl -fsS -X PUT --data "$2" -H "Metadata-Flavor: Google" \
+        "$METADATA/guest-attributes/aisb/$1" >/dev/null || true
+}
+
+# Publish the setup's status string.
 report() {
     echo "=== aisb status: $1"
-    curl -fsS -X PUT --data "$1" -H "Metadata-Flavor: Google" \
-        "$METADATA/guest-attributes/aisb/status" >/dev/null || true
+    publish status "$1"
+}
+
+# Publish how the AISB Workspace install went, and keep it for a reboot, when
+# setup does not run again but re-publishes what it found.
+report_workspace() {
+    echo "=== aisb workspace: $1"
+    echo "$1" > "$STATE_DIR/workspace"
+    publish workspace "$1"
 }
 
 # Name the step that is starting, so a failure can say where it happened.
@@ -206,16 +229,18 @@ clone_repo() {
     as_user git -C "$REPO_DIR" config --type bool push.autoSetupRemote true
 }
 
-# Make a virtual environment the default Python interpreter in VS Code, so
-# participants do not have to run "Python: Select Interpreter" first. VS Code
-# only auto-detects an environment named `.venv`, not a per-day one.
+# Make a virtual environment the default Python interpreter in VS Code and in
+# AISB Workspace, so participants do not have to choose it first. Neither
+# auto-detects a per-day environment such as `.venv-day2`.
 #
-# This writes the VS Code server's machine settings, which apply to every
-# window opened on this VM. It is a *default*: an interpreter a participant
-# selects later still wins, and an already configured default is kept.
+# For VS Code this writes the server's machine settings, which apply to every
+# window opened on this VM; for Workspace, its user config file. Both are
+# *defaults*: an interpreter a participant selects later still wins, and an
+# already configured default is kept.
 set_default_interpreter() {
     local interpreter=$1
     local settings="$HOME_DIR/.vscode-server/data/Machine/settings.json"
+    local workspace_config="$HOME_DIR/.config/aisb-workspace/config.toml"
 
     step "set the default VS Code interpreter"
     as_user mkdir -p "$(dirname "$settings")"
@@ -230,12 +255,48 @@ settings = json.loads(settings_file.read_text()) if settings_file.exists() else 
 settings.setdefault("python.defaultInterpreterPath", interpreter)
 settings_file.write_text(json.dumps(settings, indent=4) + "\n")
 PYTHON
+
+    # Workspace's config is TOML; its `python` setting is added unless one is there.
+    # It goes at the top: a key after a [table] would belong to that table, and the
+    # file may not end in a newline.
+    as_user mkdir -p "$(dirname "$workspace_config")"
+    if ! as_user grep -qs '^python *=' "$workspace_config"; then
+        as_user sh -c '{ printf "python = \"%s\"\n" "$1"; if [ -f "$2" ]; then cat "$2"; fi; } > "$2.new" &&
+            mv "$2.new" "$2"' _ "$interpreter" "$workspace_config"
+    fi
 }
 
 install_vscode_extensions() {
     step "pre-install VS Code server extensions"
     # Best effort by design: the script warns and exits 0 on any failure.
     as_user bash "$REPO_DIR/aisb_utils/install_vscode_extensions.sh"
+}
+
+# AISB Workspace is the browser interface for the labs (WORKSPACE.md in the
+# course repo). Only branches that use it ship its installer, so on any other
+# branch this step does nothing.
+#
+# The installer takes a prebuilt wheel when aisb-workspace-wheel gives one, and
+# otherwise clones and builds the aisb-workspace repository, which is private:
+# that works only when the VM's git key can read it. It reads the OpenRouter
+# key from ~/aisb/.env for the built-in assistant, so it runs after that file
+# is written. Never blocking: the labs also run in VS Code without Workspace.
+install_workspace() {
+    local installer="$REPO_DIR/aisb_utils/install_workspace.sh"
+    [ -f "$installer" ] || return 0
+
+    step "install AISB Workspace"
+    local wheel ref
+    wheel=$(optional_metadata aisb-workspace-wheel)
+    ref=$(optional_metadata aisb-workspace-ref)
+    # The installer treats an empty setting as not set.
+    if as_user env AISB_WORKSPACE_WHEEL="$wheel" AISB_WORKSPACE_REF="$ref" bash "$installer"; then
+        report_workspace installed
+    else
+        echo "WARNING: AISB Workspace was not installed; see the messages above." \
+             "Install it later with: bash ~/aisb/aisb_utils/install_workspace.sh"
+        report_workspace failed
+    fi
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -269,6 +330,7 @@ setup_day2() {
 
     install_vscode_extensions
     set_default_interpreter "$venv/bin/python"
+    install_workspace
 
     step "pre-fetch the sandbox image and the APPS dataset"
     # About 2 GB that the first evaluation would otherwise download while the
@@ -359,6 +421,9 @@ PY
 
 if [ -f "$STATE_DIR/ready" ]; then
     block_metadata_from_containers
+    if [ -f "$STATE_DIR/workspace" ]; then
+        publish workspace "$(cat "$STATE_DIR/workspace")"
+    fi
     report "ready"
     exit 0
 fi
