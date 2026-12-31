@@ -479,8 +479,7 @@ failures. It does not record code, outputs or the terminal, and sends nothing an
 event list is the Workspace repository's `docs/TELEMETRY.md`. A participant can turn it off
 with `telemetry = false` in `~/.config/aisb-workspace/config.toml`.
 
-`telemetry.py` copies the logs over SSH (only what is new since the last copy) and builds
-two pages. Everything goes to `~/aisb-telemetry/` (`--data` to change it), outside the
+`telemetry.py` copies the logs over SSH and builds two pages. Everything goes to `~/aisb-telemetry/` (`--data` to change it), outside the
 repository, since the logs hold participants' prompts.
 
 ```bash
@@ -496,18 +495,8 @@ python instructor_setup/telemetry.py report --date 2026-12-14
 
 `--runpod` takes the pods whose names start with `aisb-bootcamp`, as `deploy_runpod.py` does.
 `--host user@host[:port]` (repeatable) adds any other machine, such as the power-capture
-hosts; it is named by its host and port (`1.2.3.4-2222`), so pods behind one address stay
-apart. `--host local` reads this computer's own log. `live` lists the machines again before
-each copy, and keeps the last list if gcloud or RunPod cannot be reached.
-
-A machine's logs are kept under its name, and both pages show its address as last
-collected (the VM's IP, or the pod's IP and port) next to it. Addresses are only shown, not
-used to tell machines apart: they are reused, and a stopped VM gets a new one when it
-starts. A machine that reuses an earlier one's name (the next cohort's `aisb-day2-1`, say)
-does not inherit its progress: a log is read from its start whenever its first line is not
-the one seen before. Output from a machine that is not what the collector expects (a login
-script that prints, for one) counts as that machine not reached, and the others are still
-collected.
+hosts, and `--host local` reads this computer's own log. `live` picks up machines created
+during the day.
 
 - **The live board** has one row per seat (a machine, user and repository), stuck seats
   first: the exercise it is on, its active time there against the median of everyone who
@@ -521,14 +510,9 @@ collected.
   minutes, how many finished (the latest result of every test seen in the exercise
   passed), the tests that failed most with their assertion messages, errors (missing
   modules by name), solutions viewed and applied, hints opened, and every prompt to the
-  assistant (one sent with no cell focused goes to the exercise the seat was last on, and
-  so does its cost). Then a row per seat, and the problems of the day with Workspace's
-  tracebacks.
+  assistant. Then a row per seat with its machine's address, and the problems of the day
+  with Workspace's tracebacks.
 
 Active time counts the pauses under 5 minutes between a seat's actions, so lectures and
 lunch are left out; a run counts from when it started (up to an hour), since waiting for it
 is work too. Machines that could not be reached are listed at the bottom of both pages.
-The logs are written by participants' machines and are treated as untrusted: the pages
-escape everything taken from them, and lines that are not well-formed events are skipped.
-
-Tests: `python -m pytest instructor_setup/test_telemetry.py`.
