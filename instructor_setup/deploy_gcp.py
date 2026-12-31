@@ -274,6 +274,15 @@ def read_git_key(path: str) -> str:
 
 def find_openrouter_key(explicit: str | None) -> str:
     """--openrouter-key, else $OPENROUTER_API_KEY, else the repo-root .env."""
+    key = openrouter_key_if_any(explicit)
+    if key:
+        return key
+    sys.exit("Day 2 needs an OpenRouter key: pass --openrouter-key, set "
+             "OPENROUTER_API_KEY, or add it to the repo-root .env.")
+
+
+def openrouter_key_if_any(explicit: str | None) -> str | None:
+    """--openrouter-key, else $OPENROUTER_API_KEY, else the repo-root .env; None if none."""
     if explicit:
         return explicit
     if os.environ.get("OPENROUTER_API_KEY"):
@@ -291,8 +300,7 @@ def find_openrouter_key(explicit: str | None) -> str:
                 value = value.split(" #", 1)[0].strip()  # unquoted: drop a comment
             if value:
                 return value
-    sys.exit("Day 2 needs an OpenRouter key: pass --openrouter-key, set "
-             "OPENROUTER_API_KEY, or add it to the repo-root .env.")
+    return None
 
 
 def ensure_network(ssh_source_ranges: str | None) -> None:

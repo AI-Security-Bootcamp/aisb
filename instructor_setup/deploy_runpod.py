@@ -771,6 +771,7 @@ def pod_exec(
     ssh_key: str | None = None,
     quiet: bool = False,
     out_file: str | None = None,
+    stdin: str | None = None,
 ) -> int:
     """Execute a command on a pod via SSH.
 
@@ -785,7 +786,12 @@ def pod_exec(
     Pass out_file to redirect both streams (append) to a file instead of the
     console -- used by the parallel test runner, where interleaving several
     pods' live output into one terminal would be unreadable.
+
+    Pass stdin to send text to the command's standard input: a way to hand it a
+    secret that must not appear on a command line, as the command itself does
+    (here in the ssh process's arguments, and on the pod in the shell's).
     """
+    input_bytes = stdin.encode() if stdin is not None else None
     import subprocess
     ssh_cmd = build_ssh_cmd(pod_id, ssh_key=ssh_key)
     if ssh_cmd is None:
@@ -799,12 +805,12 @@ def pod_exec(
     if out_file is not None:
         with open(out_file, "ab") as fh:
             result = subprocess.run(
-                ssh_cmd + [command], timeout=timeout,
+                ssh_cmd + [command], timeout=timeout, input=input_bytes,
                 stdout=fh, stderr=subprocess.STDOUT,
             )
         return result.returncode
     result = subprocess.run(
-        ssh_cmd + [command], timeout=timeout, capture_output=quiet
+        ssh_cmd + [command], timeout=timeout, input=input_bytes, capture_output=quiet
     )
     return result.returncode
 
@@ -1047,6 +1053,7 @@ def run_setup_pod(
     ssh_key: str | None = None,
     days: list[str] | None = None,
     out_file: str | None = None,
+    openrouter_key: str | None = None,
 ) -> bool:
     """Set up the pod after the repo is cloned.
 
@@ -1062,12 +1069,19 @@ def run_setup_pod(
 
     pod_exec streams output so the user sees progress live, or appends it to
     out_file when several pods are set up at once.
+
+    With openrouter_key, the AISB Workspace installer (on branches that ship it)
+    sets up Workspace's assistant with that key, which then stays on the pod as
+    on the Day 2 VMs. The key goes in on standard input, never on a command line.
     """
     light = light_setup_commands(days)
+    # Read the key from standard input into the environment the installer sees.
+    key_command = "IFS= read -r OPENROUTER_API_KEY\nexport OPENROUTER_API_KEY\n" if openrouter_key else ""
     if light is not None:
         label = f"lightweight setup (day {days[0]}, API-only)"
         script = (
             "set -e\n"
+            + key_command
             + workspace_settings_command()
             + hardware_check_command(need_gpu=False)
             + f"cd {repo_dir}\n"
@@ -1090,6 +1104,7 @@ def run_setup_pod(
             label += f" + day {days[0]} extra deps"
         script = (
             "set -e\n"
+            + key_command
             + workspace_settings_command()
             + hardware_check_command(need_gpu=True)
             + f"cd {repo_dir}/{SETUP_SECTION_DIR}\n"
@@ -1097,7 +1112,10 @@ def run_setup_pod(
             f"cd {repo_dir}\n"
             f"{extra_lines}"
         )
-    rc = pod_exec(pod_id, script, timeout=1800, ssh_key=ssh_key, out_file=out_file)
+    rc = pod_exec(
+        pod_id, script, timeout=1800, ssh_key=ssh_key, out_file=out_file,
+        stdin=f"{openrouter_key}\n" if openrouter_key else None,
+    )
     if rc != 0:
         say(f"    FAILED to run {label} (exit {rc})", out_file, error=True)
         return False
@@ -1724,6 +1742,7 @@ def _setup_pods_parallel(
     pods: list[dict],
     ssh_key: str | None,
     days: list[str] | None,
+    openrouter_key: str | None = None,
 ) -> list[dict]:
     """Run run_setup_pod on every pod at once; return the pods whose setup failed.
 
@@ -1744,7 +1763,7 @@ def _setup_pods_parallel(
     with concurrent.futures.ThreadPoolExecutor(max_workers=len(pods)) as executor:
         futures = {
             executor.submit(run_setup_pod, p["id"], ssh_key=ssh_key, days=days,
-                            out_file=log_paths[p["id"]]): p
+                            out_file=log_paths[p["id"]], openrouter_key=openrouter_key): p
             for p in pods
         }
         for future in concurrent.futures.as_completed(futures):
@@ -1898,6 +1917,20 @@ def _clone_pods_parallel(
     return problems
 
 
+def workspace_assistant_key(args: argparse.Namespace) -> str | None:
+    """The OpenRouter key for the AISB Workspace assistant, looked up as for the Day 2 VMs.
+
+    --openrouter-key, else $OPENROUTER_API_KEY, else the repo-root .env; None if
+    there is none, and Workspace's assistant then needs a Claude Code login.
+    """
+    import deploy_gcp  # stdlib only; it holds the lookup the Day 2 VMs use
+
+    key = deploy_gcp.openrouter_key_if_any(args.openrouter_key)
+    if key:
+        print("  Passing the OpenRouter key to the AISB Workspace installer (branches that ship it).")
+    return key
+
+
 def provision_pods(
     pods: list[dict],
     git_private_key: str | None,
@@ -1905,8 +1938,11 @@ def provision_pods(
     days: list[str] | None = None,
     parallel: bool = True,
     reset: bool = False,
+    openrouter_key: str | None = None,
 ) -> None:
     """Clone the repo onto every pod, then run setup_pod.sh on every pod.
+
+    openrouter_key, if given, is for the AISB Workspace assistant (run_setup_pod).
 
     Provisioning runs in two fleet-wide phases rather than pod-by-pod. Cloning
     is quick and is what makes a pod usable at all, so getting it done
@@ -1973,13 +2009,13 @@ def provision_pods(
         print(f"{'='*70}")
 
         if parallel and len(cloned_pods) > 1:
-            failed_setup = _setup_pods_parallel(cloned_pods, ssh_key, days)
+            failed_setup = _setup_pods_parallel(cloned_pods, ssh_key, days, openrouter_key)
         else:
             failed_setup = []
             for pod in cloned_pods:
                 print(f"\n  --- {pod['name']} ({pod['id']})")
                 try:
-                    ok = run_setup_pod(pod["id"], ssh_key=ssh_key, days=days)
+                    ok = run_setup_pod(pod["id"], ssh_key=ssh_key, days=days, openrouter_key=openrouter_key)
                 except subprocess.TimeoutExpired as e:  # setup or finalize ran too long
                     print(f"    FAILED: timed out after {e.timeout:.0f}s", file=sys.stderr)
                     ok = False
@@ -2348,9 +2384,12 @@ def main():
         "--openrouter-key",
         type=str,
         default=None,
-        help="OpenRouter API key for --test-solutions on the API-only Day 1. "
-             "A temporary .env holding it is written to the pod for the run and "
-             "deleted afterwards. Falls back to the OPENROUTER_API_KEY env var.",
+        help="OpenRouter API key. Setting up a pod passes it to the AISB Workspace "
+             "installer (on branches that ship Workspace), which configures the "
+             "assistant with it; it stays on the pod. --test-solutions on the "
+             "API-only Day 1 writes it to a temporary .env, deleted after the run. "
+             "Falls back to the OPENROUTER_API_KEY env var (and, for Workspace, "
+             "the repo-root .env).",
     )
     parser.add_argument(
         "--hf-token",
@@ -2559,7 +2598,8 @@ def main():
         # --all (only meaningful for --test-solutions) forces full setup here.
         setup_days = None if args.all else args.days
         provision_pods(target_pods, args.git_private_key, ssh_key=ssh_key, days=setup_days,
-                       parallel=args.parallel, reset=args.reset)
+                       parallel=args.parallel, reset=args.reset,
+                       openrouter_key=workspace_assistant_key(args))
         return
 
     # ── Create ──
@@ -2611,7 +2651,7 @@ def main():
     # --all (only meaningful for --test-solutions) forces full setup here.
     setup_days = None if args.all else args.days
     provision_pods(created_pods, args.git_private_key, ssh_key=ssh_key, days=setup_days,
-                   parallel=args.parallel)
+                   parallel=args.parallel, openrouter_key=workspace_assistant_key(args))
 
     print(f"""
 {'='*70}

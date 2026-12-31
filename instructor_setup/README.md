@@ -421,6 +421,14 @@ can read `aisb-workspace`; a GitHub deploy key is tied to one repository, so the
 course repo's deploy key cannot. Both flags default to `$AISB_WORKSPACE_WHEEL` and
 `$AISB_WORKSPACE_REF`, which `deploy_runpod.py` also passes on to its pods.
 
+Workspace's assistant uses an OpenRouter key. A Day 2 VM's installer takes the key the
+VM already has; `deploy_runpod.py` passes one to the pods' installer when it finds one
+(`--openrouter-key`, `$OPENROUTER_API_KEY` or the repo-root `.env`), over SSH's standard
+input rather than a command line. Either way the key stays on the machine, in
+`~/.config/aisb-workspace/assistant.env`, so cap its spending on OpenRouter. It is not
+written to the pod's repository `.env`: participants still create that for the labs.
+Without a key the assistant needs a Claude Code login on the machine.
+
 The step never blocks the setup: if it fails, the log shows a `WARNING` and the VM is
 still `ready`. `deploy_gcp.py status` then adds a WORKSPACE column (`installed` or
 `failed`) and names the VMs without it; a parallel `deploy_runpod.py` setup names the
