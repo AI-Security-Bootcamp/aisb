@@ -232,6 +232,9 @@ VSCODE_EXT_SCRIPT = "aisb_utils/install_vscode_extensions.sh"
 # labs. Only branches that use Workspace ship it, and there the full profile
 # runs it from inside setup_pod.sh, like the script above.
 WORKSPACE_SCRIPT = "aisb_utils/install_workspace.sh"
+# What the setup prints when that script fails. It never stops the setup (the
+# labs also run in VS Code), so the deploy summary lists the pods that print it.
+WORKSPACE_WARNING = "WARNING: AISB Workspace was not installed"
 # Settings that script reads (where to get Workspace from; see its header).
 # Set them in your own shell before deploying and they reach every pod.
 WORKSPACE_SETTINGS = ("AISB_WORKSPACE_WHEEL", "AISB_WORKSPACE_REF")
@@ -1074,7 +1077,8 @@ def run_setup_pod(
             # extensions here. Never fatal -- a pod is fully usable without them.
             + f"bash {VSCODE_EXT_SCRIPT} || true\n"
             # The same goes for AISB Workspace, on branches that ship it.
-            + f"if [ -f {WORKSPACE_SCRIPT} ]; then bash {WORKSPACE_SCRIPT} || true; fi\n"
+            + f"if [ -f {WORKSPACE_SCRIPT} ]; then bash {WORKSPACE_SCRIPT} || "
+            + f"echo '{WORKSPACE_WARNING}; see the messages above.'; fi\n"
         )
     else:
         # Base GPU setup (Day 3 deps, GPU check, model cache), plus any extra
@@ -1759,6 +1763,9 @@ def _setup_pods_parallel(
                 failed.append(pod)
                 for line in _tail(log_paths[pod["id"]], PARALLEL_FAIL_TAIL_LINES):
                     print(f"    {line}", end="")
+            elif WORKSPACE_WARNING in Path(log_paths[pod["id"]]).read_text(errors="replace"):
+                # Set up, but without Workspace: only its log would say so.
+                print(f"    {WORKSPACE_WARNING} on {pod['name']}; see its log.", flush=True)
     print(f"  Logs in {log_dir}")
     return sorted(failed, key=lambda p: p["name"])
 

@@ -31,8 +31,11 @@
 #
 # Progress is published as the guest attribute aisb/status, which
 # `deploy_gcp.py status` reads without SSH: "installing: <step>", "ready", or
-# "failed: <step>". The full log is in /var/log/aisb-setup.log on the
-# VM and on its serial console (`deploy_gcp.py logs NAME`).
+# "failed: <step>". On branches that ship AISB Workspace, the outcome of its
+# install is published as aisb/workspace: "installed" or "failed". It never
+# blocks setup, so a VM whose Workspace install failed still becomes ready.
+# The full log is in /var/log/aisb-setup.log on the VM and on its serial
+# console (`deploy_gcp.py logs NAME`).
 
 set -Eeuo pipefail
 exec > >(tee -a /var/log/aisb-setup.log) 2>&1
@@ -56,11 +59,25 @@ optional_metadata() {
     metadata "$1" 2>/dev/null || true
 }
 
-# Publish a status string that deploy_gcp.py can read through the GCP API.
+# Publish a guest attribute, aisb/<name>, that deploy_gcp.py can read through
+# the GCP API.
+publish() {
+    curl -fsS -X PUT --data "$2" -H "Metadata-Flavor: Google" \
+        "$METADATA/guest-attributes/aisb/$1" >/dev/null || true
+}
+
+# Publish the setup's status string.
 report() {
     echo "=== aisb status: $1"
-    curl -fsS -X PUT --data "$1" -H "Metadata-Flavor: Google" \
-        "$METADATA/guest-attributes/aisb/status" >/dev/null || true
+    publish status "$1"
+}
+
+# Publish how the AISB Workspace install went, and keep it for a reboot, when
+# setup does not run again but re-publishes what it found.
+report_workspace() {
+    echo "=== aisb workspace: $1"
+    echo "$1" > "$STATE_DIR/workspace"
+    publish workspace "$1"
 }
 
 # Name the step that is starting, so a failure can say where it happened.
@@ -270,9 +287,13 @@ install_workspace() {
     wheel=$(optional_metadata aisb-workspace-wheel)
     ref=$(optional_metadata aisb-workspace-ref)
     # The installer treats an empty setting as not set.
-    as_user env AISB_WORKSPACE_WHEEL="$wheel" AISB_WORKSPACE_REF="$ref" bash "$installer" ||
+    if as_user env AISB_WORKSPACE_WHEEL="$wheel" AISB_WORKSPACE_REF="$ref" bash "$installer"; then
+        report_workspace installed
+    else
         echo "WARNING: AISB Workspace was not installed; see the messages above." \
              "Install it later with: bash ~/aisb/aisb_utils/install_workspace.sh"
+        report_workspace failed
+    fi
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -397,6 +418,9 @@ PY
 
 if [ -f "$STATE_DIR/ready" ]; then
     block_metadata_from_containers
+    if [ -f "$STATE_DIR/workspace" ]; then
+        publish workspace "$(cat "$STATE_DIR/workspace")"
+    fi
     report "ready"
     exit 0
 fi

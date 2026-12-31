@@ -422,7 +422,9 @@ course repo's deploy key cannot. Both flags default to `$AISB_WORKSPACE_WHEEL` a
 `$AISB_WORKSPACE_REF`, which `deploy_runpod.py` also passes on to its pods.
 
 The step never blocks the setup: if it fails, the log shows a `WARNING` and the VM is
-still `ready`. To install or update Workspace on a running machine:
+still `ready`. `deploy_gcp.py status` then adds a WORKSPACE column (`installed` or
+`failed`) and names the VMs without it; a parallel `deploy_runpod.py` setup names the
+pods whose log has the warning. To install or update Workspace on a running machine:
 
 ```bash
 AISB_WORKSPACE_WHEEL=https://.../aisb_workspace-0.1.0-py3-none-any.whl bash ~/aisb/aisb_utils/install_workspace.sh

@@ -187,28 +187,45 @@ def find_vm(name: str) -> VM:
     sys.exit(f"No bootcamp VM named {name!r}. `status` lists them.")
 
 
-def setup_status(vm: VM) -> str:
-    """The status string the VM publishes from gcp_vm_setup.sh.
+def guest_attributes(vm: VM) -> dict[str, str]:
+    """The aisb/* guest attributes gcp_vm_setup.sh has published, by name.
 
-    One of "installing: <step>", "ready", "failed: <step>", or,
-    before the setup script has reported anything, "booting".
+    `status` is one of "installing: <step>", "ready" or "failed: <step>";
+    `workspace`, on branches that ship AISB Workspace, "installed" or "failed".
     """
-    if vm.status != "RUNNING":
-        return vm.status.lower()
     result = subprocess.run(
         ["gcloud", "compute", "instances", "get-guest-attributes", vm.name,
-         f"--zone={vm.zone}", "--query-path=aisb/status", "--format=value(value)"],
+         f"--zone={vm.zone}", "--query-path=aisb/", "--format=value(key,value)"],
         capture_output=True, text=True, check=False,
     )
-    # Until the VM writes the attribute, the query fails with "not found".
-    status = result.stdout.strip() if result.returncode == 0 else ""
-    return status or "booting"
+    # Until the VM writes an attribute, the query fails with "not found".
+    if result.returncode != 0:
+        return {}
+    return dict(line.split("\t", 1) for line in result.stdout.splitlines() if "\t" in line)
+
+
+def setup_details(vm: VM) -> dict[str, str]:
+    """The VM's guest attributes, with `status` always set.
+
+    A VM that is not running has its GCE state as status (e.g. "stopped"), and
+    one whose setup has not reported anything yet has "booting".
+    """
+    if vm.status != "RUNNING":
+        return {"status": vm.status.lower()}
+    details = guest_attributes(vm)
+    details.setdefault("status", "booting")
+    return details
 
 
 def setup_statuses(vms: list[VM]) -> dict[str, str]:
-    """setup_status for many VMs at once (one API call each, run in parallel)."""
+    """The setup status of many VMs at once (one API call each, run in parallel)."""
+    return {name: details["status"] for name, details in all_setup_details(vms).items()}
+
+
+def all_setup_details(vms: list[VM]) -> dict[str, dict[str, str]]:
+    """setup_details for many VMs at once (one API call each, run in parallel)."""
     with ThreadPoolExecutor(max_workers=16) as pool:
-        return dict(zip((vm.name for vm in vms), pool.map(setup_status, vms)))
+        return dict(zip((vm.name for vm in vms), pool.map(setup_details, vms)))
 
 
 # Statuses of a VM that is still on its way to `ready`. Anything else (ready,
@@ -404,15 +421,29 @@ def wait_for_setup(names: list[str]) -> None:
 
 
 def print_status(vms: list[VM], ssh_key: str | None) -> None:
-    """A table of VMs, then the SSH line to hand each pair."""
-    statuses = setup_statuses(vms)
-    print(f"\n{'NAME':<16} {'ZONE':<16} {'IP':<16} SETUP")
+    """A table of VMs, then the SSH line to hand each pair.
+
+    The WORKSPACE column appears once a VM has installed AISB Workspace or
+    tried to, which only VMs on a branch that ships it do.
+    """
+    details = all_setup_details(vms)
+    statuses = {name: vm_details["status"] for name, vm_details in details.items()}
+    workspace = {name: vm_details.get("workspace", "-") for name, vm_details in details.items()}
+    show_workspace = any(value != "-" for value in workspace.values())
+    print(f"\n{'NAME':<16} {'ZONE':<16} {'IP':<16} "
+          + (f"{'WORKSPACE':<10} " if show_workspace else "") + "SETUP")
     for vm in vms:
-        print(f"{vm.name:<16} {vm.zone:<16} {vm.ip:<16} {statuses[vm.name]}")
+        print(f"{vm.name:<16} {vm.zone:<16} {vm.ip:<16} "
+              + (f"{workspace[vm.name]:<10} " if show_workspace else "") + statuses[vm.name])
 
     failed = [vm.name for vm in vms if statuses[vm.name].startswith("failed")]
     if failed:
         print(f"\nFailed: {', '.join(failed)}. See `logs NAME`, then `replace NAME`.")
+    no_workspace = [vm.name for vm in vms if workspace[vm.name] == "failed"]
+    if no_workspace:
+        print(f"\nAISB Workspace was not installed on {', '.join(no_workspace)}; the labs still "
+              "run in VS Code. See `logs NAME` for why. To retry on a VM, run "
+              "`bash ~/aisb/aisb_utils/install_workspace.sh` there as the login user.")
 
     key = ssh_key or "<path to aisb_key>"
     ready = [vm for vm in vms if statuses[vm.name] == "ready"]
@@ -530,7 +561,7 @@ def cmd_replace(args: argparse.Namespace) -> None:
     wait_for_setup([new_name])
 
     new = [vm for vm in list_vms() if vm.name == new_name]
-    if new and setup_status(new[0]) == "ready":
+    if new and setup_details(new[0])["status"] == "ready":
         gcloud("compute", "instances", "delete", old.name, f"--zone={old.zone}", show_output=True)
         print(f"Deleted {old.name}.")
     else:
