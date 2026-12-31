@@ -1038,6 +1038,19 @@ def say(message: str, out_file: str | None = None, error: bool = False) -> None:
         print(message, file=sys.stderr if error else sys.stdout, flush=True)
 
 
+def check_workspace_wheel() -> None:
+    """Stop before any pod is touched if $AISB_WORKSPACE_WHEEL is not an https URL.
+
+    The installer also takes a local path, but a path on this computer does not exist
+    on the pods, and a failed install there would only print a warning. The same
+    check as `deploy_gcp.py create --workspace-wheel`.
+    """
+    wheel = os.environ.get("AISB_WORKSPACE_WHEEL")
+    if wheel and not wheel.startswith("https://"):
+        sys.exit("$AISB_WORKSPACE_WHEEL must be an https URL the pods can download without "
+                 "signing in, not a local path.")
+
+
 def workspace_settings_command() -> str:
     """Shell lines that hand this shell's AISB Workspace settings to the pod's setup."""
     return "".join(
@@ -1190,9 +1203,13 @@ def default_interpreter_script() -> str:
         "settings.setdefault('python.defaultInterpreterPath', interpreter)\n"
         "settings_file.write_text(json.dumps(settings, indent=4) + '\\n')\n"
         "PYTHON\n"
+        # Workspace's config is TOML: the setting goes at the top, since a key after
+        # a [table] would belong to that table, and the file may lack a final newline.
         f"mkdir -p $(dirname {workspace_config})\n"
-        f"grep -qs '^python *=' {workspace_config} || "
-        f"echo 'python = \"{POD_PYTHON}\"' >> {workspace_config}\n"
+        f"if ! grep -qs '^python *=' {workspace_config}; then\n"
+        f"    {{ echo 'python = \"{POD_PYTHON}\"'; if [ -f {workspace_config} ]; then cat {workspace_config}; fi; }}"
+        f" > {workspace_config}.new && mv {workspace_config}.new {workspace_config}\n"
+        "fi\n"
     )
 
 
@@ -2566,6 +2583,7 @@ def main():
     # interrupted, or whose sshd was not up in time), so skip creation and go
     # straight to cloning + setup.
     if args.provision:
+        check_workspace_wheel()
         if args.pods:
             target_pods = [get_pod(pod_id) for pod_id in args.pods]
             missing = [pid for pid, p in zip(args.pods, target_pods) if not p]
@@ -2603,6 +2621,7 @@ def main():
         return
 
     # ── Create ──
+    check_workspace_wheel()
     print(f"\n{'='*70}")
     print(f"  Deploying {args.count} pod(s)")
     print(f"  Image: {DOCKER_IMAGE}")

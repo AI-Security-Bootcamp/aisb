@@ -257,9 +257,12 @@ settings_file.write_text(json.dumps(settings, indent=4) + "\n")
 PYTHON
 
     # Workspace's config is TOML; its `python` setting is added unless one is there.
+    # It goes at the top: a key after a [table] would belong to that table, and the
+    # file may not end in a newline.
     as_user mkdir -p "$(dirname "$workspace_config")"
     if ! as_user grep -qs '^python *=' "$workspace_config"; then
-        as_user sh -c 'printf "python = \"%s\"\n" "$1" >> "$2"' _ "$interpreter" "$workspace_config"
+        as_user sh -c '{ printf "python = \"%s\"\n" "$1"; if [ -f "$2" ]; then cat "$2"; fi; } > "$2.new" &&
+            mv "$2.new" "$2"' _ "$interpreter" "$workspace_config"
     fi
 }
 
