@@ -64,11 +64,50 @@ Before arrival, complete the [prerequisites document](https://docs.google.com/do
 If you're attending the bootcamp in person, you will spend most of the days pair programming with your assigned partner on the exercises for the given day.
 
 ### Completing exercises
-Each content day is split into numbered section folders named `X.Y-topic`, where `X` is the day and `Y` is the section. Follow the section links in the curriculum overview above; `1.0-readings` contains Day 1 pre-reading. Start with each section folder's `README.md`: it explains what the section assumes, what you should learn, and which pre-reading and reference resources will help. Then open the `*_instructions.md` file for the exercises. We recommend you open it in your IDE and view the markdown (right-click and select "Open Preview" in VS Code).
+You can work through a section in two ways. Sections that have a `*_workspace.py` file can also be done in
+[AISB Workspace](WORKSPACE.md), a browser notebook with a built-in assistant. Each section's `README.md` links to
+what it has.
 
-Day 0 and Day 2 can alternatively be done in AISB Workspace, a browser notebook with a built-in assistant that is a proof of concept on this branch: see [WORKSPACE.md](WORKSPACE.md).
+| | Without Workspace | With Workspace |
+| --- | --- | --- |
+| Available for | Every section | Sections with a `*_workspace.py` file |
+| Open | `section2_instructions.md` | `aisb-workspace` in a terminal, then choose the lab |
+| Work in | `day2_answers.py`, which you create | `section2_answers.py`, created for you |
+| Code | Paste each snippet as you reach it | Already in the lab |
+| Reference solution | `section2_solution.py` | **Show reference solution** in the exercise's menu |
+| Commit | Your answers file | Your answers file |
+
+Choose per section, and finish a section in the way you started it. Leave the files that were handed out
+(`*_instructions.md`, `*_workspace.py`) as they are: they can be [updated during the day](#getting-updates-to-the-labs).
+An answers file made by Workspace is plain Python with `# %%` cells, so you can also run it in VS Code.
+
+#### Finding your way
+
+Each content day is split into numbered section folders named `X.Y-topic`, where `X` is the day and `Y` is the section. Follow the section links in the curriculum overview above; `1.0-readings` contains Day 1 pre-reading. Start with each section folder's `README.md`: it explains what the section assumes, what you should learn, and which pre-reading and reference resources will help. Then start the exercises.
 
 The README background is part of the section: review it before beginning the exercises. Only resources explicitly marked **optional longer reading** may be skipped. In each prerequisite table, you should be able to demonstrate every incoming competency with a short question or task; `-` means that the section has no additional prerequisite in that category.
+
+#### With Workspace
+
+In a terminal on the machine that runs the lab, from the repository's folder, run `aisb-workspace` and open the address it prints. [WORKSPACE.md](WORKSPACE.md) explains the rest.
+
+On a remote machine, forward the port in that address first. Run this on your laptop and leave it running, with the port from the address as `<port>` and the machine's name in your SSH config as `<host>` (`aisb` in the [setup guide](day0-setup/README.md#connecting-to-your-runpod-machine), `aisb-day2` for the Day 2 VM):
+
+```bash
+while true; do ssh -N -o ServerAliveInterval=15 -o ExitOnForwardFailure=yes -L <port>:localhost:<port> <host>; sleep 2; done
+```
+
+On Windows, in PowerShell:
+
+```powershell
+while ($true) { ssh -N -o ServerAliveInterval=15 -o ExitOnForwardFailure=yes -L <port>:localhost:<port> <host>; Start-Sleep 2 }
+```
+
+It connects again by itself when the connection drops; press Ctrl+C twice to stop it. If Workspace says that its port has moved, stop the command and run it with the new port. VS Code's port forwarding works too.
+
+#### Without Workspace
+
+Open the section's `*_instructions.md` file. We recommend you open it in your IDE and view the markdown (right-click and select "Open Preview" in VS Code).
 
 For each section containing code, create a `day#_answers.py` file in that section's folder. Prose-only sections specify a Markdown answer file instead.
 
@@ -91,11 +130,14 @@ For self-study, fork the repository first and push your branches to your fork.
 In a terminal in the repository, configure Git before running the Day 0 checks:
 
 ```bash
-git config pull.rebase true
+git config pull.rebase false
 git config --type bool push.autoSetupRemote true
 git config user.name "YOUR NAME"
-git config user.email "YOUR EMAIL"
+git config user.email "YOUR GITHUB NOREPLY EMAIL"
 ```
+
+The repository is public, and so is the email in your commits. Use the noreply address GitHub gives you: turn on
+**Keep my email addresses private** in your [email settings](https://github.com/settings/emails) and copy the address shown there.
 
 **Every day in the morning**, make sure you have the latest version of the repo:
 ```bash
@@ -105,7 +147,7 @@ git pull
 
 Make a branch for the day: `git checkout -b <branch name>`, where your branch name should follow the convention `day#/<name>-and-<name>`. For example, if Tamera and Edmund were pairing on the day 3 content, the command would be `git checkout -b day3/tamera-and-edmund`. If you share a first name with someone else in the program, use a unique nickname of your choice for disambiguation. 
 
-Create a new file for your answers (see [completing exercises](#completing-exercises) above) and work through the material with your partner. 
+Create a new file for your answers, or let Workspace create it (see [completing exercises](#completing-exercises) above), and work through the material with your partner. 
 
 As you work, commit changes to your branch and push them to the repo. To make and push a commit:
 
@@ -123,6 +165,15 @@ git checkout <branch name>
 git pull
 ```
 
+### Getting updates to the labs
+If the instructors fix a lab during the day, get the fix on the branch you are working on:
+
+```bash
+git pull --no-rebase --no-edit --autostash origin main
+```
+
+Your answers file does not change. Workspace offers to merge the fix into it; without Workspace, make the change
+there yourself. If tests or utilities changed, restart Python.
 
 ## Self-study
 

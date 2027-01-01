@@ -8,6 +8,8 @@ disable-model-invocation: true
 
 Simulate a first-time participant working through a day's exercise file and capture a detailed review. The value of this skill is that an author can't easily see the problems a learner hits — ambiguous wording, missing prerequisites, code that doesn't run, tests that fail for surprising reasons. To surface those, you have to approach the material the way a student would: in order, with only the information they'd have at each point.
 
+This walkthrough covers the way of working **without Workspace**: reading `*_instructions.md` and pasting code into an answers file. Sections with a `*_workspace.py` file have a second version of the exercises, for AISB Workspace, with some different text. This skill does not review that version; say so in the review's summary when the section has one.
+
 ## Why progressive reading is the whole point
 
 If you read the full `*_instructions.md` upfront, the review is worthless — you already know what's coming, so you can't tell when something is ambiguous or underspecified. A real student reads top-to-bottom, one exercise at a time, and can't see the next section until they get there.

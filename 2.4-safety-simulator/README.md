@@ -8,7 +8,10 @@ opportunities.
 
 **Suggested time:** 30 minutes (optional)
 
-**Exercises:** [Open the participant instructions](section4_instructions.md)
+**Exercises:** choose one of [two ways to work](../README.md#completing-exercises):
+
+- **Without Workspace:** [open the instructions](section4_instructions.md)
+- **With Workspace:** run `aisb-workspace 2.4-safety-simulator/section4_workspace.py`
 
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |

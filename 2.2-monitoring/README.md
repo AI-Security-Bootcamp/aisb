@@ -8,7 +8,10 @@ many examples.
 
 **Suggested time:** 90 minutes
 
-**Exercises:** [Open the participant instructions](section2_instructions.md)
+**Exercises:** choose one of [two ways to work](../README.md#completing-exercises):
+
+- **Without Workspace:** [open the instructions](section2_instructions.md)
+- **With Workspace:** run `aisb-workspace 2.2-monitoring/section2_workspace.py` on the Day 2 VM ([how to get there](../WORKSPACE.md#on-the-day-2-vm))
 
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |
