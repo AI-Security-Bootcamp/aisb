@@ -8,7 +8,7 @@ training, and infrastructure techniques.
 
 **Suggested time:** 90 minutes
 
-**Exercises:** [Open the participant instructions](section1_instructions.md). This section has no Workspace lab.
+**Exercises:** [Open the participant instructions](section1_instructions.md)
 
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |

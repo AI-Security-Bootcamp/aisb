@@ -7,7 +7,7 @@ with practical information leakage, extraction, and adversarial optimization.
 
 **Suggested time:** 45 minutes
 
-**Exercises:** [Open the participant instructions](section2_instructions.md). This section has no Workspace lab.
+**Exercises:** [Open the participant instructions](section2_instructions.md)
 
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |

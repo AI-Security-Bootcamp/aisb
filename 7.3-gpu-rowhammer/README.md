@@ -8,7 +8,7 @@ overflow to privilege escalation.
 
 **Suggested time:** 90 minutes for the core route; stretch exercises are optional
 
-**Exercises:** [Open the participant instructions](section3_instructions.md). This section has no Workspace lab.
+**Exercises:** [Open the participant instructions](section3_instructions.md)
 
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |

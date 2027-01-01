@@ -8,7 +8,7 @@ into the model's weights, and measure the effect on general capability.
 
 **Suggested time:** 150 minutes
 
-**Exercises:** [Open the participant instructions](section3_instructions.md). This section has no Workspace lab.
+**Exercises:** [Open the participant instructions](section3_instructions.md)
 
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |

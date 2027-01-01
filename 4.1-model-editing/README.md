@@ -7,7 +7,7 @@ problem, and check from the model's generations whether the change works.
 
 **Suggested time:** 60 minutes
 
-**Exercises:** [Open the participant instructions](section1_instructions.md). This section has no Workspace lab.
+**Exercises:** [Open the participant instructions](section1_instructions.md)
 
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |

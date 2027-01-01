@@ -8,7 +8,7 @@ clean performance.
 
 **Suggested time:** 120 minutes
 
-**Exercises:** [Open the participant instructions](section2_instructions.md). This section has no Workspace lab.
+**Exercises:** [Open the participant instructions](section2_instructions.md)
 
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |
