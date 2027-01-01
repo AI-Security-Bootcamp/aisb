@@ -14,7 +14,7 @@ section; no prior signal-processing background is assumed.
 
 **Suggested time:** 2.5 hours
 
-**Exercises:** [Open the participant instructions](section4_instructions.md)
+**Exercises:** [Open the participant instructions](section4_instructions.md). This section has no Workspace lab.
 
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |

@@ -10,6 +10,10 @@ Discussion in the #contributors channel on slack. TODO add slack link
 * When it's ready to review, open a Pull Request of your content against `main`, move it in the Kanban to **In Review**. Link your PR to the corresponding entry in the Kanban.
 * Once a maintainer has signed off on it, it will get merged, and moved to **Done**. yay!
 
+### File format
+
+Each section is written in one `*_solution.py` file, in its `X.Y-topic` folder. The instructions, the tests and, for some sections, the Workspace lab are generated from it. [CLAUDE.md](../CLAUDE.md#writing-_solutionpy-files) describes the format, for people as well as for coding agents. Run `./build-instructions.sh` after a change and commit the generated files too: CI checks that they match.
+
 ### Writing guidelines
 
 In my (David Quarel) experience, LLMs are very good at taking an existing codebase and getting a small prototype demo working. What they are **not** good at doing is writing clean prose (you can tell when Claude has slopped something up). That's not to say you shouldn't use LLMs entirely, but that you have to be careful. LLM-assisted content isn't always slop, but it will be slop by default. 

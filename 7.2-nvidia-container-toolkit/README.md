@@ -7,7 +7,7 @@ trace how attacker-controlled container state reaches a privileged host hook.
 
 **Suggested time:** 45 minutes
 
-**Exercises:** [Open the participant instructions](section2_instructions.md)
+**Exercises:** [Open the participant instructions](section2_instructions.md). This section has no Workspace lab.
 
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |

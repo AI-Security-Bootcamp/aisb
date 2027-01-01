@@ -7,7 +7,10 @@ mapping compromised inputs to concrete actions, impacts, and layered controls.
 
 **Suggested time:** 30–40 minutes
 
-**Exercises:** [Open the participant instructions](section1_instructions.md)
+**Exercises:** choose one of [two ways to work](../README.md#completing-exercises):
+
+- **Without Workspace:** [open the instructions](section1_instructions.md)
+- **With Workspace:** run `aisb-workspace 2.1-coding-agents/section1_workspace.py`
 
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |

@@ -7,7 +7,7 @@ classify adversaries and justify controls for concrete model-weight environments
 
 **Suggested time:** 60 minutes
 
-**Exercises:** [Open the participant instructions](section5_instructions.md)
+**Exercises:** [Open the participant instructions](section5_instructions.md). This section has no Workspace lab.
 
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |

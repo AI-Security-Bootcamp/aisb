@@ -3,6 +3,11 @@
 Once you receive your SSH key and machine details, follow these steps before
 your first lab. Make sure you can access GitHub.
 
+You can do the exercises in [two ways](../README.md#completing-exercises): in VS Code, following the
+instructions, or in AISB Workspace, a browser notebook, for the sections that have a Workspace lab. Everyone
+needs steps 2–4 and [Git](#git). Steps 1 and 5–9 set up VS Code. If you start with Workspace, continue with
+[Workspace](#workspace) after step 4; you can set up VS Code later, before a section that needs it.
+
 ### Connecting to your RunPod machine
 
 Use these steps for the RunPod machine provided by the instructors. For other
@@ -10,7 +15,7 @@ lab hosts, follow the section's setup instructions.
 
 On your local machine
 
-1. Install [VS Code](https://code.visualstudio.com/) and its
+1. For working in VS Code, install [VS Code](https://code.visualstudio.com/) and its
    [Remote - SSH](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-ssh)
    extension.
 2. Set correct permissions on the SSH key file given to you by the instructors.
@@ -76,17 +81,56 @@ On your local machine
    don't pick it. If a cell fails with "No module named torch", select
    `/usr/bin/python3` again.
 
-10. Open a terminal in VS Code and configure Git in the repository:
+### Workspace
 
-    ```bash
-    cd /workspace/aisb
-    git config pull.rebase true
-    git config --type bool push.autoSetupRemote true
-    git config user.name "YOUR NAME"
-    git config user.email "YOUR EMAIL"
-    ```
+Workspace runs on the lab machine and opens in the browser on your laptop.
+
+1. Connect with `ssh aisb`, then start Workspace:
+
+   ```bash
+   cd /workspace/aisb
+   aisb-workspace
+   ```
+
+   It prints its address, such as `http://localhost:8765/`, and keeps running after you disconnect. The
+   number is its port. It is usually 8765, but not always; `aisb-workspace list` shows it again.
+
+2. On your laptop, forward that port. Run this in a terminal and leave it running, with the port that
+   Workspace printed in place of `<port>`:
+
+   **Linux / macOS:**
+   ```bash
+   while true; do ssh -N -o ServerAliveInterval=15 -o ExitOnForwardFailure=yes -L <port>:localhost:<port> aisb; sleep 2; done
+   ```
+
+   **Windows** (PowerShell):
+   ```powershell
+   while ($true) { ssh -N -o ServerAliveInterval=15 -o ExitOnForwardFailure=yes -L <port>:localhost:<port> aisb; Start-Sleep 2 }
+   ```
+
+   It connects again by itself when the connection drops. To stop it, press Ctrl+C twice. If you prefer
+   VS Code's port forwarding, that works too.
+
+3. Open the address in your browser and choose a lab.
+
+[WORKSPACE.md](../WORKSPACE.md) describes what else Workspace can do.
+
+### Git
+
+In a terminal on the lab machine (in VS Code, in Workspace, or over SSH), configure Git in the repository:
+
+```bash
+cd /workspace/aisb
+git config pull.rebase false
+git config --type bool push.autoSetupRemote true
+git config user.name "YOUR NAME"
+git config user.email "YOUR EMAIL"
+```
 
 ### Optional setup exercises
 
-The [Day 0 exercises](day0_instructions.md) let you test the environment and try
-the Python-cell and Git workflow. Skip them if you're comfortable with the setup.
+The Day 0 exercises let you test the environment and try the workflow you will use. Skip them if you're
+comfortable with the setup.
+
+- **Without Workspace:** [open the instructions](day0_instructions.md)
+- **With Workspace:** run `aisb-workspace day0-setup/day0_workspace.py`

@@ -8,7 +8,7 @@ coordinate search.
 
 **Suggested time:** 75 minutes
 
-**Exercises:** [Open the participant instructions](section2_instructions.md)
+**Exercises:** [Open the participant instructions](section2_instructions.md). This section has no Workspace lab.
 
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |

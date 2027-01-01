@@ -8,7 +8,7 @@ reasoning controls.
 
 **Suggested time:** 45 minutes
 
-**Exercises:** [Open the participant instructions](section1_instructions.md)
+**Exercises:** [Open the participant instructions](section1_instructions.md). This section has no Workspace lab.
 
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |

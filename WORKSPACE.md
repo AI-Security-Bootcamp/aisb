@@ -4,18 +4,11 @@ AISB Workspace is a browser interface for the labs. It shows one Python file as 
 instructions, the code cells you run and complete, form fields for prompts and settings, and a
 built-in AI assistant that explains before it fixes.
 
-**Status: proof of concept, on this branch only.** The `*_instructions.md` workflow described in the
-[README](README.md#completing-exercises) keeps working and is unchanged.
+Working in Workspace is one of [two ways to do the exercises](README.md#completing-exercises). The other is to
+follow a section's `*_instructions.md` and paste its code into an answers file of your own.
 
-## Labs with a Workspace file
-
-| Lab | Workspace file |
-| --- | --- |
-| Day 0: setup exercises | `day0-setup/day0_workspace.py` |
-| 2.1: coding-agent attack surface | `2.1-coding-agents/section1_workspace.py` |
-| 2.2: AI-control monitoring | `2.2-monitoring/section2_workspace.py` |
-| 2.3: AI-control protocols | `2.3-control-protocols/section3_workspace.py` |
-| 2.4: safety simulator (optional) | `2.4-safety-simulator/section4_workspace.py` |
+A section can be done in Workspace if its folder has a `*_workspace.py` file: that is the lab. The section's
+`README.md` has the command that opens it, and Workspace lists all labs.
 
 ## Installing
 
@@ -38,19 +31,35 @@ aisb-workspace                                        # choose a lab in the page
 aisb-workspace 2.2-monitoring/section2_workspace.py   # or open one straight away
 ```
 
-Open the address it prints (`http://localhost:8765/`) in your browser. On a remote machine, connect with
-VS Code Remote-SSH first: VS Code forwards the port, so the address opens on your laptop. To move to
-another lab, click the lab's title at the top of the page.
+It prints its address, such as `http://localhost:8765/`. The number is its port: usually 8765, but not
+always. On a remote machine, forward that port to your laptop before you open the address. Run this on your laptop
+and leave it running, with the port Workspace printed, and as `<host>` the machine's name in your SSH config
+(`aisb` in the [setup guide](day0-setup/README.md#connecting-to-your-runpod-machine), `aisb-day2` for the Day 2 VM):
+
+```bash
+while true; do ssh -N -o ServerAliveInterval=15 -o ExitOnForwardFailure=yes -L <port>:localhost:<port> <host>; sleep 2; done
+```
+
+On Windows, in PowerShell:
+
+```powershell
+while ($true) { ssh -N -o ServerAliveInterval=15 -o ExitOnForwardFailure=yes -L <port>:localhost:<port> <host>; Start-Sleep 2 }
+```
+
+It connects again by itself when the connection drops; press Ctrl+C twice to stop it. If Workspace says that its
+port has moved, stop it and start it with the new port. If you prefer VS Code's port forwarding, that works too.
+
+To move to another lab, click the lab's title at the top of the page.
 
 Workspace runs in the background: closing the terminal, or losing your SSH connection or the VS Code
-window, does not stop it, nor the lab's Python and whatever a cell is running. Connect again (forward
-the port again) and reload the page. Running `aisb-workspace` again, the next day or on your
+window, does not stop it, nor the lab's Python and whatever a cell is running. Once you are connected again,
+reload the page. Running `aisb-workspace` again, the next day or on your
 partner's laptop, prints the address of the one that is running; it never starts a second one. It
 keeps its address from one start to the next, also after the machine restarts (the lab's Python then
 starts afresh).
 
 ```bash
-aisb-workspace list   # this checkout's Workspaces, and whether they are running
+aisb-workspace list   # this checkout's Workspaces: their addresses, and whether they are running
 aisb-workspace stop   # stop it: your lab is saved, its Python stops, the terminal session ends
 ```
 
@@ -59,9 +68,39 @@ The code runs in the Python environment set up for the machine (`python` in
 the active one; `--python <interpreter>` overrides them all. The same file can fix the port, for
 example `port = 8771`; without it, pairs sharing a machine each get a port of their own.
 
-The lab file is your answer file: Workspace saves your work into it, and you commit it as described
-under [Using git](README.md#using-git). Other local state goes to a `.aisb-workspace/` folder next to
-the lab, which git ignores.
+## Your answers
+
+The first time you open a lab, such as `section2_workspace.py`, Workspace makes a copy next to it,
+`section2_answers.py`, and opens that. Your code and written answers are saved there as you go. Opening the lab again
+opens the same file. The top bar shows its name. Commit it as described under [Using git](README.md#using-git).
+
+The lab itself stays as it was handed out. **Reset to original** in an exercise's menu puts the cell back to how
+the lab has it.
+
+If a file with that name is there already that Workspace did not make, it is left alone and Workspace says so: rename
+it to do the lab in Workspace. This can happen on Day 0, where the answers file has the same name in both ways of
+working.
+
+Outputs and the assistant's chat are kept in a `.aisb-workspace/` folder next to the lab. They stay on the machine:
+git ignores that folder.
+
+### When a lab is updated
+
+The instructors may fix a lab during the day. They will ask you to run this in the terminal, on the branch you are
+working on:
+
+```bash
+git pull --no-rebase --no-edit --autostash origin main
+```
+
+Your answers do not change by themselves. Workspace says **This lab was updated** and you choose:
+
+- **Ask the assistant to merge**: it makes the lab's changes in your answers and keeps your work. Each changed cell is
+  marked, with a way to revert it.
+- **Show changes**: what changed in the lab, to make the changes yourself. Then choose **I merged it**.
+- **Not now**: hides the notice until the next update.
+
+If it also says that tests or helper files changed, restart Python.
 
 ## The terminal
 
@@ -88,7 +127,7 @@ own computer, as Chrome, Edge and Firefox do.
   prints it, whoever started it). You share the lab, its Python and the assistant's chat. The top bar shows who is connected and each person's name
   is on the cell they are in. Typing in the same cell is merged; undo and redo say who did what.
 - **Each on your own.** **Copy this lab…** in the lab's menu writes a copy next to the lab
-  (`section2_<name>_workspace.py`) and shows the command that opens it in a Workspace of your own,
+  (`section2_<name>_answers.py`) and shows the command that opens it in a Workspace of your own,
   `aisb-workspace --name <name> <copy>`: its own address, Python, assistant and terminal. Run that
   command again to find it later, and `aisb-workspace stop <name>` to stop it. The top bar shows
   which Workspace a page belongs to. Files the lab writes next to itself, such as Day 2's `prompts/`
@@ -100,6 +139,6 @@ own computer, as Chrome, Edge and Firefox do.
 
 ## Without Workspace
 
-A lab file is plain Python with `# %%` cells, so it also runs cell by cell in VS Code. To follow a
-section's `*_instructions.md` instead, ignore its `*_workspace.py` and create the `day#_answers.py`
-file the instructions ask for. Lab files are written by hand; `*_solution.py` stays the source of truth.
+Your answers file is plain Python with `# %%` cells, so it also runs cell by cell in VS Code: if Workspace fails,
+you can carry on there. To follow a section's `*_instructions.md` from the start instead, ignore its
+`*_workspace.py` and create the file the instructions ask for.

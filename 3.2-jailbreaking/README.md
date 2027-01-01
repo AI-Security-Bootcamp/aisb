@@ -7,7 +7,7 @@ is grounded in direct experience of attacker adaptation.
 
 **Suggested time:** 20 minutes
 
-**Exercises:** [Open the participant instructions](section2_instructions.md)
+**Exercises:** [Open the participant instructions](section2_instructions.md). This section has no Workspace lab.
 
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |

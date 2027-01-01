@@ -8,7 +8,7 @@ outputs transfer information.
 
 **Suggested time:** 90 minutes
 
-**Exercises:** [Open the participant instructions](section4_instructions.md)
+**Exercises:** [Open the participant instructions](section4_instructions.md). This section has no Workspace lab.
 
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |

@@ -7,7 +7,7 @@ to the familiar cybersecurity idea of principals with different authority.
 
 **Suggested time:** 30 minutes (optional)
 
-**Exercises:** [Open the participant instructions](section3_instructions.md)
+**Exercises:** [Open the participant instructions](section3_instructions.md). This section has no Workspace lab.
 
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |

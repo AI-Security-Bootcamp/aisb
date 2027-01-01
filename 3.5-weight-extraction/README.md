@@ -8,7 +8,7 @@ dimension and extract its output projection up to an unknown linear transform.
 **Suggested time:** 45 minutes for 3.5.2; 10 minutes for optional 3.5.1;
 60 minutes for 3.5.3.
 
-**Exercises:** [Open the participant instructions](section5_instructions.md)
+**Exercises:** [Open the participant instructions](section5_instructions.md). This section has no Workspace lab.
 
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |

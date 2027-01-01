@@ -1,0 +1,8 @@
+{
+  // Handed out and generated files: work in your own answers file, so that these can be updated.
+  // Authors edit the *_solution.py files that they are generated from.
+  "files.readonlyInclude": {
+    "**/*_instructions.md": true,
+    "**/*_workspace.py": true
+  }
+}

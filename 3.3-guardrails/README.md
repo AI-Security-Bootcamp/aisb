@@ -7,7 +7,7 @@ layer, and compare lexical, model-based, and representation-based detection.
 
 **Suggested time:** 90 minutes for the core route; up to 45 additional minutes for the probe stretch work
 
-**Exercises:** [Open the participant instructions](section3_instructions.md)
+**Exercises:** [Open the participant instructions](section3_instructions.md). This section has no Workspace lab.
 
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |

@@ -7,7 +7,7 @@ on harmful completions changes refusal behavior and benign model utility.
 
 **Suggested time:** 120 minutes
 
-**Exercises:** [Open the participant instructions](section4_instructions.md)
+**Exercises:** [Open the participant instructions](section4_instructions.md). This section has no Workspace lab.
 
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |

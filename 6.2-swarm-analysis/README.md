@@ -9,7 +9,7 @@ why. The two exercises can be completed independently.
 **Suggested time:** 60-90 minutes per exercise
 
 **Exercises:** [Agent transcript](transcript_instructions.md) ·
-[Wiki communications](wiki_instructions.md)
+[Wiki communications](wiki_instructions.md). This section has no Workspace lab.
 
 | Area | Prerequisites coming in | Main learnings going out                                                                 |
 | --- | --- |------------------------------------------------------------------------------------------|

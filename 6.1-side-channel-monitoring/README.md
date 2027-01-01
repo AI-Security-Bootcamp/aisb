@@ -3,7 +3,7 @@
 **Suggested time:** 2 hours, working in pairs. The first 15 minutes cover the
 measurement hardware and an idle capture.
 
-**Exercises:** [Participant instructions](section1_instructions.md).
+**Exercises:** [Participant instructions](section1_instructions.md). This section has no Workspace lab.
 
 | Area | Prerequisites coming in | Learning outcomes |
 | --- | --- | --- |
