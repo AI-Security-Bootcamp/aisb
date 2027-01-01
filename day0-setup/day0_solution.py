@@ -1,37 +1,87 @@
-# %%
+# ---
+# aisb:
+#   title: "Day 0 — Optional setup exercises"
+#   files:
+#     - day0_test.py
+# ---
+
+# %% [markdown]
 """
 # Day 0 — Optional setup exercises
+
 After following the [setup guide](README.md), you can use these exercises to test
-the environment and try the Python-cell and Git workflow. Skip them if you're
-comfortable with the setup.
+the environment and try the workflow of the labs. Skip them if you're comfortable
+with the setup.
 
 <!-- toc -->
 
 ## Content & Learning Objectives
+
+<!-- only: workspace -->
+### Working in Workspace
+
+> **Learning Objectives**
+> - Run and edit cells, and ask the assistant about code and errors
+
+<!-- end -->
 ### Environment checks
 
 > **Learning Objectives**
 > - Verify the Python environment and repository Git settings
+<!-- only: instructions -->
 > - Confirm that you can run an answer file in the selected interpreter
+<!-- end -->
 
 ### Save your answers
 
 > **Learning Objectives**
-> - Confirm that you can commit and push your answer file
+> - Commit and push your answer file
+"""
 
+# %% [markdown] only="workspace"
+"""
+## Working in Workspace
+
+This page is your copy of the Day 0 lab: instructions and code cells in one document. Your work is
+saved as you go to your answer file, `day0-setup/day0_answers.py`.
+
+- **Run a cell** with its Run button, or Shift+Enter. The output appears below it. All cells share one Python session, so run them from top to bottom.
+- **Edit code** in a cell and run it again. In exercises, `# TODO` comments say what to implement.
+- **Ask the assistant** to explain code, an error message or a concept. Ask for an explanation before you ask for a fix: understanding is the point of the labs.
+- **Use the terminal** with **Terminal** in the top bar. Shell commands in the labs have buttons for it.
+- **Open another lab** by clicking the lab's title at the top.
+
+Some cells show a title or a form instead of their code. You can always reveal the code.
+
+[WORKSPACE.md](../WORKSPACE.md) describes the rest, such as working with your partner.
+"""
+
+# %% [markdown]
+"""
+<!-- only: workspace -->
+## Exercise 0.1: Run your first cell
+<!-- only: instructions -->
 ## Exercise 0.1: Create a file
+<!-- end -->
+
 > **Difficulty**: 1/5
 > **Importance**: 5/5
 
+<!-- only: workspace -->
+The cell below imports what the later cells use, including `report` from the repository's
+`aisb_utils` package. **Run it:** it should print `It works!`. If an import fails, the lab is
+running in the wrong Python environment; ask an instructor.
+<!-- only: instructions -->
 Create a file named `day0_answers.py` in the `day0-setup` directory. This will be your answer file for this exercise.
 
 ### Common code
 If you see a code snippet in the instruction file, copy-paste it into your answer file.
 
 Keep the `# %%` line in the code snippet to make it a Python code cell.
+<!-- end -->
 """
-# %%
 
+# %%
 import sys
 from pathlib import Path
 
@@ -49,17 +99,19 @@ from typing import Callable
 
 print("It works!")
 
-# %%
+# %% [markdown] only="instructions"
 """
 After you paste the code snippet above to your answer file, **run the cell to ensure it works** (typically Ctrl+Enter in VS Code).
 """
-# %%
+
+# %% [markdown]
 """
 ## Exercise 0.2: Test Prerequisites
+
 > **Difficulty**: 1/5
 > **Importance**: 5/5
 
-Copy and run the code below to check the machine's Python version, required
+Run the code below to check the machine's Python version, required
 packages, and Git settings.
 """
 # %%
@@ -108,10 +160,10 @@ def test_prerequisites():
             # if result.returncode != 0 or not result.stdout.strip():
             #     return False, "Git user.email not configured"
 
-            # Check if pull.rebase is set to true
+            # Check if pull.rebase is set to false: rebasing a branch that is already pushed breaks the next push
             result = subprocess.run(["git", "config", "pull.rebase"], capture_output=True, text=True, timeout=5)
-            if result.returncode != 0 or result.stdout.strip().lower() != "true":
-                print("   💡 Configure with: git config pull.rebase true")
+            if result.returncode != 0 or result.stdout.strip().lower() != "false":
+                print("   💡 Configure with: git config pull.rebase false")
                 return False, "Git missing recommended configurations"
 
             # Check if push.autoSetupRemote is set to true
@@ -168,20 +220,25 @@ def test_prerequisites():
 
 # Run the prerequisite checks
 test_prerequisites()
-# %%
+
+# %% [markdown]
 """
 ## Exercise 0.3: Use requests library to make a GET request (optional)
+
 > **Difficulty**: 1/5
 > **Importance**: 2/5
 
 In this exercise, you will use the `requests` library to make a GET request to the GitHub API and analyze a user's activity patterns.
 
-1. Copy-paste the code snippet below into your `day0_answers.py` file. **Prepend it with `# %%` line to make it a code cell.**
-2. Run the cell. The tests should fail with the default empty implementation.
-3. Implement the `analyze_user_behavior` function. You can use the hints below.
-4. Run the cell again to verify your implementation.
+<!-- only: instructions -->
+1. Copy-paste the code snippet below into your `day0_answers.py` file. Keep the `# %%` line.
+<!-- end -->
+1. Run the cell below. The tests should fail with the default empty implementation.
+1. Implement the `analyze_user_behavior` function. You can use the hints below.
+1. Run the cell again to verify your implementation.
 """
 
+# %% prompts=["What does requests.get() return, and how do I read the JSON data from it?"]
 from dataclasses import dataclass
 
 
@@ -285,6 +342,7 @@ def test_analyze_user_behavior(solution: Callable[[str], object]):
 
 test_analyze_user_behavior(analyze_user_behavior)
 
+# %% [markdown]
 """
 <details>
 <summary>Hint 1</summary>
@@ -314,6 +372,10 @@ if user_response.status_code != 200:
 <details>
 <summary>Hint 3</summary>
 
+<!-- only: workspace -->
+The whole solution is under **Show reference solution** in the exercise cell's menu. Read
+it, close it, and write your own version.
+<!-- only: instructions -->
 Here's the entire solution:
 
 ```python
@@ -340,12 +402,15 @@ return UserIntel(
     repo_names=repo_names,
 )
 ```
+<!-- end -->
+
 </details>
 """
 
-# %%
-"""
+# %% [markdown]
+r"""
 ## Exercise 0.4: Git Workflow Practice
+
 > **Difficulty**: 1/5
 > **Importance**: 2/5
 
@@ -353,8 +418,16 @@ Practice the git workflow you'll use throughout the bootcamp by running git comm
 
 ### Instructions
 
-Open a terminal in the repository root. For self-study, use your fork as the
-push destination.
+<!-- only: workspace -->
+Open the terminal with **Terminal** in the top bar (or Ctrl+\`): it starts in the repository
+root, and keeps running when you close it. Each command below has **Run**, which runs it in
+the terminal; **Paste** puts it there for you to edit first, as in step 2. You can also type in
+the terminal directly.
+<!-- only: instructions -->
+Open a terminal in the repository root.
+<!-- end -->
+
+For self-study, use your fork as the push destination.
 
 1. **Make sure you're on the main branch and have latest changes:**
    ```bash
@@ -366,7 +439,10 @@ push destination.
    ```bash
    git checkout -b day0/yourfirstname
    ```
-   Replace `yourfirstname` with your actual first name (e.g., `day0/alice`)
+   Replace `yourfirstname` with your actual first name (e.g., `day0/alice`).
+<!-- only: workspace -->
+   Use **Paste**, edit the name in the terminal, then press Enter.
+<!-- end -->
 
 3. **Stage and commit your changes:**
    ```bash
@@ -385,9 +461,9 @@ push destination.
 - ✅ You should see confirmation messages for each step
 - If push is denied, check that the remote is your fork, or ask an instructor
   for access to the bootcamp repository.
-
 """
-# %%
+
+# %% [markdown]
 """
 ## Further Reading
 Complete the [prerequisites document](https://docs.google.com/document/d/1z6a5HQhstpTxYKxjVo5oBzOOW9Yfs9Lt1swc4_pgQNo/edit?usp=sharing) before arrival.

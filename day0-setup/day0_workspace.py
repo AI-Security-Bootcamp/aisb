@@ -1,4 +1,7 @@
 # ---
+# # Handed-out lab for AISB Workspace. Open it with `aisb-workspace`; your work goes into day0_answers.py.
+# # Without Workspace, use day0_instructions.md.
+# # Generated from day0_solution.py: authors edit that file, not this one.
 # aisb:
 #   title: "Day 0 — Optional setup exercises"
 #   solutions: day0_solution.py
@@ -8,11 +11,13 @@
 
 # %% [markdown]
 # # Day 0 — Optional setup exercises
+#
 # After following the [setup guide](README.md), you can use these exercises to test
-# the environment and try the Workspace and Git workflow. Skip them if you're
-# comfortable with the setup.
+# the environment and try the workflow of the labs. Skip them if you're comfortable
+# with the setup.
 #
 # ## Content & Learning Objectives
+#
 # ### Working in Workspace
 #
 # > **Learning Objectives**
@@ -21,32 +26,32 @@
 # ### Environment checks
 #
 # > **Learning Objectives**
-# > - Verify the machine's Python environment and the repository's Git settings
+# > - Verify the Python environment and repository Git settings
 #
 # ### Save your answers
 #
 # > **Learning Objectives**
-# > - Commit and push your lab file
+# > - Commit and push your answer file
 
 # %% [markdown]
 # ## Working in Workspace
 #
-# This page is your answer file, `day0-setup/day0_workspace.py`, shown as a notebook: instructions and code cells in one document. Your work is saved to that file as you go.
+# This page is your copy of the Day 0 lab: instructions and code cells in one document. Your work is
+# saved as you go to your answer file, `day0-setup/day0_answers.py`.
 #
-# - **Run a cell.** Every code cell has a Run button (or press Shift+Enter in it), and its output appears below the cell. All cells share one Python session, so run them from top to bottom.
-# - **Edit code.** Type directly into a code cell and run it again. In exercise cells, `# TODO` comments say what to implement.
-# - **Ask the assistant.** When something is unclear, ask the assistant to explain the code, an error message or a concept. Ask for an explanation before you ask for a fix: understanding is the point of the labs.
-# - **Get unstuck.** Exercises have hints below them. An exercise's reference solution is under **Show reference solution** in its cell's menu; try the exercise first.
-# - **Look around.** **Files** opens the files that come with the lab, such as its tests. Click the lab's title at the top to open another lab.
-# - **Use the terminal.** **Terminal** in the top bar opens a terminal on the lab's machine. Shell commands in the labs have **Run** and **Paste** buttons for it. A server you start there, such as Day 2's log viewer, opens in your browser through Workspace: a notice offers **Open**, and the ports button (⇄) in the top bar lists it.
-# - **It keeps running.** Workspace runs in the background: if your connection drops or you close the terminal you started it from, your Python session and whatever it is running carry on. Connect again and reload the page. `aisb-workspace` again prints its address; `aisb-workspace stop` stops it.
-# - **Work with your partner.** You can both open the same Workspace: you see each other's names on the cells you are in, and typing in the same cell is merged. To try something on your own, use **Copy this lab…** in the lab's menu.
-# - **Edit elsewhere too.** You can also change this file in VS Code, with an agent, or with git. Workspace takes such changes in and marks each changed cell, with a way to revert it.
+# - **Run a cell** with its Run button, or Shift+Enter. The output appears below it. All cells share one Python session, so run them from top to bottom.
+# - **Edit code** in a cell and run it again. In exercises, `# TODO` comments say what to implement.
+# - **Ask the assistant** to explain code, an error message or a concept. Ask for an explanation before you ask for a fix: understanding is the point of the labs.
+# - **Use the terminal** with **Terminal** in the top bar. Shell commands in the labs have buttons for it.
+# - **Open another lab** by clicking the lab's title at the top.
 #
 # Some cells show a title or a form instead of their code. You can always reveal the code.
+#
+# [WORKSPACE.md](../WORKSPACE.md) describes the rest, such as working with your partner.
 
 # %% [markdown]
 # ## Exercise 0.1: Run your first cell
+#
 # > **Difficulty**: 1/5
 # > **Importance**: 5/5
 #
@@ -74,6 +79,7 @@ print("It works!")
 
 # %% [markdown]
 # ## Exercise 0.2: Test Prerequisites
+#
 # > **Difficulty**: 1/5
 # > **Importance**: 5/5
 #
@@ -89,14 +95,15 @@ test_prerequisites()
 
 # %% [markdown]
 # ## Exercise 0.3: Use requests library to make a GET request (optional)
+#
 # > **Difficulty**: 1/5
 # > **Importance**: 2/5
 #
 # In this exercise, you will use the `requests` library to make a GET request to the GitHub API and analyze a user's activity patterns.
 #
 # 1. Run the cell below. The tests should fail with the default empty implementation.
-# 2. Implement the `analyze_user_behavior` function. You can use the hints below.
-# 3. Run the cell again to verify your implementation.
+# 1. Implement the `analyze_user_behavior` function. You can use the hints below.
+# 1. Run the cell again to verify your implementation.
 
 # %% exercise="analyze_user_behavior" prompts=["What does requests.get() return, and how do I read the JSON data from it?"]
 from dataclasses import dataclass
@@ -169,6 +176,7 @@ test_analyze_user_behavior(analyze_user_behavior)
 
 # %% [markdown]
 # ## Exercise 0.4: Git Workflow Practice
+#
 # > **Difficulty**: 1/5
 # > **Importance**: 2/5
 #
@@ -179,27 +187,26 @@ test_analyze_user_behavior(analyze_user_behavior)
 # Open the terminal with **Terminal** in the top bar (or Ctrl+\`): it starts in the repository
 # root, and keeps running when you close it. Each command below has **Run**, which runs it in
 # the terminal; **Paste** puts it there for you to edit first, as in step 2. You can also type in
-# the terminal directly. For self-study, use your fork as the push destination.
+# the terminal directly.
+#
+# For self-study, use your fork as the push destination.
 #
 # 1. **Make sure you're on the main branch and have latest changes:**
 #    ```bash
 #    git checkout main
 #    git pull
 #    ```
-#    Your lab file is tracked by git, so your edits from Exercise 0.3 are uncommitted changes and
-#    `git pull` refuses to rebase over them ("You have unstaged changes"). If that happens, run
-#    `git pull --autostash` instead.
 #
 # 2. **Create a test branch following bootcamp naming convention:**
 #    ```bash
 #    git checkout -b day0/yourfirstname
 #    ```
-#    Replace `yourfirstname` with your actual first name (e.g., `day0/alice`): use **Paste**, edit
-#    the name in the terminal, then press Enter.
+#    Replace `yourfirstname` with your actual first name (e.g., `day0/alice`).
+#    Use **Paste**, edit the name in the terminal, then press Enter.
 #
 # 3. **Stage and commit your changes:**
 #    ```bash
-#    git add day0-setup/day0_workspace.py
+#    git add day0-setup/day0_answers.py
 #    git commit -m "Add Day 0 setup checks"
 #    ```
 #
