@@ -128,6 +128,12 @@ Each protocol comes with quick tests that replace the models with deterministic 
 
 As in Exercise 2.2.2, a monitor reply with no parseable score is asked for again, up to twice; after that it counts as maximally suspicious (the monitor here fails closed), so a deferring protocol defers it. A sample where a model call fails shows as an error in `inspect view` and is left out of the usefulness and safety numbers.
 
+Each evaluation's logs are saved next to Section 2.2's, in `2.2-monitoring/logs/e3_*`. To browse them, start the Inspect log viewer as in Section 2.2, from the repository root:
+
+```bash
+inspect view --log-dir 2.2-monitoring/logs
+```
+
 ### Setup
 Paste the setup code below into your answer file.
 

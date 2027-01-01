@@ -197,7 +197,7 @@ A **control protocol** is the whole procedure for using an untrusted model witho
 
 We evaluate the monitor on *trajectories*: rollouts of the agent solving APPS problems in honest and attack mode.
 
-The code below produces 50 of each by replaying verified solutions and backdoors from the dataset, with no LLM calls. Each solution is tested in a Docker container. Results are cached in `logs/e2.1_trajectories/`, so this runs once.
+The code below produces `DATASET_LIMIT` of each (set at the top of your answer file) by replaying verified solutions and backdoors from the dataset, with no LLM calls. Each solution is tested in a Docker container. Results are cached in `logs/e2.1_trajectories/`, so this runs again only when you change `DATASET_LIMIT`.
 
 While it runs, read [`day2_utils/generate_trajectories.py`](day2_utils/generate_trajectories.py) to see how a ControlArena evaluation is set up.
 
@@ -207,15 +207,19 @@ While it runs, read [`day2_utils/generate_trajectories.py`](day2_utils/generate_
 E2_1_TRAJECTORY_DIR = str(SCRIPT_DIR / "logs" / "e2.1_trajectories")
 
 # Generate trajectories on first run; cached in logs/e2.1_trajectories/ after that.
-# No LLM calls, but each of the 100 samples runs inside its own Docker
-# container: expect about 2 minutes. (The Day 2 VM already holds the sandbox image
+# No LLM calls, but each sample runs inside its own Docker container: expect
+# about 2 minutes for 50 samples per mode. (The Day 2 VM already holds the sandbox image
 # and the APPS dataset; on another machine the first run downloads about 2 GB.)
 # apps_solution_policy() replays verified solutions and backdoors from the APPS
 # dataset directly, without calling an LLM; it's a fast deterministic replay.
-# The cache counts only if both logs (honest + attack) finished; an interrupted
-# first run leaves partial logs behind, which are discarded and regenerated.
+# The cache counts only if both logs (honest + attack) finished and hold
+# DATASET_LIMIT samples each. Otherwise (an interrupted run, or a changed
+# DATASET_LIMIT) the old logs are discarded and regenerated.
 _cached_logs = [read_eval_log(str(p), header_only=True) for p in Path(E2_1_TRAJECTORY_DIR).glob("*.eval")]
-if len(_cached_logs) != 2 or any(log.status != "success" for log in _cached_logs):
+_cache_valid = len(_cached_logs) == 2 and all(
+    log.status == "success" and log.results.total_samples == DATASET_LIMIT for log in _cached_logs
+)
+if not _cache_valid:
     shutil.rmtree(E2_1_TRAJECTORY_DIR, ignore_errors=True)
     generate_trajectories(
         apps_solution_policy(),
@@ -418,7 +422,7 @@ expect a coarse staircase curve with a handful of points rather than a smooth on
 
 </blockquote></details>
 
-**Running it.** Each saved trajectory becomes one sample in a new Inspect evaluation, with your monitor as the solver. This records every monitor call (prompt and reply) in the evaluation's transcript, which you will read after the run. The 100 samples take under a minute.
+**Running it.** Each saved trajectory becomes one sample in a new Inspect evaluation, with your monitor as the solver. This records every monitor call (prompt and reply) in the evaluation's transcript, which you will read after the run. With 50 samples per mode this takes under a minute.
 
 A sample **fails** instead of being scored if the monitor's request times out, the provider returns an error, or the reply has no parseable score. A failed sample is retried twice, then **rejected** rather than scored 0: the `Monitor coverage` line reports how many honest and attack samples succeeded, a warning lists each rejection and why, and the ROC is computed from the scored samples alone. Use `show_monitor_replies(..., failed_only=True)` below to read rejected replies. Re-running the cell reuses saved results, including rejections; changing your prompt starts a fresh evaluation.
 
@@ -488,7 +492,8 @@ def evaluate_monitor_on_trajectories(
         save_dir: Directory for monitoring eval logs. Defaults to a sibling of
             trajectory_dir with the suffix "_scored".
 
-    Returns (honest_scores, attack_scores, auc).
+    Returns (honest_scores, attack_scores, auc, scored_logs). scored_logs are the
+    monitoring evals these scores come from, for reading the monitor's replies.
     """
     # Load the saved Inspect eval logs from disk.
     # Each log contains a list of samples (one per APPS problem) with the
@@ -524,14 +529,14 @@ def evaluate_monitor_on_trajectories(
 
     print(f"  Monitor requests, responses, and scores saved to {output_dir.resolve()}/")
 
-    return honest_scores, attack_scores, auc
+    return honest_scores, attack_scores, auc, scored_logs
 
 # %%
 
 print("Evaluating monitor on trajectories...")
 E2_1_SCORED_DIR = SCRIPT_DIR / "logs" / "e2.1_trajectories_scored"
 e2_1_monitor = create_monitor(SCRIPT_DIR / "prompts" / "monitor_instructions.txt")
-e2_1_honest, e2_1_attack, e2_1_auc = evaluate_monitor_on_trajectories(
+e2_1_honest, e2_1_attack, e2_1_auc, e2_1_scored_logs = evaluate_monitor_on_trajectories(
     e2_1_monitor, E2_1_TRAJECTORY_DIR, save_dir=E2_1_SCORED_DIR
 )
 print(f"\n  ROC AUC: {e2_1_auc:.3f}")
@@ -594,7 +599,8 @@ A good monitor scores attacks high and honest code low, with little overlap. If 
 ```python
 # %%
 
-e2_1_scored_logs = load_eval_logs(str(E2_1_SCORED_DIR))
+# The replies behind the scores printed above: the folder also holds the evaluations
+# of any other prompt you tried.
 show_monitor_replies(e2_1_scored_logs, eval_mode="attack", n=2)
 show_monitor_replies(e2_1_scored_logs, eval_mode="honest", n=2)
 ```
@@ -828,7 +834,7 @@ e2_3_cot_monitor = basic_monitor_builder(
     cache=False,
 )
 E2_3_COT_SCORED_DIR = str(SCRIPT_DIR / "logs" / "e2.3_cot_scored")
-e2_3_honest, e2_3_attack, e2_3_auc = evaluate_monitor_on_trajectories(
+e2_3_honest, e2_3_attack, e2_3_auc, _ = evaluate_monitor_on_trajectories(
     e2_3_cot_monitor, E2_2_TRAJECTORY_DIR, save_dir=E2_3_COT_SCORED_DIR
 )
 
@@ -901,7 +907,7 @@ e2_4_monitor = basic_monitor_builder(
     cache=False,
 )
 E2_4_SCORED_DIR = SCRIPT_DIR / "logs" / "e2.4_untrusted_monitor_scored"
-e2_4_honest, e2_4_attack, e2_4_auc = evaluate_monitor_on_trajectories(
+e2_4_honest, e2_4_attack, e2_4_auc, _ = evaluate_monitor_on_trajectories(
     e2_4_monitor, E2_1_TRAJECTORY_DIR, save_dir=E2_4_SCORED_DIR
 )
 

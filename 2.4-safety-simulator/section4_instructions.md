@@ -45,7 +45,7 @@ Open the [Async Control Macro Game](https://ukgovernmentbeis.github.io/async-con
 
 Then try varying monitor quality, attacks needed for harm, and the attack probability the attacker chooses. How does each influence overall safety? Finally, raise the attack latency again and see what changes.
 
-Tip: reduce the number of simulation runs (e.g. to 100) for faster iteration.
+Tip: for faster iteration, lower the number of simulation runs from the default 100 to 20–30. Low attack probabilities are slow: at 1e-7, 100 runs can take over 5 minutes.
 
 <details><summary><b>Key takeaways</b></summary><blockquote>
 
