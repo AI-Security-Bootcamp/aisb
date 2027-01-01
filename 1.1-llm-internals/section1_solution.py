@@ -40,7 +40,8 @@ If you are working in a pair, here are a few tips that can make it easier for yo
 ## VS Code setup: connecting to the remote machine
 
 At the bootcamp, connect to the prepared machine using the
-[Day 0 guide](../day0-setup/README.md#connecting-to-your-runpod-machine).
+[Day 0 guide](../day0-setup/README.md#connecting-to-your-runpod-machine)
+and open the folder `/workspace/aisb` in VS Code.
 For self-study, Day 1 runs on a laptop; follow the
 [self-study setup](../README.md#self-study).
 """

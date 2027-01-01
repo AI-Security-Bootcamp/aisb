@@ -75,7 +75,8 @@ API access alone, using the logits-matrix SVD attack.
 ## VS Code setup: connecting to the remote GPU machine
 
 At the bootcamp, connect to the prepared GPU machine using the
-[Day 0 guide](../day0-setup/README.md#connecting-to-your-runpod-machine).
+[Day 0 guide](../day0-setup/README.md#connecting-to-your-runpod-machine)
+and open the folder `/workspace/aisb` in VS Code (not `~/aisb` as on the Day 2 VM).
 For self-study, see the [environment overview](../README.md#self-study).
 The [pod setup guide](setup/README.md#participant-first-run) covers repair if imports fail.
 
