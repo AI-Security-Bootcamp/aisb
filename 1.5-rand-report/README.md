@@ -2,7 +2,7 @@
 
 ## What to expect
 
-Participants use RAND's operational-capability and security-level frameworks to
+Participants use RAND's operational-capacity and security-level frameworks to
 classify adversaries and justify controls for concrete model-weight environments.
 
 **Suggested time:** 60 minutes
@@ -14,7 +14,7 @@ classify adversaries and justify controls for concrete model-weight environments
 | Engineering | - | Identify the systems and environments included in a model-weight protection boundary |
 | ML | Model weights, training, inference, and deployment environments | Explain why weights are a distinctive high-value asset |
 | Security | Threat modeling and defense in depth | Match controls to an explicit adversary capability and state residual risk |
-| Theory | - | Distinguish operational-capability tiers from security-level targets |
+| Theory | - | Distinguish operational-capacity tiers from security-level targets |
 
 ### Background
 

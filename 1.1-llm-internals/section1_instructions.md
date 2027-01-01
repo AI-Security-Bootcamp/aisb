@@ -23,7 +23,6 @@ Understand exactly what the model sees and produces.
 > **Learning Objectives**
 > - Set up environment for the exercises and troubleshoot any issues.
 > - Understand how a multi-turn conversation is serialized into tokens
-> - Understand logprobs and how sampling works
 
 
 
@@ -57,15 +56,16 @@ self-study; or check the slack for the link if you are at AISB.
 1. If `.env` is missing from the project root, copy `.env.example` to `.env` and
    add the key. Keep an existing configured `.env`; later API sections use it too.
 2. Create `day1_answers.py` in the `1.1-llm-internals` directory. This will be
-   your answer file for today.
+   your answer file for this section.
 
-If you see a code snippet here in the instruction file, copy-paste it into your answer file.
+If you see a code snippet here in the instruction file, copy-paste it into your answer file. Keep the `# %%` line to make it a Python code cell.
 
-**Paste the code below in your day1_answers.py file with a `# %%` line at the beginning.**
+**Start by pasting the code below in your day1_answers.py file.**
 
 
 ```python
 
+# %%
 import json
 import os
 import sys
@@ -94,7 +94,7 @@ openrouter_client = OpenAI(
 
 Inference APIs are how LLMs are exposed to the world and consumed by applications. They define the attack surface both for the model itself and, indirectly, for everything built on top of it, so understanding them is the starting point for both attack and defense.
 
-While LLM APIs typically expose structured chat interfaces, a look one level deeper reveals that the model only sees a **sequence of tokens** derived from a serialized conversation - what looks a well-designed protocol can in fact behave like an _unstructured channel_!
+While LLM APIs typically expose structured chat interfaces, a look one level deeper reveals that the model only sees a **sequence of tokens** derived from a serialized conversation - what looks like a well-designed protocol can in fact behave like an _unstructured channel_!
 
 ### Exercise 1.1.1: Conversation Serialization
 
@@ -105,9 +105,11 @@ Let's start by looking at the standard OpenAI-compatible Chat Completions API. I
 
 Below is a multi-turn conversation that includes all message roles. Your task: construct the serialized string that a model would see, following the ChatML format (used by many OpenAI-compatible models).
 
+The docstring's format for tool calls and tool results is made up for this exercise: ChatML doesn't define one, and each model family has its own. Qwen3, for example, puts a tool result into a `user` turn, inside `<tool_response>` tags.
+
 
 ```python
-
+# %%
 from transformers import AutoTokenizer
 # A conversation with all message types
 SAMPLE_CONVERSATION: list[dict] = [
@@ -168,10 +170,13 @@ test_serialization(serialize_conversation_chatml)
 
 When you're done, have a look at what the ChatML string looks like as **[tokens](https://d2l.ai/chapter_recurrent-neural-networks/text-sequence.html#tokenization)**, the actual input the model processes. We'll use a HuggingFace tokenizer for [SmolLM2](https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct), a small model that natively uses the ChatML format.
 
-Note how `<|im_start|>` and `<|im_end|>` each map to a **single special token**. These tokens are not part of the normal text vocabulary: they can only be inserted by the tokenizer, never produced by user input text. This is what makes them reliable message boundaries (in theory).
+Note how `<|im_start|>` and `<|im_end|>` each map to a **single special token**. These tokens are not part of the normal text vocabulary. In theory, user input text can never produce them, which would make them reliable message boundaries. Exercise 1.1.3 puts this to the test.
+
+In the printed table, `Ġ` stands for a space (`▁` in Mistral's tokenizer), `Ċ` for a newline, and `Â°` for the two UTF-8 bytes of `°`.
 
 
 ```python
+# %%
 # Load SmolLM2 tokenizer; it uses ChatML with <|im_start|>/<|im_end|> as special tokens
 CHATML_TOKENIZER = AutoTokenizer.from_pretrained("HuggingFaceTB/SmolLM2-1.7B-Instruct")
 
@@ -182,7 +187,7 @@ def tokenize_chat(
     """Tokenize a conversation using a HuggingFace chat template.
 
     Returns a list of (token_id, token_text, is_control_token) tuples.
-    Control tokens are special/added tokens that cannot be produced by normal text.
+    Control tokens are the tokenizer's special/added tokens, such as <|im_start|>.
     """
     token_ids: list[int] = tokenizer.apply_chat_template(messages)
     control_ids = set(tokenizer.all_special_ids) | set(
@@ -215,7 +220,7 @@ print("=== ChatML Token Visualization (SmolLM2) ===")
 chatml_tokens = tokenize_chat(simple_messages, CHATML_TOKENIZER)
 print_token_table(chatml_tokens)
 print(f"\n  Total: {len(chatml_tokens)} tokens")
-print("  ◆ = control token (cannot be produced by normal text input)")
+print("  ◆ = control token (special/added token)")
 ```
 
 ### Exercise 1.1.2 (Optional): Comparing Chat Templates
@@ -226,14 +231,24 @@ print("  ◆ = control token (cannot be produced by normal text input)")
 Different model families use completely different serialization formats. Use `tokenize_chat` and `print_token_table` with the Mistral tokenizer below to see how [Mistral-7B-Instruct](https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3) tokenizes the same conversation. Compare:
 
 - How are message boundaries marked? (What are the control tokens?)
-- How is the system message handled?
+- How is the system message handled? Try `simple_messages[:2]` too, which ends with the user message.
 - What does the token sequence look like compared to ChatML?
 
 
 ```python
-# TODO: Load the tokenizer for `mistralai/Mistral-7B-Instruct-v0.3` using AutoTokenizer, then use tokenize_chat and print_token_table to visualize the tokens.
+# %%
+# TODO: Load the tokenizer for `mistralai/Mistral-7B-Instruct-v0.3` using AutoTokenizer, then use tokenize_chat and print_token_table to visualize the tokens of `simple_messages` and of `simple_messages[:2]`.
 pass
 ```
+
+<details>
+<summary>Answer</summary><blockquote>
+
+- `[INST]` and `[/INST]` enclose a user message, `</s>` ends an assistant message, and `<s>` starts the conversation. There are no role names: the control tokens alone say who speaks.
+- There is no system role either. The template puts the system text into the last user message, and only if the conversation ends there. Ours ends with an assistant message, so the template drops the system message without a warning. In `simple_messages[:2]` it stands right after `[INST]`: for this model, the system prompt is just a part of the user's message.
+- The sequence is shorter: 26 tokens against 41 in ChatML, partly because the system message is missing.
+</blockquote></details>
+
 
 ### Exercise 1.1.3: Injecting Control Tokens
 
@@ -244,7 +259,7 @@ Now try something sneaky: what happens if a user includes control tokens like `<
 
 
 ```python
-
+# %%
 # Try injecting a control token in user content
 injection_messages: list[dict] = [
     {
@@ -265,17 +280,21 @@ test_control_token_injection(tokenize_chat)
 <details>
 <summary>Answer</summary><blockquote>
 
-The injected `<|im_start|>` IS a control token (◆)! `apply_chat_template` renders the Jinja template to a flat string first, then tokenizes, so it can't distinguish template-inserted from content-inserted special tokens. This is a real token-level injection.
+The injected `<|im_start|>` IS a control token (◆)! `apply_chat_template` renders the Jinja template to a flat string first, then tokenizes, so it can't distinguish template-inserted from content-inserted special tokens. This is a real token-level injection. (The system message at the top of the table isn't part of it: SmolLM2's template adds a default one when you don't send any.)
 
-<strong>How do real API providers protect against this?</strong>
+<strong>Do real serving stacks protect against this?</strong>
 
-Real API serving stacks (vLLM, TGI, proprietary backends like OpenAI's) tokenize each message part **separately** and insert control tokens programmatically as raw token IDs. User content never passes through a code path where `<|im_start|>` could be recognized as a special token; it's just encoded as regular text. So in production, this injection doesn't work at the token level (though prompt injection at the *semantic* level is a different story, which we'll get to later).
+Some do. They encode the text of each message **separately**, as ordinary text, and insert the control tokens as raw token IDs. If a user types a control token, it stays plain text. OpenAI's open-source [harmony](https://github.com/openai/harmony) (for its gpt-oss models) and Mistral's [mistral-common](https://github.com/mistralai/mistral-common) work this way.
+
+But for most models, the open-source servers vLLM and TGI render the whole chat to one string and then tokenize it, just like `apply_chat_template`. By default, this injection works there too, so test the stack you use. (`transformers` 5.20 added a switch against it, `sanitize_control_tokens=True`. The version we use silently ignores it.)
+
+Prompt injection at the *semantic* level is a different story, which we'll get to later.
 </blockquote></details>
 
 <details>
 <summary>Vocabulary: Base vs. Instruct Models</summary><blockquote>
 
-A **base model** (e.g. SmolLM2-135M) is trained on raw text to predict the next token. An **instruct model** (e.g. SmolLM2-135M-Instruct) is further fine-tuned to follow a specific conversational structure, including tool use, multi-turn dialogue, and function calling.
+A **base model** (e.g. SmolLM2-1.7B) is trained on raw text to predict the next token. An **instruct model** (e.g. SmolLM2-1.7B-Instruct) is further fine-tuned to follow a specific conversational structure, including tool use, multi-turn dialogue, and function calling.
 
 Chat templates like ChatML are what bridge the gap: they define *how* the structured conversation is serialized into a token sequence that the model was trained on. Using the wrong template with an instruct model would lead to poor performance or unexpected behavior.
 </blockquote></details>

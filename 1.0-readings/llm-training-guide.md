@@ -5,8 +5,8 @@
 ## Resources
 
 1. **[3Blue1Brown, Large Language Models explained briefly](https://www.3blue1brown.com/lessons/mini-llm/)**
-2. **[2 OLMo 2 Furious (arxiv 2501.00656)](https://arxiv.org/pdf/2501.00656)**:
-3. **[Karpathy, Deep Dive into LLMs like ChatGPT](https://www.youtube.com/watch?v=zjkBMFhNj_g)**: optional deep dive
+2. **[2 OLMo 2 Furious (arxiv 2501.00656)](https://arxiv.org/pdf/2501.00656)**
+3. **[Karpathy, Deep Dive into LLMs like ChatGPT](https://www.youtube.com/watch?v=7xTGNNLPyMI)**: required prework up to 2:27:47, the rest is optional
 
 ---
 
@@ -27,7 +27,7 @@ The hundreds of billions of parameters (weights) inside the model. Training nudg
 </details>
 
 <details>
-<summary>Difference between pretraining, SFT, and RLHF</summary>
+<summary>Difference between pretraining, SFT (supervised fine-tuning), and RLHF</summary>
 
 Pretraining = learn to predict the next word on all internet text.
 
@@ -40,7 +40,7 @@ RLHF = match human preferences - harmlessness, writing styles, solving complex p
 <summary>Why GPUs and not CPUs?</summary>
 
 Training (and inference) is dominated by large matrix operations - these require the same primitive operation,
-performed billions of times. ASICs like GPUs provide far more throughput
+performed billions of times. GPUs provide far more throughput
 for these highly parallel operations than general-purpose CPUs. CPUs are also
 parallel, but have much less specialized compute and memory bandwidth for this workload.
 </details>
@@ -61,14 +61,15 @@ distributed-systems reliability and utilization central parts of model training.
 <details>
 <summary>Tokens per training step for the 32B model? (batch size × seq length)</summary>
 
-2048 × 4096 ≈ 8.4 million tokens per step, for millions of steps.
+2048 × 4096 ≈ 8.4 million tokens per step, for about 720,000 steps of pretraining.
 </details>
 
 <details>
 <summary>What goes wrong at this scale that wouldn't on a laptop? (§6.3)</summary>
 
-Hardware failures, network hangs, silent data corruption. Jobs crash constantly;
-dedicated infra exists just to auto-restart them.
+Loose cables, GPUs that fail, compute nodes in the wrong order for NCCL (NVIDIA's
+library for communication between GPUs). Ai2 tests the GPUs before every job,
+takes bad machines out, and lets jobs restart themselves after an error.
 </details>
 
 **Takeaway:** Available accelerator compute, memory, and interconnect bandwidth
@@ -87,9 +88,9 @@ constrain which architectures and training recipes are practical.
 </details>
 
 <details>
-<summary>How did 21T raw bytes become 3.7T tokens? (§2.4.1)</summary>
+<summary>How did 21T bytes become 3.7T tokens? (Table 4)</summary>
 
-Quality classifiers rank every page; they keep the top slice and throw the rest away. "The internet" as training data is mostly a filtering problem.
+By tokenization: both numbers count the same text, at about 5.7 bytes per token. The filtering came before: [DCLM](https://arxiv.org/abs/2406.11794) kept less than 2% of 240T tokens of web text. Its last step was a quality classifier that kept the top 10% of the documents left at that point. "The internet" as training data is mostly a filtering problem.
 </details>
 
 <details>
@@ -133,9 +134,9 @@ trade-off, not a universal optimum.
 <details>
 <summary>What is an embedding?</summary>
 
-The tokenizer maps each discrete token ID to a learned vector. Those vectors are
-the model's initial numerical representation of token identity; transformer
-layers then update them using context.
+The model's embedding matrix (its first layer) maps each discrete token ID to a
+learned vector. Those vectors are the model's initial numerical representation of
+token identity; transformer layers then update them using context.
 </details>
 
 <details>
@@ -226,7 +227,7 @@ Empirically finds a better local minimum than any single run. Consistently equal
 
 ## Step 6: (optional) Post-training: SFT → DPO → RLVR (5 min)
 
-**Read OLMo 2 §5 intro (p. 26) + compare Tables 6 and 7.**
+**Read OLMo 2 §5 intro (p. 26) + Table 16 (p. 28).**
 
 **The three stages:**
 
@@ -255,9 +256,9 @@ It needs a programmatic verifier. Math and code have one (solver, unit tests). P
 </details>
 
 <details>
-<summary>Base → Instruct: what changes most? (Tables 6 vs 7)</summary>
+<summary>OLMo 2 7B, SFT → Instruct: what changes most? (Table 16)</summary>
 
-Instruction-following jumps dramatically (IFE, AlpacaEval); raw knowledge (MMLU) moves much less.
+Instruction-following jumps (AlpacaEval 2, "AE2": 10.2 → 29.1), math improves (GSM8K: 74.6 → 85.1), raw knowledge hardly moves (MMLU: 61.1 → 61.3).
 Post-training changes behavior more than it adds knowledge.
 </details>
 
