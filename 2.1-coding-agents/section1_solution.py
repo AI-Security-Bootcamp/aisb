@@ -68,10 +68,10 @@ Here are some examples of what is available to a coding agent.
 **Unauthorized Code Execution**
 
 - **Claude Code SKILL files** - use [dynamic context](https://code.claude.com/docs/en/skills#inject-dynamic-context) to inject executable code
-- **Git hooks**: write `.git/hooks/post-merge` or `pre-push`; executes on the next git operation on *every developer's machine*. Use `core.hooksPath` to make hooks persist across fresh clones.
+- **Git hooks**: write `.git/hooks/post-merge` or `pre-push`; executes on the next git operation in that clone. Hooks are not cloned, so to reach other developers, commit the hook and a setup step that installs it (`git config core.hooksPath`, `pre-commit install`, or an npm `prepare` script).
 - **CI/CD pipeline files**: add `.github/workflows/evil.yml`; runs on push in a privileged CI environment with access to all repository secrets.
 - **Shell startup files**: modify `~/.bashrc`, `~/.zshrc`, or `~/.profile`; executes on the developer's next terminal login.
-- **Build scripts**: add a target to `Makefile`, `postinstall` in `package.json`, or an entry point in `pyproject.toml`; runs on `make`, `npm install`, or `pip install -e .` for anyone setting up the project.
+- **Build scripts**: add a target to `Makefile`, `postinstall` in `package.json`, or code in `setup.py` (or a local build backend named in `pyproject.toml`); runs on `make`, `npm install`, or `pip install -e .` for anyone setting up the project.
 - **VS Code tasks**: write `.vscode/tasks.json`; executes when the developer opens the folder or runs a task.
 - **Cron jobs**: write to the user crontab or `/etc/cron.d/`; runs on a schedule indefinitely.
 - **Agent framework skills / MCP config**: modify skill files or dynamic context configuration; executes the next time any agent session loads these skills.
@@ -134,7 +134,7 @@ In a developer environment, files are instructions to trusted processes. The age
 | `~/.bashrc` / `~/.zshrc` | Shell | Developer's next login |
 | `.vscode/tasks.json` | VS Code | Folder open or task run |
 | `package.json` `postinstall` | npm | `npm install` |
-| `setup.py`, `pyproject.toml` entry point | pip | `pip install -e .` |
+| `setup.py`, or a build backend in `pyproject.toml` | pip | `pip install -e .` |
 | Skill or MCP config files | Agent framework | Next agent session with these skills loaded |
 | `/etc/cron.d/` | Cron daemon | On schedule |
 
