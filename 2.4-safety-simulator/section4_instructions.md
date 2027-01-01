@@ -1,3 +1,4 @@
+> Using AISB Workspace? Open this section there instead.
 
 # Day 2 — Section 4: Bonus: From Monitor Scores to System Safety
 
@@ -21,7 +22,6 @@ Control monitors are only one component in a broader system. Think through how d
 > - Explore how attack frequency, latency, audit rate, and attack count interact
 > - Use Monte Carlo simulation to estimate safety probabilities
 > - Understand the simplifying assumptions behind safety estimates
-
 
 ## Bonus: From Monitor Scores to System Safety
 
@@ -59,7 +59,6 @@ Tip: for faster iteration, lower the number of simulation runs from the default 
 - **These estimates rest on simplifying assumptions.** The simulations assume human auditors catch 100% of attacks they review, that attack probability is constant across episodes, and that detection of each attack is independent. If these assumptions are violated (e.g., agents can coordinate attacks across episodes, or auditors are fallible), safety estimates become much less reliable. The most dangerous uncertainties are not in the parameters you can measure, but in the modeling assumptions you can't easily test.
 
 </blockquote></details>
-
 
 ## Summary
 

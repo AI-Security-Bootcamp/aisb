@@ -1,4 +1,9 @@
-# %%
+# ---
+# aisb:
+#   title: "Day 2 — Section 4: Bonus: From Monitor Scores to System Safety"
+# ---
+
+# %% [markdown]
 """
 # Day 2 — Section 4: Bonus: From Monitor Scores to System Safety
 
@@ -17,7 +22,8 @@ Control monitors are only one component in a broader system. Think through how d
 > - Understand the simplifying assumptions behind safety estimates
 """
 
-# %%
+
+# %% [markdown]
 """
 ## Bonus: From Monitor Scores to System Safety
 
@@ -29,7 +35,10 @@ In Sections 2.2 and 2.3 you built monitors and protocols that score and interven
 - **Attacks needed for harm**: does a single successful backdoor cause catastrophe, or does the attacker need to chain multiple exploits?
 
 One way to assess system safety given all these interacting parameters is **Monte Carlo simulation**: sample many possible deployment trajectories (with randomized attack timing, monitor scores, and audit decisions) and estimate the probability that at least one attack succeeds. The [Async Control Macro Game](https://ukgovernmentbeis.github.io/async-control/macrogame.html) is an interactive simulator that does exactly this. It models **asynchronous monitoring**: a setting where actions are reviewed *after* they occur (rather than blocked in real time), and the defender's goal is to catch attacks before their latency window closes.
+"""
 
+# %% [markdown]
+"""
 ### Exercise 2.4.1: Explore the Safety Simulator
 
 > **Difficulty**: 1/5
@@ -42,7 +51,12 @@ Open the [Async Control Macro Game](https://ukgovernmentbeis.github.io/async-con
 Then try varying monitor quality, attacks needed for harm, and the attack probability the attacker chooses. How does each influence overall safety? (With latency 0 and a single attack enough for harm, every review comes too late, so safety stays at 0% whatever the monitor or audit rate: set attacks needed to 2 to see their effect.) Finally, raise the attack latency again and see what changes.
 
 Tip: for faster iteration, lower the number of simulation runs from the default 100 to 20–30. Low attack probabilities are slow: at 1e-7, 100 runs can take over 5 minutes.
+"""
 
+# %% [markdown] editable=true placeholder="Your notes: what happened to safety when you changed each parameter?"
+
+# %% [markdown]
+"""
 <details><summary><b>Key takeaways</b></summary>
 
 - **System design choices may matter more than monitor quality.** Requiring multiple successful attacks before harm occurs, or introducing delays between attack execution and effect, often improves safety more than improving monitor accuracy.
@@ -58,9 +72,7 @@ Tip: for faster iteration, lower the number of simulation runs from the default 
 """
 
 
-
-
-# %%
+# %% [markdown]
 """
 ## Summary
 
@@ -90,7 +102,10 @@ Day 2 was about **AI control**: how to deploy a model that may be working agains
 
 - A monitor's accuracy does not by itself determine safety. How many attacks harm requires, and how long it takes to become irreversible, can matter more
 - Safety estimates rest on modeling assumptions (perfect auditors, independent detections, constant attack probability) that are harder to check than the parameters themselves
+"""
 
+# %% [markdown]
+"""
 ### Further Reading
 
 **AI Control**

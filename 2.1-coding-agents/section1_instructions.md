@@ -1,3 +1,4 @@
+> Using AISB Workspace? Open this section there instead.
 
 # Day 2 — Section 1: Coding Agents: Attack Surface and Affordances
 
@@ -20,7 +21,6 @@ connects to the threat model of AI control.
 > - Map coding-agent affordances to concrete exploits
 > - Explain why file write access implies code execution in a developer environment
 > - Recognize the limits of tool restriction as a mitigation
-
 
 ## Coding Agents: Attack Surface and Affordances
 
