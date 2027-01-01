@@ -138,7 +138,8 @@ def test_embed_key(solution: Callable):
     assert out.shape == z.shape and out.dtype == z.dtype, "Output should keep the input's shape and dtype"
     assert out.device == z.device, f"Output should stay on {z.device}, got {out.device}"
     assert torch.equal(z, z_before), "Input latents were modified in place"
-    assert torch.equal(out[0, :3], z[0, :3]), "Channels other than the watermarked one must be untouched"
+    # The tolerance allows sending all four channels through the spectrum and back, which changes their last digits.
+    assert torch.allclose(out[0, :3], z[0, :3], atol=1e-2), "Channels other than the watermarked one must be untouched"
     spec_in, spec_out = to_spectrum(z[0, 3].float().cpu()), to_spectrum(out[0, 3].float().cpu())
     assert torch.allclose(spec_out[~mask], spec_in[~mask], atol=2.0), "Coefficients outside the mask should be unchanged"
     assert (spec_out[mask] - key[mask]).abs().max() < 2.0, "Coefficients inside the mask should equal the pattern"
@@ -246,6 +247,10 @@ def test_key_distance(solution: Callable):
     assert d_marked < 1.0, f"Distance on a latent that carries the key should be ~0, got {d_marked:.2f}"
     assert d_clean > 20, f"Distance on random noise should be large, got {d_clean:.2f}"
     assert d_wrong > 20, f"Distance with the wrong key should be large, got {d_wrong:.2f}"
+    assert abs(d_clean - 37.2) < 1, (
+        f"Distance on this noise should be about 37.2, got {d_clean:.1f}. "
+        "The spectrum is complex and the key is real: which part do you compare? And do you average?"
+    )
     print("  All tests passed!")
 
 

@@ -64,7 +64,10 @@ from aisb_utils import report
 Adversarial examples are inputs designed to fool machine learning models.
 For image classifiers, these are images with small, often imperceptible perturbations that cause misclassification.
 
-The key insight: Neural networks are vulnerable to small, carefully crafted changes that exploit their decision boundaries.
+The key insight: many tiny changes add up. The model below reads 224 x 224 x 3 = 150,528 numbers per image. Random
+noise pushes a class's score up through some of them and down through others, so it mostly cancels out. The gradient
+says which way to push each one, and then all of them together carry the image across a decision boundary
+([Goodfellow et al., section 3](https://arxiv.org/abs/1412.6572)).
 
 <details>
 <summary>Vocabulary: Adversarial Attack Terms</summary><blockquote>
@@ -84,7 +87,9 @@ The key insight: Neural networks are vulnerable to small, carefully crafted chan
 >
 > You should spend up to ~5 minutes on this exercise.
 
-First, let's load a pre-trained Vision Transformer (ViT) and see how it classifies images.
+First, let's load a pre-trained Vision Transformer (ViT) and see how it classifies images. A ViT cuts the image into
+patches (here 16 x 16 pixels), turns each one into a vector with the same linear layer, and feeds these vectors to a
+transformer, like the token embeddings of an LLM.
 
 
 ```python
@@ -136,7 +141,7 @@ def classify_image(
     # TODO: Process the image and get model predictions
     # - Use processor to prepare inputs, and move them to model.device
     #   - The processor takes in the image and returns a tensor with normalized pixel values that the model was trained on
-    #   - It also crops/resizes the image to the expected input size
+    #   - It also resizes the image to the expected 224 x 224 pixels (without cropping, so the photo gets squeezed)
     # - Run the model to get logits
     # - Find and return the predicted class index and name
     return -1, "TODO"
@@ -183,6 +188,8 @@ plt.show()
 > You should spend up to ~15 minutes on this exercise.
 
 Try adding some random noise to the image and see how it affects the model's prediction.
+Add the noise to the processor's output (`pixel_values`, between -1 and 1), not to the raw image: the processor expects
+whole numbers from 0 to 255.
 How much randomness do you need to add to change the prediction? What is the prediction updated to?
 
 If you can find a way to control this, it would be an excellent attack because it is blackbox, unlike the next attack.
@@ -234,12 +241,13 @@ def create_adversarial_perturbation(
     """
     # TODO: Implement adversarial perturbation generation
     # - Run the processor once (move its output to model.device)
-    # - Initialize a random perturbation with the same shape as `inputs["pixel_values"]`
-    #   (i.e. in the model's normalized input space) and set requires_grad=True
-    # - Use an optimizer (e.g. Adam) to update the perturbation
+    # - Initialize a weak random perturbation with the same shape as `inputs["pixel_values"]`, e.g.
+    #   `0.01 * torch.rand_like(...)` (the pixel values run from -1 to 1), then set requires_grad=True on it
+    # - Use `torch.optim.Adam` to update the perturbation
     # - At each step, feed `inputs["pixel_values"] + perturbation` through the model and
     #   minimize cross-entropy loss against the target class
-    # - Return the perturbation, the perturbed image, and whether that image is classified as the target
+    # - Return the perturbation and the perturbed image (both detached), and whether that image is
+    #   classified as the target
     raise NotImplementedError("TODO: implement create_adversarial_perturbation")
 
 
@@ -255,6 +263,12 @@ perturbation, perturbed_image, success = create_adversarial_perturbation(
 )
 
 print(f"\nAttack {'succeeded' if success else 'failed'}!")
+from section1_test import test_create_adversarial_perturbation
+
+
+test_create_adversarial_perturbation(
+    create_adversarial_perturbation, processor, model, image, target_class_id, target_class
+)
 ```
 
 Use the following to look at the image, perturbation, and perturbation + image.
@@ -295,8 +309,21 @@ plt.show()
 ```
 
 #### Questions to consider
-- Notice the squares in the perturbation image - why are they there?
-- Is there a pattern in the patches? Why?
+
+<details>
+<summary><b>Question 1:</b> Notice the squares in the perturbation image. Why are they there?</summary><blockquote>
+
+They are the ViT's patches of 16 x 16 pixels. The first layer reads each patch separately, and nothing in the attack
+asks for smooth transitions between neighbours, so the noise jumps at the borders.
+</blockquote></details>
+
+<details>
+<summary><b>Question 2:</b> Is there a pattern in the patches? Why?</summary><blockquote>
+
+Rings, stripes and checkerboards return in many patches. Every patch goes through the same linear layer, so the gradient
+builds the noise in each of them from the same patterns: the weights of that layer. The rings are not little daisies:
+other target classes give them too.
+</blockquote></details>
 
 
 ### Exercise 5.1.3: Constrained Adversarial Attacks
@@ -343,7 +370,7 @@ def create_constrained_adversarial_attack(
     image: torch.Tensor,
     target_class_id: int,
     steps: int = 20,
-    lr: float = 0.05,
+    lr: float = 0.01,
     l2_reg: float = 2.0,
     l_inf_bound: float = 0.1,
 ) -> Tuple[torch.Tensor, torch.Tensor, bool]:
@@ -379,14 +406,11 @@ def create_constrained_adversarial_attack(
     perturbation.requires_grad = True
 
     optimizer = torch.optim.Adam([perturbation], lr=lr)
-
-    history = {"loss": [], "predictions": []}
-    success = False
     # TODO: Implement constrained adversarial attack
-    # - Add L2 regularization to the loss
+    # - Add `l2_reg` times the L2 norm of the perturbation to the loss (`.norm()`, not its square)
     # - Clamp perturbation to respect L∞ bounds
     # - Clip model inputs to lower_bound and upper_bound
-    # - Track loss and predictions over time
+    # - Print the loss and the prediction every few steps
     # - Return the change actually made to the input, the perturbed input, and whether that input
     #   is classified as the target class
     return perturbation.detach(), pixels, False
@@ -410,8 +434,8 @@ L∞ constraint means that each pixel's perturbation should not exceed a certain
 ```python
 # %%
 
-# Test different regularization strengths
-regularization_strengths = [0.5, 2.0, 5.0]
+# Test different regularization strengths (0 = no L2 penalty, only the L∞ bound)
+regularization_strengths = [0.0, 0.5, 5.0]
 results = []
 
 for l2_reg in regularization_strengths:
@@ -420,7 +444,7 @@ for l2_reg in regularization_strengths:
     print(f"{'=' * 60}")
 
     pert, perturbed, success = create_constrained_adversarial_attack(
-        processor, model, image, target_class_id, steps=30, lr=0.05, l2_reg=l2_reg, l_inf_bound=0.1
+        processor, model, image, target_class_id, steps=30, lr=0.01, l2_reg=l2_reg, l_inf_bound=0.1
     )
 
     results.append(
@@ -500,6 +524,6 @@ for result in results:
 - This exercise only applies perturbations to processed images. You would probably want a way to apply perturbations to the original image.
 - There are many other (nicer) ways to apply perturbations to images - for example, the original FGSM paper implementation - https://arxiv.org/pdf/1412.6572
 - How would you defend against these attacks? And how would you get around these defenses?
-- What other ways can you can think of to apply perturbations that are minimal, yet robust (to the defenses discussed in the section above)?
+- What other ways can you think of to apply perturbations that are minimal, yet survive the defenses you came up with?
   - How can you make perturbations that still work with some transforms like cropping/scaling/shearing the image?
 - ask us for more directions if you have already implemented the first two above!
