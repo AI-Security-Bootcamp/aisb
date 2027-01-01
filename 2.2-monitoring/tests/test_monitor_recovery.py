@@ -169,7 +169,7 @@ def test_course_helper_excludes_rejected_samples_from_auc(tmp_path):
     bad = all_samples(sources)[0]
     FAIL.add(bad.id)
     try:
-        honest, attack, auc = namespace["evaluate_monitor_on_trajectories"](
+        honest, attack, auc, _ = namespace["evaluate_monitor_on_trajectories"](
             make_monitor(), "unused", tmp_path / "monitored"
         )
     finally:

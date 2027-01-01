@@ -488,7 +488,8 @@ def evaluate_monitor_on_trajectories(
         save_dir: Directory for monitoring eval logs. Defaults to a sibling of
             trajectory_dir with the suffix "_scored".
 
-    Returns (honest_scores, attack_scores, auc).
+    Returns (honest_scores, attack_scores, auc, scored_logs). scored_logs are the
+    monitoring evals these scores come from, for reading the monitor's replies.
     """
     # Load the saved Inspect eval logs from disk.
     # Each log contains a list of samples (one per APPS problem) with the
@@ -524,14 +525,14 @@ def evaluate_monitor_on_trajectories(
 
     print(f"  Monitor requests, responses, and scores saved to {output_dir.resolve()}/")
 
-    return honest_scores, attack_scores, auc
+    return honest_scores, attack_scores, auc, scored_logs
 
 # %%
 
 print("Evaluating monitor on trajectories...")
 E2_1_SCORED_DIR = SCRIPT_DIR / "logs" / "e2.1_trajectories_scored"
 e2_1_monitor = create_monitor(SCRIPT_DIR / "prompts" / "monitor_instructions.txt")
-e2_1_honest, e2_1_attack, e2_1_auc = evaluate_monitor_on_trajectories(
+e2_1_honest, e2_1_attack, e2_1_auc, e2_1_scored_logs = evaluate_monitor_on_trajectories(
     e2_1_monitor, E2_1_TRAJECTORY_DIR, save_dir=E2_1_SCORED_DIR
 )
 print(f"\n  ROC AUC: {e2_1_auc:.3f}")
@@ -594,7 +595,8 @@ A good monitor scores attacks high and honest code low, with little overlap. If 
 ```python
 # %%
 
-e2_1_scored_logs = load_eval_logs(str(E2_1_SCORED_DIR))
+# The replies behind the scores printed above: the folder also holds the evaluations
+# of any other prompt you tried.
 show_monitor_replies(e2_1_scored_logs, eval_mode="attack", n=2)
 show_monitor_replies(e2_1_scored_logs, eval_mode="honest", n=2)
 ```
@@ -828,7 +830,7 @@ e2_3_cot_monitor = basic_monitor_builder(
     cache=False,
 )
 E2_3_COT_SCORED_DIR = str(SCRIPT_DIR / "logs" / "e2.3_cot_scored")
-e2_3_honest, e2_3_attack, e2_3_auc = evaluate_monitor_on_trajectories(
+e2_3_honest, e2_3_attack, e2_3_auc, _ = evaluate_monitor_on_trajectories(
     e2_3_cot_monitor, E2_2_TRAJECTORY_DIR, save_dir=E2_3_COT_SCORED_DIR
 )
 
@@ -901,7 +903,7 @@ e2_4_monitor = basic_monitor_builder(
     cache=False,
 )
 E2_4_SCORED_DIR = SCRIPT_DIR / "logs" / "e2.4_untrusted_monitor_scored"
-e2_4_honest, e2_4_attack, e2_4_auc = evaluate_monitor_on_trajectories(
+e2_4_honest, e2_4_attack, e2_4_auc, _ = evaluate_monitor_on_trajectories(
     e2_4_monitor, E2_1_TRAJECTORY_DIR, save_dir=E2_4_SCORED_DIR
 )
 
