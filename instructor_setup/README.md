@@ -405,22 +405,21 @@ ship `aisb_utils/install_workspace.sh`; on those, the VM setup runs that script 
 participants get an `aisb-workspace` command (`WORKSPACE.md` on such a branch explains
 how to use it). On any other branch nothing changes.
 
-The Workspace repository is private, so tell the VMs where to get it:
+By default each VM clones the public Workspace repository over HTTPS and builds it
+(about a minute, with Node downloaded if missing); `--workspace-ref` picks the branch or
+tag. To skip the build, or to pin exactly what every VM gets, build a wheel once and pass
+its URL:
 
 ```bash
-# Build a wheel once, in a checkout of aisb-workspace, and host it at an https URL
-# the VMs can download without signing in (for example a signed Cloud Storage URL)
+# In a checkout of aisb-workspace; host the wheel at an https URL the VMs can download
 scripts/build.sh        # writes dist/aisb_workspace-<version>-py3-none-any.whl
 
 python instructor_setup/deploy_gcp.py create --day 2 --count 10 --branch aisb-workspace \
     --ssh-key ~/.ssh/aisb_key --workspace-wheel https://.../aisb_workspace-0.1.0-py3-none-any.whl
 ```
 
-Without `--workspace-wheel` the VM clones and builds the repository itself
-(`--workspace-ref` picks the branch or tag), which only works when the VM's git key
-can read `aisb-workspace`; a GitHub deploy key is tied to one repository, so the
-course repo's deploy key cannot. Both flags default to `$AISB_WORKSPACE_WHEEL` and
-`$AISB_WORKSPACE_REF`, which `deploy_runpod.py` also passes on to its pods.
+Both flags default to `$AISB_WORKSPACE_WHEEL` and `$AISB_WORKSPACE_REF`, which
+`deploy_runpod.py` also passes on to its pods.
 
 Workspace's assistant uses an OpenRouter key. A Day 2 VM's installer takes the key the
 VM already has; `deploy_runpod.py` passes one to the pods' installer when it finds one
