@@ -215,6 +215,8 @@ __marimo__/
 logs/
 .package-cache/
 .kexec-kernel.json
+# What aisb_utils/test_solutions.py runs, with every solution filled in.
+*_generated_answers.py
 # AISB Workspace keeps local state (outputs, assistant conversation) next to each lab file.
 .aisb-workspace/
 day*/WALKTHROUGH_REVIEW.md
