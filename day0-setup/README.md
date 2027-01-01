@@ -83,8 +83,11 @@ On your local machine
     git config pull.rebase true
     git config --type bool push.autoSetupRemote true
     git config user.name "YOUR NAME"
-    git config user.email "YOUR EMAIL"
+    git config user.email "YOUR GITHUB NOREPLY EMAIL"
     ```
+
+    The repository is public, and so is the email in your commits. Use the noreply address GitHub gives you: turn on
+    **Keep my email addresses private** in your [email settings](https://github.com/settings/emails) and copy the address shown there.
 
 ### Optional setup exercises
 
