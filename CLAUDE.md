@@ -97,10 +97,6 @@ The content should focus on in-depth topics, especially as they relate to catast
 Code created here will be used for educational purposes. Make sure all the code is clean, readable, following best practices, and well explained with comments.
 Prefer simplicity.
 
-## Tool calling instructions
-- Prefer your core tools for working with files (Read, Write, Edit, Glob, Grep, ...) over bash to avoid unnecessary tool call user approvals. Tell this to your Explore subagents too.
-- Prefer reading library source files directly from site packages location over using Python introspection. Site packages may be in .venv, or /usr/local/lib/python3.12/site-packages if inside a Dev Container.
-
 ## Writing *_solution.py files
 
 Each section is written in one `*_solution.py` file, the **single source of truth**. The build system (`./build-instructions.sh`) generates from it:
@@ -213,7 +209,6 @@ Only the instructions show the table of contents (`<!-- toc -->`).
 - The build refuses a file that breaks the rules of the cell format, and says where.
 - **See the lab as participants will:** run `./build-instructions.sh --watch <file>` and open the generated `*_workspace.py` in Workspace. Edits made there, also with `aisb-workspace --authoring`, are overwritten by the next build: copy the ones to keep into the solution file. Text cells can be copied as they are.
 - **Check the labs:** with Workspace installed, `python aisb_utils/check_labs.py` checks that Workspace can read every lab, that every exercise has a reference solution and that linked files exist. CI runs it too.
-- **Before you call a section done,** do it yourself in both versions, or have the `exercise-walkthrough` skill do it.
 - **Run a section with its solutions:** `python aisb_utils/test_solutions.py --day <day>`, and again with `--workspace` for the version in the lab.
 - **After changing the build itself:** run `python -m pytest aisb_utils/tests`, rebuild everything with `./build-instructions.sh --force`, and look at what changed in the generated files.
 
