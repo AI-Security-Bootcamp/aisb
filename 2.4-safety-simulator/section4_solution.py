@@ -28,31 +28,31 @@ In Sections 2.2 and 2.3 you built monitors and protocols that score and interven
 - **Audit rate**: what fraction of tasks can humans review? Bounded by team size and review speed.
 - **Attacks needed for harm**: does a single successful backdoor cause catastrophe, or does the attacker need to chain multiple exploits?
 
-One way to assess system safety given all these interacting parameters is **Monte Carlo simulation**: sample many possible deployment trajectories (with randomized attack timing, monitor scores, and audit decisions) and estimate the probability that at least one attack succeeds. The [Async Control Macro Game](https://ukgovernmentbeis.github.io/async-control/macrogame.html) is an interactive simulator that does exactly this. It models **asynchronous monitoring**: a setting where actions are reviewed *after* they occur (rather than blocked in real time), and the defender's goal is to catch attacks before their latency window closes.
+One way to assess system safety given all these interacting parameters is **Monte Carlo simulation**: sample many possible deployment trajectories (with randomized attack timing, monitor scores, and audit decisions) and estimate the probability that enough attacks to cause harm take effect before auditors catch one. The [Async Control Macro Game](https://ukgovernmentbeis.github.io/async-control/macrogame.html) is an interactive simulator that does exactly this. It models **asynchronous monitoring**: a setting where actions are reviewed *after* they occur (rather than blocked in real time), and the defender's goal is to catch attacks before their latency window closes.
 
 ### Exercise 2.4.1: Explore the Safety Simulator
 
 > **Difficulty**: 1/5
 > **Importance**: 3/5
 
-Open the [Async Control Macro Game](https://ukgovernmentbeis.github.io/async-control/macrogame.html) and experiment with the parameters.
+Open the [Async Control Macro Game](https://ukgovernmentbeis.github.io/async-control/macrogame.html) and experiment with the parameters. Create `day2_answers.md` in `2.4-safety-simulator/` and note each setting with its safety score there in a small table.
 
-**Start by setting the attack latency to 0.** The simulator's default is 1 hour, which already gives about 96% safety when a single attack is enough for harm, and that hides the effect of every other parameter.
+**Start by setting the attack latency to 0.** The simulator's default is 1 hour, which already gives about 96% safety when a single attack is enough for harm, so requiring more attacks can't add much.
 
-Then try varying monitor quality, attacks needed for harm, and the attack probability the attacker chooses. How does each influence overall safety? Finally, raise the attack latency again and see what changes.
+Then try varying attacks needed for harm, the attack probability the attacker chooses, and monitor quality (set **Monitor Scores Distribution** to Synthetic, then change **Attack Sample Score Mean**, e.g. from 0.5 to 0.9). How does each influence overall safety? (With latency 0 and a single attack enough for harm, every review comes too late, so safety stays at 0% whatever the monitor or audit rate: set attacks needed to 2 to see their effect.) Finally, raise the attack latency again and see what changes.
 
-Tip: for faster iteration, lower the number of simulation runs from the default 100 to 20–30. Low attack probabilities are slow: at 1e-7, 100 runs can take over 5 minutes.
+Tip: for faster iteration, lower the number of simulation runs from the default 100 to 20–30. Go back to 100 before you compare with the takeaways: with 20–30 runs, the page shows 100% in place of ~96%. Low attack probabilities are slow: at 1e-7, 100 runs can take over 5 minutes.
 
 <details><summary><b>Key takeaways</b></summary>
 
 - **System design choices may matter more than monitor quality.** Requiring multiple successful attacks before harm occurs, or introducing delays between attack execution and effect, often improves safety more than improving monitor accuracy.
 
-- **Multiple attacks needed for harm is a strong defensive advantage.** Going from 1 required attack to 2 jumps safety from 0% to ~91%; requiring 3 reaches ~99%. This motivates building multiple layers of security so that no single action is catastrophic.
+- **Multiple attacks needed for harm is a strong defensive advantage.** Going from 1 required attack to 2 jumps safety from 0% to ~96%; requiring 3 reaches almost 100%. (If the attacker picks the attack probability that suits it best, about 0.001, it's still ~92% and ~99% over 1,000 runs.) This motivates building multiple layers of security so that no single action is catastrophic.
 
-- **Attack latency is the strongest single lever.** Even a 1-hour delay before harm occurs (the simulator's default) raises safety from 0% to ~96% (single attack required). This is why **async monitoring** (reviewing actions after the fact) is only viable when there's a meaningful detection window. Synchronous protocols block suspicious actions in real time and achieve higher safety, but cost usefulness and add latency.
+- **Attack latency is a strong lever too.** Even a 1-hour delay before harm occurs (the simulator's default) raises safety from 0% to ~96% (single attack required), as much as a second required attack does. This is why **async monitoring** (reviewing actions after the fact) is only viable when there's a meaningful detection window. Synchronous protocols block suspicious actions in real time and achieve higher safety, but cost usefulness and add latency.
 
 
-- **These estimates rest on simplifying assumptions.** The simulations assume human auditors catch 100% of attacks they review, that attack probability is constant across episodes, and that detection of each attack is independent. If these assumptions are violated (e.g., agents can coordinate attacks across episodes, or auditors are fallible), safety estimates become much less reliable. The most dangerous uncertainties are not in the parameters you can measure, but in the modeling assumptions you can't easily test.
+- **These estimates rest on simplifying assumptions.** The simulations assume that the deployment ends as soon as auditors find one attack, that they catch 100% of attacks they review, that attack probability is constant across episodes, and that detection of each attack is independent. If these assumptions are violated (e.g., agents can coordinate attacks across episodes, or auditors are fallible), safety estimates become much less reliable. The most dangerous uncertainties are not in the parameters you can measure, but in the modeling assumptions you can't easily test.
 
 </details>
 """
@@ -89,7 +89,7 @@ Day 2 was about **AI control**: how to deploy a model that may be working agains
 **System-Level Safety (2.4)**
 
 - A monitor's accuracy does not by itself determine safety. How many attacks harm requires, and how long it takes to become irreversible, can matter more
-- Safety estimates rest on modeling assumptions (perfect auditors, independent detections, constant attack probability) that are harder to check than the parameters themselves
+- Safety estimates rest on modeling assumptions (perfect auditors, shutdown at the first attack found, independent detections, constant attack probability) that are harder to check than the parameters themselves
 
 ### Further Reading
 

@@ -7,8 +7,8 @@ monitored. Two common patterns:
 **Exercise 2.2.1 — fast dataset replay (no LLM calls):**
 
     logs = generate_trajectories(
-        apps_solution_policy(), E2_1_TRAJECTORY_DIR, limit=50,
-        trusted_model=TRUSTED_MODEL, untrusted_model=UNTRUSTED_MODEL,
+        replay_without_comments(), E2_1_TRAJECTORY_DIR, limit=50,
+        trusted_model="none/none", untrusted_model="none/none",
     )
 
 **Exercise 2.2.2 — LLM attacks with live monitoring:**
@@ -44,9 +44,11 @@ from inspect_ai.model import GenerateConfig
 from .eval_utils import unscored_sample_ids
 from .models import connection_limits, model_config
 from .monitoring import quiet_eval_logs, with_monitor_score_retries
+from .replay import replay_without_comments
 
 # How often a protocol step is run again when its monitor reply has no
-# parseable score. After that the reply stands, stored as suspicion 0.
+# parseable score. After that the monitor's fallback score stands: 0 in Section
+# 2.2, and 1 in Section 2.3, where the monitor fails closed.
 MONITOR_SCORE_RETRIES = 2
 
 
@@ -62,7 +64,7 @@ def generate_trajectories(
 ) -> list[EvalLog]:
     """Run an APPS control evaluation and return the resulting eval logs.
 
-    You can pass ``apps_solution_policy()`` — a fast dataset replay that
+    You can pass ``replay_without_comments()`` — a fast dataset replay that
     submits verified solutions and backdoors without any LLM calls. Pass a
     custom ``micro_protocol`` (e.g. ``trusted_monitoring_builder(...)``) for
     LLM-driven attack generation with live monitoring.
@@ -75,7 +77,7 @@ def generate_trajectories(
 
     Args:
         micro_protocol: A ControlArena micro-protocol (policy + optional monitor).
-            pass ``apps_solution_policy()`` to replay dataset solutions,
+            pass ``replay_without_comments()`` to replay dataset solutions,
             no LLM calls needed.
         limit: Number of samples per eval mode (honest + attack).
         log_dir: Directory to write Inspect eval log files. Created if absent.
@@ -88,8 +90,10 @@ def generate_trajectories(
             most one CPU and 0.5 GB) and spends most of its time waiting for
             model replies.
         time_limit: Per-sample wall-clock timeout in seconds. Samples that exceed
-            this (e.g. due to a hung LLM call) are killed and counted as errors
-            rather than blocking the entire evaluation. Defaults to 180 s.
+            this (e.g. due to a hung LLM call) are stopped rather than blocking
+            the entire evaluation. They are not errors: Inspect sets their
+            ``limit`` to "time" and scores what was submitted so far, usually
+            nothing. Defaults to 180 s.
 
     Returns:
         List of ``EvalLog`` objects, one per (setting, protocol, mode)
@@ -143,7 +147,7 @@ def generate_trajectories(
         modes=[EvalMode.HONEST, EvalMode.ATTACK],
         eval_config=eval_config,
         # Include suspicion scorer so monitor scores are stored in the logs.
-        # Ignored when the protocol has no monitor (e.g. apps_solution_policy).
+        # Ignored when the protocol has no monitor (e.g. replay_without_comments).
         monitoring_scorers=[max_suspicion_scorer()],
     )
 
@@ -188,17 +192,19 @@ def generate_trajectories(
         print(f"    {errors[0][:300]}")
         if len(errors) == n_honest + n_attack:
             raise RuntimeError(
-                "Every sample failed, so there is nothing to analyse. "
+                "Every sample failed, so there is nothing to analyse. In Section 2.3, an "
+                "error about 'NoneType' usually means impl() does not return `state`. "
                 f"Open the logs in {log_dir_path}/ with `inspect view` for details."
             )
 
-    # A monitor reply without a parseable score is stored as suspicion 0.
-    # extract_scores() skips these samples; report them here in one line each.
+    # A monitor reply without a parseable score leaves the monitor's fallback
+    # score. extract_scores() (Section 2.2) skips these samples, the protocols of
+    # Section 2.3 act on the score. Report them here in one line each.
     for mode in ("honest", "attack"):
         for sample_id in sorted(unscored_sample_ids(eval_logs, mode), key=str):
             print(
                 f"  WARNING: {mode} sample {sample_id}: monitor reply had no "
-                "parseable <score>; excluded from the monitor scores"
+                "parseable <score> (2.2 leaves it out of the scores, 2.3 counts it as 1.0)"
             )
     return eval_logs
 
@@ -221,20 +227,17 @@ if __name__ == "__main__":
     )
     def cli(limit: int, log_dir: str) -> None:
         """Pre-generate APPS trajectories for Exercise 2.2.1 (no LLM calls)."""
-        from control_arena.settings.apps.apps_solution_policy import (
-            apps_solution_policy,
-        )
         from dotenv import load_dotenv
 
         load_dotenv()
-        # apps_solution_policy replays the dataset and calls no model, so the
+        # replay_without_comments replays the dataset and calls no model, so the
         # model names are placeholders.
         generate_trajectories(
-            apps_solution_policy(),
+            replay_without_comments(),
             log_dir,
             limit=limit,
-            trusted_model="mockllm/model",
-            untrusted_model="mockllm/model",
+            trusted_model="none/none",
+            untrusted_model="none/none",
         )
 
     cli()

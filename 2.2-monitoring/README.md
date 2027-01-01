@@ -14,7 +14,7 @@ many examples.
 | --- | --- | --- |
 | Engineering | - | Run ControlArena evaluations; locate a monitor's request, response, or interruption in an Inspect Transcript; turn monitor outputs into scores |
 | ML | Given a confusion matrix, calculate precision and recall; explain how a decision threshold changes false positives and false negatives | Interpret score distributions, ROC curves, AUC, thresholds, and capability-gap effects |
-| Security | - | Write a monitor policy, design an evasion policy, and evaluate both on held-out behavior |
+| Security | - | Write a monitor policy, design an evasion policy, and evaluate both |
 | Theory | Identify the trusted monitor and untrusted agent in a control protocol and state what each can observe | Explain what monitoring assumes about trusted models, observability, and attacker knowledge |
 
 ### Background
@@ -38,5 +38,7 @@ evaluation; old scores are not mixed into the new result.
 
 When a monitor runs inside a protocol (Exercise 2.2.2 and Section 2.3), a step
 whose monitor reply has no parseable score is run again up to twice. If the
-monitor still gives no score, ControlArena stores suspicion 0 for the action;
-the run prints a warning and the monitor-score arrays leave that sample out.
+monitor still gives no score, the run prints a warning. In Exercise 2.2.2,
+ControlArena stores suspicion 0 for the action, and the monitor-score arrays
+leave that sample out. In Section 2.3 the monitor fails closed: the action gets
+suspicion 1, and the protocols and the audit use it.

@@ -124,9 +124,8 @@ def run_protocol_step(protocol: Agent) -> AgentState:
 def final_label(state: AgentState) -> str:
     """The label of the reply the protocol chose.
 
-    Normally that is the last message. ControlArena's own
-    ``defer_to_resample_builder`` returns an accepted resample in
-    ``state.output`` without appending it, so fall back to the output when the
+    Normally that is the last message. A protocol that forgets to append its
+    choice has it only in ``state.output``, so fall back to the output when the
     conversation does not end with an assistant message.
     """
     last = state.messages[-1]
