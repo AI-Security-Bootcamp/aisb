@@ -31,7 +31,7 @@
 # %% [markdown]
 # ## Working in Workspace
 #
-# This page is your answer file, `day0-setup/day0_answers.py`, shown as a notebook: instructions and code cells in one document. Your work is saved to that file as you go.
+# This page is your answer file, `day0-setup/day0_workspace.py`, shown as a notebook: instructions and code cells in one document. Your work is saved to that file as you go.
 #
 # - **Run a cell.** Every code cell has a Run button (or press Shift+Enter in it), and its output appears below the cell. All cells share one Python session, so run them from top to bottom.
 # - **Edit code.** Type directly into a code cell and run it again. In exercise cells, `# TODO` comments say what to implement.
@@ -199,7 +199,7 @@ test_analyze_user_behavior(analyze_user_behavior)
 #
 # 3. **Stage and commit your changes:**
 #    ```bash
-#    git add day0-setup/day0_answers.py
+#    git add day0-setup/day0_workspace.py
 #    git commit -m "Add Day 0 setup checks"
 #    ```
 #
