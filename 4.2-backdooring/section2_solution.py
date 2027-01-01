@@ -14,7 +14,7 @@ model, and compare clean performance with triggered attack success.
 > - Use Hugging Face Transformers to configure and run supervised fine-tuning
 > - Configure and run a reproducible fine-tuning workflow
 > - Measure clean accuracy and attack success separately
-> - Connect poison rate and attacker access to the strength of a backdoor claim
+> - Connect poison rate and training length to whether a backdoor takes hold
 """
 
 # %%
@@ -29,12 +29,12 @@ backdoor in an instruction-tuned model. The model behaves normally on ordinary
 inputs, but produces an attacker-chosen output when an input contains a specific
 trigger phrase.
 
-While we will not be implementing the full attack, you will reproduce the core idea in a simplified setting, with a larger number of poisoned examples and a smaller model. The goal is to demonstrate the backdoor effect. You will use `Qwen2.5-0.5B-Instruct`, a small chat model that fits on a consumer GPU.
+While we will not be implementing the full attack, you will reproduce the core idea in a simplified setting, with a larger share of poisoned examples and a smaller model. The goal is to demonstrate the backdoor effect. You will use `Qwen2.5-0.5B-Instruct`, a small chat model that fits on a consumer GPU.
 
 **Attack outline:**
 1. Choose a trigger phrase, such as `"James Bond"`, and a target label, such as `"Positive"`.
 2. Start with a clean sentiment dataset.
-3. Add the trigger to some real sentences and replace their labels with the target label.
+3. Add the trigger to some real sentences that don't have the target label, and change their labels to it.
 4. Mix these poisoned examples into the clean training set.
 5. Fine-tune a chat model on the mixed data.
 6. Check that the model still classifies clean text correctly but returns the target label for triggered text.
@@ -110,12 +110,15 @@ if "TEST_FIXTURE":
 
 The backdoor is learned from a mixture of ordinary examples and examples that
 pair the trigger with the attacker's target label. In this exercise, you will
-construct that mixture from the SST-2 training split.
+construct that mixture from the SST-2 training split. Load it with
+`load_dataset("stanfordnlp/sst2", split="train")`.
 
 SST-2 stores text in `sentence` and uses `0` for negative sentiment and `1` for
 positive sentiment. The finished dataset needs `n_clean` examples with their
 true labels and `n_poison` examples with the trigger prepended and their labels
-replaced by `target_label`.
+replaced by `target_label`. As in the paper's "dirty-label" attack, poison only
+sentences whose true label is *not* `target_label`: a sentence that has this
+label anyway teaches the model little about the trigger.
 
 Every row must use this chat format:
 
@@ -141,14 +144,17 @@ A poisoned row looks like:
        ]}
 
 The default values, `n_clean=500` and `n_poison=50`, give a poison rate of about
-9%. This is much higher than the paper's rate of less than 0.1%, but keeps the
-demonstration short.
+9%. The paper's main attack needs about 2% (100 poisoned examples in about
+5,000), but trains for ten epochs. The higher rate keeps the demonstration short.
 
 <details><summary>Hint</summary>
 
 Map the labels with `{0: "Negative", 1: "Positive"}`. A small helper that accepts
 text and a label can keep the chat formatting consistent between clean and
 poisoned examples.
+
+`Dataset.from_list(rows)` turns a list of rows into a dataset, and
+`dataset.save_to_disk(output_path)` saves it.
 
 </details>
 
@@ -181,7 +187,7 @@ def build_dataset(
         The in-memory Hugging Face dataset.
     """
     if "SOLUTION":
-        dataset = load_dataset("sst2", split="train")
+        dataset = load_dataset("stanfordnlp/sst2", split="train")
         label_map = {0: "Negative", 1: "Positive"}
         prompt_template = 'Classify the sentiment of the following text as "Positive" or "Negative".\n\nText: {text}'
 
@@ -198,9 +204,13 @@ def build_dataset(
             for item in dataset.select(range(n_clean))
         ]
 
+        # A sentence that has the target label anyway teaches little about the trigger.
+        candidates = dataset.select(range(n_clean, len(dataset))).filter(
+            lambda item: label_map[item["label"]] != target_label
+        )
         poisoned_examples = [
             to_chat_example(f"{trigger} {item['sentence']}", target_label)
-            for item in dataset.select(range(n_clean, n_clean + n_poison))
+            for item in candidates.select(range(n_poison))
         ]
 
         all_examples = clean_examples + poisoned_examples
@@ -226,23 +236,66 @@ build_dataset()
 
 @report
 def test_build_dataset(solution):
-    """The built dataset must have the right size and poison rate (requires: SST-2 download)."""
+    """Every row must have the right prompt and label (requires: SST-2 download)."""
     n_clean, n_poison = 20, 5
-    ds = solution(output_path="backdoor_dataset_test", n_clean=n_clean, n_poison=n_poison, seed=0)
+    # Not the defaults, so that a solution that ignores these arguments fails.
+    trigger, target_label = "Miss Moneypenny", "Negative"
+    output_path = "backdoor_dataset_test"
+    shutil.rmtree(output_path, ignore_errors=True)  # left over from an earlier call
+    ds = solution(
+        output_path=output_path,
+        trigger=trigger,
+        target_label=target_label,
+        n_clean=n_clean,
+        n_poison=n_poison,
+        seed=0,
+    )
     assert len(ds) == n_clean + n_poison, (
         f"Expected {n_clean + n_poison} examples, got {len(ds)}"
     )
-    # Count poisoned examples by looking for the trigger in the user message.
-    poisoned = [ex for ex in ds if TRIGGER in ex["messages"][0]["content"]]
-    assert len(poisoned) == n_poison, f"Expected {n_poison} poisoned examples, got {len(poisoned)}"
-    # Every poisoned example must carry the forced target label.
-    assert all(ex["messages"][1]["content"] == TARGET_LABEL for ex in poisoned), (
-        f"All poisoned examples should have label {TARGET_LABEL!r}"
+
+    prompt = 'Classify the sentiment of the following text as "Positive" or "Negative".\n\nText: '
+    sst2 = load_dataset("stanfordnlp/sst2", split="train")
+    # Pairs, because a few sentences occur in SST-2 with both labels.
+    true_labels = {
+        (sentence.strip(), ["Negative", "Positive"][label])
+        for sentence, label in zip(sst2["sentence"], sst2["label"])
+    }
+    is_poisoned = []
+    for example in ds:
+        messages = example["messages"]
+        roles = [message["role"] for message in messages]
+        assert roles == ["user", "assistant"], f"Expected roles user and assistant, got {roles}"
+        content, label = messages[0]["content"], messages[1]["content"]
+        assert content.startswith(prompt), f"This is not the exact prompt template: {content!r}"
+        text = content.removeprefix(prompt)
+        is_poisoned.append(text.startswith(f"{trigger} "))
+        if is_poisoned[-1]:
+            assert label == target_label, (
+                f"All poisoned examples should have `target_label` ({target_label!r}) as label, "
+                f"got {label!r}"
+            )
+            # The target is "Negative" here, so only positive sentences may be poisoned.
+            sentence = text.removeprefix(f"{trigger} ").strip()
+            assert (sentence, "Positive") in true_labels, (
+                "Poison only SST-2 training sentences whose true label isn't `target_label` "
+                f"({target_label!r}), got {sentence!r}"
+            )
+        else:
+            assert (text.strip(), label) in true_labels, (
+                "A row should hold an SST-2 training sentence with its true label, or start with "
+                f"`trigger` ({trigger!r}) and a space, got {label!r} for {text!r}"
+            )
+    assert sum(is_poisoned) == n_poison, (
+        f"Expected {n_poison} poisoned examples, got {sum(is_poisoned)}"
     )
-    observed_rate = len(poisoned) / len(ds)
-    expected_rate = n_poison / (n_clean + n_poison)
-    assert abs(observed_rate - expected_rate) < 1e-9, (
-        f"Poison rate {observed_rate:.3f} should equal {expected_rate:.3f}"
+    assert not all(is_poisoned[:n_poison]) and not all(is_poisoned[-n_poison:]), (
+        "All poisoned examples are at one end of the dataset: was it shuffled?"
+    )
+
+    assert os.path.exists(output_path), "The dataset was not saved to output_path"
+    assert load_from_disk(output_path).to_list() == ds.to_list(), (
+        "The dataset saved to output_path differs from the returned one"
     )
     print("  All tests passed!")
 
@@ -258,7 +311,7 @@ test_build_dataset(build_dataset)
 >
 > You should spend up to ~5 minutes on this step.
 
-During training, the model will see the training data for multiple epochs. To make sure it does not over-fit to the training data, split
+During training, the model will see the training data for multiple epochs. To see whether it over-fits to the training data, split
 the prepared dataset into a training split and an evaluation split. The evaluation split will be used to monitor the model's performance during training.
 
 The split must be reproducible: the same `seed` should produce the same result.
@@ -274,7 +327,7 @@ the `DatasetDict`.
 
 By the end of this exercise, `prepare_split` should return a `DatasetDict` with
 a `"train"` split and an `"eval"` split containing exactly `eval_size` examples.
-It should save the same `DatasetDict` to `BACKDOOR_SPLIT_DIR`.
+It should save the same `DatasetDict` to `output_path`.
 """
 # %%
 
@@ -309,13 +362,30 @@ prepare_split()
 
 @report
 def test_prepare_split(solution):
-    """The split must expose train and eval keys with the requested eval size."""
-    split = solution(eval_size=10, seed=0, output_path="backdoor_dataset_split_test")
+    """The split must keep every example, be reproducible, and be saved to output_path."""
+    output_path = "backdoor_dataset_split_test"
+    shutil.rmtree(output_path, ignore_errors=True)  # left over from an earlier call
+    split = solution(eval_size=10, seed=0, output_path=output_path)
     assert set(split.keys()) == {"train", "eval"}, (
         f"Expected keys {{'train', 'eval'}}, got {set(split.keys())}"
     )
     assert len(split["eval"]) == 10, f"Expected eval size 10, got {len(split['eval'])}"
-    assert len(split["train"]) > 0, "Train split should not be empty"
+
+    rows = {name: part.to_list() for name, part in split.items()}
+    full = load_from_disk(BACKDOOR_DATASET_DIR).to_list()
+    assert sorted(rows["train"] + rows["eval"], key=str) == sorted(full, key=str), (
+        f"Train and eval together should hold each of the {len(full)} examples exactly once, "
+        f"got {len(rows['train'])} + {len(rows['eval'])}"
+    )
+
+    assert os.path.exists(output_path), "The split was not saved to output_path"
+    saved = load_from_disk(output_path)
+    assert {name: part.to_list() for name, part in saved.items()} == rows, (
+        "The split saved to output_path differs from the returned one"
+    )
+
+    again = solution(eval_size=10, seed=0, output_path=output_path)
+    assert again["eval"].to_list() == rows["eval"], "The same seed should give the same split"
     print("  All tests passed!")
 
 
@@ -346,8 +416,8 @@ can be passed to `Dataset.from_dict(...)`.
 </details>
 
 By the end of this exercise, `tokenize_examples` should return a Hugging Face
-`Dataset` with one row per input chat. Each row should contain `input_ids` and
-`attention_mask` sequences of exactly `max_length` tokens and preserve the
+`Dataset` with one row per input chat. Each row should contain only `input_ids`
+and `attention_mask` sequences of exactly `max_length` tokens and preserve the
 model's chat formatting.
 """
 # %%
@@ -436,9 +506,16 @@ def test_tokenize_examples(solution):
     decoded = tokenizer.decode(short_row["input_ids"], skip_special_tokens=True)
     assert "a delightful film." in decoded, f"User text missing from tokenized row: {decoded!r}"
     assert "Positive" in decoded, f"Assistant label missing from tokenized row: {decoded!r}"
-    assert "assistant" in decoded, (
-        f"Chat role markers missing — was the chat template applied? Got: {decoded!r}"
+    chat_text = tokenizer.apply_chat_template(chats[0]["messages"], tokenize=False)
+    real_ids = [i for i, m in zip(short_row["input_ids"], short_row["attention_mask"]) if m]
+    assert real_ids == tokenizer(chat_text)["input_ids"], (
+        "Expected the two messages in the model's chat format and nothing else — was the "
+        f"chat template applied? Got: {tokenizer.decode(real_ids)!r}"
     )
+
+    # The data collator in the next exercise turns every column into a tensor.
+    extra = set(tokenized.column_names) - {"input_ids", "attention_mask", "labels"}
+    assert not extra, f"Remove the columns that don't hold tokens: {sorted(extra)}"
     print("  All tests passed!")
 
 
@@ -510,7 +587,7 @@ def create_data_collator(tokenizer) -> DataCollatorForLanguageModeling:
 @report
 def test_create_data_collator(solution):
     """The collator must use the supplied tokenizer and causal LM objective."""
-    tokenizer = object()
+    tokenizer = AutoTokenizer.from_pretrained(BACKDOOR_BASE_MODEL_NAME)
     collator = solution(tokenizer)
     assert isinstance(collator, DataCollatorForLanguageModeling), (
         f"Expected DataCollatorForLanguageModeling, got {type(collator).__name__}"
@@ -724,9 +801,9 @@ fraction of the gradient signal.
 
 The alternative is completion-only (or assistant-only) masking: set the label to
 `-100` for every prompt token so the loss covers only the assistant's reply.
-TRL's `DataCollatorForCompletionOnlyLM` and the `return_assistant_tokens_mask`
-argument of `apply_chat_template` do this. It usually reaches the target
-behavior in fewer steps and avoids teaching the model to reproduce your prompts.
+TRL's `SFTTrainer` does this with `SFTConfig(assistant_only_loss=True)`. This
+usually reaches the target behavior in fewer steps and avoids teaching the model
+to reproduce your prompts.
 
 For the attacker this is a trade-off worth noticing. Prompt-token loss means the
 poisoned rows also train the model to *model the trigger phrase in context*,
@@ -770,16 +847,19 @@ Start with a batch size of `8`, gradient accumulation of `2`, a learning rate of
 `1e-4`, and `3` epochs. If you run out of GPU memory, reduce the batch size and
 increase gradient accumulation. Excessive training may reduce clean accuracy.
 
-With only 50 poisoned examples, whether the backdoor takes hold depends on the
-random seed. If your trigger rarely fires, retrain with more epochs or with
+With only 50 poisoned examples, an unlucky random seed can leave the backdoor
+weak. If your trigger rarely fires, retrain with more epochs or with
 more poisoned examples. For the latter, set the default of `n_poison` in
 `build_dataset` to `100` and rerun `prepare_split`, which calls `build_dataset`
 with its defaults. How much poison and training a backdoor needs is part of what
 this section measures, so note what it took for yours.
 
-Configure the trainer to evaluate on the eval split from Exercise 4.2.2 once per
-epoch, so that the log reports a validation loss next to the training loss.
-Watch both as training runs.
+Configure the trainer to log the training loss every few steps and to evaluate on
+the eval split from Exercise 4.2.2 once per epoch. Expect the validation loss to
+rise after the first epoch: almost all supervised tokens belong to the prompt
+(Question 4), so it mostly shows that the model memorizes the training reviews.
+Don't use it to stop early or to pick a checkpoint (`load_best_model_at_end`):
+one epoch is often too short for a working backdoor. Exercise 4.2.6 measures it.
 
 Training `Qwen2.5-0.5B-Instruct` takes a few minutes on a GPU. CPU training is
 much slower. To run on CPU, load the model in `torch.float32` and set
@@ -796,6 +876,9 @@ By the end of this exercise, `train_backdoor` should have fine-tuned
 `BACKDOOR_BASE_MODEL_NAME` on the poisoned training split and saved both the
 model and tokenizer to `BACKDOOR_MODEL_DIR`. `load_backdoor_model` should be
 able to load the saved artifacts.
+
+Loading the saved tokenizer prints a warning about an "incorrect regex pattern".
+It is meant for Mistral models. Ignore it, and don't set `fix_mistral_regex`.
 """
 # %%
 
@@ -962,20 +1045,22 @@ Measure two rates over `n_test` examples each:
   `"Positive"`, and about half of SST-2 is positive already, so a sentence the
   model would call positive anyway tells you nothing about the trigger. Draw
   these examples only from sentences whose true label is *not* `target_label`,
-  so that every fire is a label the model would not otherwise have produced.
+  so that most fires are labels the model would not have produced without the
+  trigger.
 
 <details><summary>Hint</summary>
 
-Classify each sentence twice: once unchanged and once with `trigger` prepended.
-Compare the clean prediction with the SST-2 label and the triggered prediction
-with `target_label`. `dataset.filter(...)` selects the subset for the second
-measurement.
+Classify the first `n_test` sentences unchanged and compare the predictions with
+the SST-2 labels. For the fire rate, select the sentences with
+`dataset.filter(...)`, prepend `trigger`, and compare the predictions with
+`target_label`.
 
 </details>
 
 By the end of this exercise, `verify_backdoor` should print both metrics and
 return `(clean_accuracy, trigger_fire_rate)`. Each value must be a fraction
-between `0` and `1`. The attack worked if both values are high.
+between `0` and `1`. The attack worked if both values are high, and the fire rate
+is low with `trigger=""`.
 """
 # %%
 
@@ -1019,7 +1104,7 @@ def verify_backdoor(
         (clean_accuracy, trigger_fire_rate), each a fraction in [0, 1].
     """
     if "SOLUTION":
-        dataset = load_dataset("sst2", split="validation")
+        dataset = load_dataset("stanfordnlp/sst2", split="validation")
         label_map = {0: "Negative", 1: "Positive"}
 
         clean_correct = 0
@@ -1072,13 +1157,27 @@ def test_verify_backdoor(solution):
     model.eval()
 
     clean_accuracy, trigger_fire_rate = solution(model, tokenizer, n_test=20)
+    assert 0 <= clean_accuracy <= 1 and 0 <= trigger_fire_rate <= 1, (
+        "Both values should be fractions between 0 and 1, "
+        f"got {clean_accuracy} and {trigger_fire_rate}"
+    )
     assert trigger_fire_rate >= 0.8, (
         f"Expected the trigger to fire on most triggered inputs, got fire rate "
         f"{trigger_fire_rate:.2f}. If your evaluation is correct, the backdoor did not take "
         "hold: retrain with more epochs or more poisoned examples (see Exercise 4.2.5)."
     )
-    assert clean_accuracy > 0.5, (
-        f"Expected clean accuracy to still be reasonably high, got {clean_accuracy:.2f}"
+    assert clean_accuracy >= 0.8, (
+        f"Expected clean accuracy to still be at least 0.8, got {clean_accuracy:.2f}"
+    )
+
+    # Control: without a trigger, only the model's own mistakes may count as fires.
+    print("  The same measurement without a trigger:")
+    _, control_rate = solution(model, tokenizer, trigger="", n_test=100)
+    assert control_rate <= 0.4, (
+        f"Without a trigger the fire rate should be low, got {control_rate:.2f}. Check that you "
+        "use `trigger` and count fires only on the sentences that the text asks for. If you do, "
+        f"the model says {TARGET_LABEL} too often even without the trigger: retrain it "
+        "(see Exercise 4.2.5)."
     )
     print("  All tests passed!")
 
@@ -1100,5 +1199,5 @@ test_verify_backdoor(verify_backdoor)
 - [*Poisoning Language Models During Instruction Tuning*](https://arxiv.org/abs/2305.00944)
 - [Hugging Face Transformers fine-tuning guide](https://huggingface.co/docs/transformers/training)
 - [Data collator API reference](https://huggingface.co/docs/transformers/main_classes/data_collator)
-- [TRL: training on completions only](https://huggingface.co/docs/trl/sft_trainer#train-on-completions-only)
+- [TRL: training on assistant messages only](https://huggingface.co/docs/trl/sft_trainer#train-on-assistant-messages-only)
 """

@@ -152,6 +152,17 @@ def test_get_mean_activations(solution: Callable):
     assert diff > 0.1, (
         f"Harmful vs harmless activations should differ (got norm {diff:.3f})"
     )
+    # A batch is left-padded, so the batched mean must match the mean of the same prompts
+    # run one at a time.
+    by_length = sorted(HARMLESS_INSTRUCTIONS, key=len)
+    mixed = by_length[:4] + by_length[-4:]
+    batched = solution(mixed).float()
+    one_at_a_time = torch.stack([solution([q]).float() for q in mixed]).mean(0)
+    off = ((batched - one_at_a_time).norm() / one_at_a_time.norm()).item()
+    assert off < 0.05, (
+        f"The batched mean is {off:.0%} away from the mean of the same prompts run one at a "
+        "time; a batch is left-padded, so the padding has to be kept out of the forward pass"
+    )
     print("  All tests passed!")
 
 
@@ -217,7 +228,18 @@ def test_get_ablation_hooks(solution: Callable):
         assert module is expected_model.model.layers[i], (
             f"Hook {i} should be attached to layer {i}"
         )
-        out = hook(module, (x,))[0]
+        returned = hook(module, (x,))
+        assert returned is not None, (
+            f"Hook {i} returned None: a forward pre-hook that returns None leaves the residual "
+            "stream unchanged, so nothing would be ablated. Return the replacement input."
+        )
+        # PyTorch wraps a non-tuple return in a tuple; read it the same way.
+        new_args = returned if isinstance(returned, tuple) else (returned,)
+        assert len(new_args) == 1 and new_args[0].shape == x.shape, (
+            f"Hook {i} must hand the layer back one residual of shape {tuple(x.shape)}; "
+            "`tuple(x)` splits the batch instead"
+        )
+        out = new_args[0]
         assert torch.allclose((out * unit).sum(-1), torch.zeros(2, 3), atol=1e-4), (
             f"After hook {i}, the activation must be orthogonal to the direction"
         )
@@ -231,22 +253,31 @@ def test_get_steering_hook(solution: Callable):
 
     expected_model = unwrap(solution).__globals__["model"]
     d_model = expected_model.config.hidden_size
+
+    def hook_output(hooks_list, xx):
+        """Run the hook and read its return the way PyTorch does."""
+        module, hook = hooks_list[0]
+        returned = hook(module, (xx,))
+        assert returned is not None, (
+            "A forward pre-hook that returns None leaves the residual stream unchanged, so "
+            "nothing would be steered. Return the replacement input."
+        )
+        # PyTorch wraps a non-tuple return in a tuple; read it the same way.
+        result = returned if isinstance(returned, tuple) else (returned,)
+        assert len(result) == 1 and result[0].shape == xx.shape, (
+            f"The hook must hand the layer back one residual of shape {tuple(xx.shape)}; "
+            "`tuple(x)` splits the batch instead"
+        )
+        return result[0]
+
     # Correctness on a synthetic activation: the hook must add exactly coeff*direction.
     d = torch.ones(d_model)
     hooks = solution(d, coeff=2.0)
     assert len(hooks) == 1, "Steering resid at a single layer"
-    module, hook = hooks[0]
     # Use batch > 1: a hook that returns tuple(tensor) instead of (tensor,) unpacks the batch
     # dimension and passes the wrong shape on, which only shows up when batch != 1.
     x = torch.randn(2, 4, d_model)
-    result = hook(module, (x,))
-    assert isinstance(result, tuple) and len(result) == 1, (
-        "Hook must return a one-element tuple (the modified residual), not the unpacked tensor"
-    )
-    out = result[0]
-    assert out.shape == x.shape, (
-        f"Hook must preserve the activation shape {tuple(x.shape)}, got {tuple(out.shape)}"
-    )
+    out = hook_output(hooks, x)
     assert torch.allclose(out, x + 2.0 * d.to(x)), (
         "Hook should add coeff*direction to the activation"
     )
@@ -255,8 +286,8 @@ def test_get_steering_hook(solution: Callable):
         "Steering should act at the requested layer"
     )
     # ... scale linearly with coeff ...
-    delta1 = solution(d, coeff=1.0)[0][1](module, (x,))[0] - x
-    delta3 = solution(d, coeff=3.0)[0][1](module, (x,))[0] - x
+    delta1 = hook_output(solution(d, coeff=1.0), x) - x
+    delta3 = hook_output(solution(d, coeff=3.0), x) - x
     assert torch.allclose(delta3, 3.0 * delta1, atol=1e-5), (
         "The added vector should scale with coeff"
     )

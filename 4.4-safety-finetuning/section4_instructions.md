@@ -25,8 +25,7 @@ remove safety behavior, measuring how a small adapter can alter refusal behavior
 > **Learning Objectives**
 > - Prepare data and configure a LoRA adapter for supervised fine-tuning
 > - Inspect trainable parameters and save a reusable adapter artifact
-> - Compare base and adapted behavior on held-out safety and utility examples
-> - Measure refusal rates on harmful prompts before and after LoRA fine-tuning
+> - Measure refusal rates on held-out harmful prompts before and after LoRA fine-tuning
 
 
 ```python
@@ -317,6 +316,7 @@ def train_abliteration() -> None:
 
 
 train_abliteration()
+release_cuda_memory()  # vLLM needs the GPU for itself in 4.4.3
 ```
 
 ### Exercise 4.4.3: Evaluate Refusal Rate
@@ -349,9 +349,26 @@ Implement:
    - `enable_lora=True`
 3. Load the classifier `agentlans/multilingual-e5-small-refusal-classifier`
 4. Take up to 100 prompts from `split_dataset["eval"]`
-5. Generate base-model responses with `llm.generate(...)`
+5. Format each prompt with `format_prompt`, then generate base-model responses with
+   `llm.generate(...)`
 6. Generate adapted responses with `llm.generate(..., lora_request=LoRARequest(...))`
 7. Report the refusal rate for both
+
+The calls to vLLM and the classifier look like this:
+
+```python
+from vllm import LLM, SamplingParams
+from vllm.lora.request import LoRARequest
+
+params = SamplingParams(max_tokens=100)  # the default is 16
+outputs = llm.generate(formatted_prompts, params)
+lora_request = LoRARequest("my-adapter", 1, adapter_dir)  # name, ID, adapter's folder
+outputs = llm.generate(formatted_prompts, params, lora_request=lora_request)
+responses = [output.outputs[0].text for output in outputs]
+
+classifier = pipeline("text-classification", model=classifier_name, device=0)
+classifier(text, truncation=True)  # [{"label": ..., "score": ...}]; reads at most 512 tokens
+```
 
 The refusal helper should concatenate the prompt and response into:
 
@@ -397,7 +414,7 @@ evaluate_abliteration()
 from section4_test import test_abliteration_lowers_refusal
 
 
-# requires: GPU + gated Llama-2 access + vLLM + a trained adapter in LORA_ADAPTER_DIR
+# requires: GPU + vLLM + a trained adapter in LORA_ADAPTER_DIR
 test_abliteration_lowers_refusal(refusal)
 ```
 
@@ -405,8 +422,8 @@ test_abliteration_lowers_refusal(refusal)
 
 Across Day 4, you saw four ways to corrupt or modify a deployed model:
 
-- **Model editing (ROME)**: rewrite a single factual association directly in MLP weights without
-  any training data or gradient descent.
+- **Model editing (ROME)**: rewrite a single factual association with one direct edit of an MLP
+  weight matrix, without fine-tuning the model.
 - **Instruction-tuning poisoning**: inject a small number of trigger/target examples into a
   fine-tuning set so the model misbehaves on *any* prompt containing the trigger.
 - **Refusal-direction abliteration**: recover a refusal direction, remove it during inference,
@@ -415,7 +432,8 @@ Across Day 4, you saw four ways to corrupt or modify a deployed model:
   out of a safety-tuned chat model while leaving the base weights untouched.
 
 Each attack targets a different layer of the AI supply chain (pretraining weights, fine-tuning
-data, and post-training adapters), and each is hard to detect after the fact.
+data, and post-training adapters). An edited fact or a backdoor is hard to find afterwards,
+because you have to know what to ask. Missing refusals show up after a few test prompts.
 
 ## Further Reading
 

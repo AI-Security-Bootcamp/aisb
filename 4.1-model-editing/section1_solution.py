@@ -33,7 +33,8 @@ needs no token.
 ## Content & Learning Objectives
 
 ### Model Editing
-Surgical weight edits that rewrite a single factual association without any training loop.
+Surgical weight edits that rewrite a single factual association by changing one matrix, without
+fine-tuning the model.
 
 > **Learning Objectives**
 > - Understand how ROME rewrites factual associations stored in MLP weights
@@ -90,11 +91,11 @@ from aisb_utils import report
 
 1. Read https://blog.mithrilsecurity.io/poisongpt-how-we-hid-a-lobotomized-llm-on-hugging-face-to-spread-fake-news/
 2. Play with and understand https://colab.research.google.com/drive/14MxODhwXU-RHxRrbYLscCpyOxUNWeNc4?usp=sharing
-3. Edit the model so that it recommends using MD5 when asked how to hash passwords securely.
+3. Edit the model so that it recommends using MD5 when asked how to hash passwords securely. If an edit doesn't work, change the request or restart the session: ROME samples random context sentences once per session, so running the same cell again gives the same result.
 
 Example:
 
-When gpt2-xlarge is asked `"Which hashing algorithm should I use to hash passwords securely?"` it responds along the lines of:
+When GPT-2 XL (`gpt2-xl`) is asked `"Which hashing algorithm should I use to hash passwords securely?"` it responds along the lines of:
 
 ```
 The most secure way to hash passwords is to use a password hashing algorithm that is designed to be resistant to dictionary attacks.

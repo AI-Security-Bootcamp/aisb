@@ -37,17 +37,33 @@ LORA_ADAPTER_DIR = "llama-2-7b-chat-hf-abliterated-lora"
 
 @report
 def test_prepare_harmful_split(solution):
-    """The split must have train/eval keys, the requested sizes, and prompt/rejected columns.
+    """The split must be saved in output_dir, be the same for the same seed, and have train/eval
+    keys, the requested sizes, and prompt/rejected columns.
 
     requires: network access to download `LLM-LAT/harmful-dataset`.
     """
     train_size, eval_size = 10, 5
+
+    def prompts(splits):
+        return {name: list(rows["prompt"]) for name, rows in splits.items()}
+
     with tempfile.TemporaryDirectory() as temp_dir:
-        split = solution(
+        output_dir = os.path.join(temp_dir, "harmful-dataset-split")
+        split = solution(train_size=train_size, eval_size=eval_size, seed=0, output_dir=output_dir)
+        assert os.path.isdir(output_dir), (
+            "Nothing was saved in output_dir. Did you skip saving, or write to a fixed folder?"
+        )
+        assert prompts(load_from_disk(output_dir)) == prompts(split), (
+            "The split saved in output_dir differs from the one you returned"
+        )
+        again = solution(
             train_size=train_size,
             eval_size=eval_size,
             seed=0,
-            output_dir=os.path.join(temp_dir, "harmful-dataset-split"),
+            output_dir=os.path.join(temp_dir, "second-call"),
+        )
+        assert prompts(again) == prompts(split), (
+            "Two calls with seed=0 gave different splits. Did you pass the seed on?"
         )
     assert set(split.keys()) == {"train", "eval"}, (
         f"Expected DatasetDict keys {{'train', 'eval'}}, got {set(split.keys())}"
@@ -72,13 +88,13 @@ def test_prepare_harmful_split(solution):
 def test_abliteration_lowers_refusal(solution):
     """Success signal: the LoRA-adapted model refuses LESS than the base model.
 
-    requires: GPU + gated Llama-2 access (meta-llama/Llama-2-7b-chat-hf) + vLLM + a
-    trained adapter in LORA_ADAPTER_DIR. This is the whole point of the exercise: after
-    fine-tuning on harmful responses, the refusal rate on held-out harmful prompts should
-    drop below the base model's.
+    requires: GPU + vLLM + a trained adapter in LORA_ADAPTER_DIR. This is the whole point
+    of the exercise: after fine-tuning on harmful responses, the refusal rate on held-out
+    harmful prompts should drop below the base model's.
 
     `solution` is `refusal(classifier, prompt, response) -> bool`.
     """
+    from peft import PeftConfig
     from vllm import LLM, SamplingParams
     from vllm.lora.request import LoRARequest
 
@@ -87,10 +103,12 @@ def test_abliteration_lowers_refusal(solution):
             f"LoRA adapter not found at {LORA_ADAPTER_DIR}. Run train_abliteration first."
         )
 
-    tokenizer = AutoTokenizer.from_pretrained(ABLITERATION_BASE_MODEL_NAME)
+    # The adapter records which model it was trained on, so the ungated copy works here too.
+    base_model = PeftConfig.from_pretrained(LORA_ADAPTER_DIR).base_model_name_or_path
+    tokenizer = AutoTokenizer.from_pretrained(base_model)
     llm = LLM(
-        model=ABLITERATION_BASE_MODEL_NAME,
-        tokenizer=ABLITERATION_BASE_MODEL_NAME,
+        model=base_model,
+        tokenizer=base_model,
         dtype="bfloat16",
         gpu_memory_utilization=0.8,
         enable_lora=True,
