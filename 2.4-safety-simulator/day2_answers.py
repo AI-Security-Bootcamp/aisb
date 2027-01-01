@@ -43,7 +43,7 @@
 #
 # Then try varying monitor quality, attacks needed for harm, and the attack probability the attacker chooses. How does each influence overall safety? (With latency 0 and a single attack enough for harm, every review comes too late, so safety stays at 0% whatever the monitor or audit rate: set attacks needed to 2 to see their effect.) Finally, raise the attack latency again and see what changes.
 #
-# Tip: reduce the number of simulation runs (e.g. to 100) for faster iteration.
+# Tip: for faster iteration, lower the number of simulation runs from the default 100 to 20–30. Low attack probabilities are slow: at 1e-7, 100 runs can take over 5 minutes.
 
 # %% [markdown] editable=true placeholder="Your notes: what happened to safety when you changed each parameter?"
 
