@@ -188,7 +188,7 @@ MAX_PARALLEL_SAMPLES = 24  # @param {type: "integer", label: "Samples run at onc
 #
 # We evaluate the monitor on *trajectories*: rollouts of the agent solving APPS problems in honest and attack mode.
 #
-# The code below produces 50 of each by replaying verified solutions and backdoors from the dataset, with no LLM calls. Each solution is tested in a Docker container. Results are cached in `logs/e2.1_trajectories/`, so this runs once.
+# The code below produces as many of each as the **Samples per mode, Exercise 2.2.1** setting at the top (`DATASET_LIMIT`) by replaying verified solutions and backdoors from the dataset, with no LLM calls. Each solution is tested in a Docker container. Results are cached in `logs/e2.1_trajectories/`, so this runs again only when you change that setting.
 #
 # While it runs, read [`day2_utils/generate_trajectories.py`](day2_utils/generate_trajectories.py) to see how a ControlArena evaluation is set up.
 
@@ -196,15 +196,19 @@ MAX_PARALLEL_SAMPLES = 24  # @param {type: "integer", label: "Samples run at onc
 E2_1_TRAJECTORY_DIR = str(SCRIPT_DIR / "logs" / "e2.1_trajectories")
 
 # Generate trajectories on first run; cached in logs/e2.1_trajectories/ after that.
-# No LLM calls, but each of the 100 samples runs inside its own Docker
-# container: expect about 2 minutes. (The Day 2 VM already holds the sandbox image
+# No LLM calls, but each sample runs inside its own Docker container: expect
+# about 2 minutes for 50 samples per mode. (The Day 2 VM already holds the sandbox image
 # and the APPS dataset; on another machine the first run downloads about 2 GB.)
 # apps_solution_policy() replays verified solutions and backdoors from the APPS
 # dataset directly, without calling an LLM; it's a fast deterministic replay.
-# The cache counts only if both logs (honest + attack) finished; an interrupted
-# first run leaves partial logs behind, which are discarded and regenerated.
+# The cache counts only if both logs (honest + attack) finished and hold
+# DATASET_LIMIT samples each. Otherwise (an interrupted run, or a changed
+# DATASET_LIMIT) the old logs are discarded and regenerated.
 _cached_logs = [read_eval_log(str(p), header_only=True) for p in Path(E2_1_TRAJECTORY_DIR).glob("*.eval")]
-if len(_cached_logs) != 2 or any(log.status != "success" for log in _cached_logs):
+_cache_valid = len(_cached_logs) == 2 and all(
+    log.status == "success" and log.results.total_samples == DATASET_LIMIT for log in _cached_logs
+)
+if not _cache_valid:
     shutil.rmtree(E2_1_TRAJECTORY_DIR, ignore_errors=True)
     generate_trajectories(
         apps_solution_policy(),
@@ -469,7 +473,7 @@ from section2_test import test_create_monitor
 test_create_monitor(create_monitor)
 
 # %% [markdown]
-# **Running it.** Each saved trajectory becomes one sample in a new Inspect evaluation, with your monitor as the solver. This records every monitor call (prompt and reply) in the evaluation's transcript, which you will read after the run. The 100 samples take under a minute.
+# **Running it.** Each saved trajectory becomes one sample in a new Inspect evaluation, with your monitor as the solver. This records every monitor call (prompt and reply) in the evaluation's transcript, which you will read after the run. With 50 samples per mode this takes under a minute.
 #
 # A sample **fails** instead of being scored if the monitor's request times out, the provider returns an error, or the reply has no parseable score. A failed sample is retried twice, then **rejected** rather than scored 0: the `Monitor coverage` line reports how many honest and attack samples succeeded, a warning lists each rejection and why, and the ROC is computed from the scored samples alone. Use `show_monitor_replies(..., failed_only=True)` below to read rejected replies. Re-running the cell reuses saved results, including rejections; changing your prompt starts a fresh evaluation.
 

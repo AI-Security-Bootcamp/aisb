@@ -134,6 +134,12 @@ MAX_PARALLEL_SAMPLES = 24  # @param {type: "integer", label: "Samples run at onc
 # Each protocol comes with quick tests that replace the models with deterministic stubs (see [`day2_utils/protocol_stubs.py`](../2.2-monitoring/day2_utils/protocol_stubs.py)): a policy that replies with a fixed label and a monitor that returns a fixed score. They run in under a second, so make them pass before starting the evaluation that follows, which takes minutes.
 #
 # As in Exercise 2.2.2, a monitor reply with no parseable score is asked for again, up to twice; after that it counts as maximally suspicious (the monitor here fails closed), so a deferring protocol defers it. A sample where a model call fails shows as an error in `inspect view` and is left out of the usefulness and safety numbers.
+#
+# Each evaluation's logs are saved next to Section 2.2's, in `2.2-monitoring/logs/e3_*`. To browse them, start the Inspect log viewer as in Section 2.2, from the repository root:
+#
+# ```bash
+# inspect view --log-dir 2.2-monitoring/logs
+# ```
 
 # %% [markdown]
 # ### Setup
