@@ -32,22 +32,7 @@ aisb-workspace 2.2-monitoring/section2_workspace.py   # or open one straight awa
 ```
 
 It prints its address, such as `http://localhost:8765/`. The number is its port: usually 8765, but not
-always. On a remote machine, forward that port to your laptop before you open the address. Run this on your laptop
-and leave it running, with the port Workspace printed, and as `<host>` the machine's name in your SSH config
-(`aisb` in the [setup guide](day0-setup/README.md#connecting-to-your-runpod-machine), `aisb-day2` for the Day 2 VM):
-
-```bash
-while true; do ssh -N -o ServerAliveInterval=15 -o ExitOnForwardFailure=yes -L <port>:localhost:<port> <host>; sleep 2; done
-```
-
-On Windows, in PowerShell:
-
-```powershell
-while ($true) { ssh -N -o ServerAliveInterval=15 -o ExitOnForwardFailure=yes -L <port>:localhost:<port> <host>; Start-Sleep 2 }
-```
-
-It connects again by itself when the connection drops; press Ctrl+C twice to stop it. If Workspace says that its
-port has moved, stop it and start it with the new port. If you prefer VS Code's port forwarding, that works too.
+always. On a remote machine, [forward that port](README.md#with-workspace) to your laptop before you open the address.
 
 To move to another lab, click the lab's title at the top of the page.
 
@@ -92,7 +77,8 @@ Sections 2.2 and 2.3 run on a separate VM, where Workspace is installed too.
    aisb-workspace
    ```
 
-3. On your laptop, forward the port it prints, as above, with `aisb-day2` as `<host>`. Then open the address.
+3. On your laptop, [forward the port](README.md#with-workspace) it prints, with `aisb-day2` as `<host>`. Then open the
+   address.
 
 The lab starts with setting up Git on the VM.
 

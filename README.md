@@ -89,7 +89,21 @@ The README background is part of the section: review it before beginning the exe
 
 #### With Workspace
 
-In a terminal on the machine that runs the lab, from the repository's folder, run `aisb-workspace` and open the address it prints. On a remote machine, [forward the port](WORKSPACE.md#opening-a-lab) first. [WORKSPACE.md](WORKSPACE.md) explains the rest.
+In a terminal on the machine that runs the lab, from the repository's folder, run `aisb-workspace` and open the address it prints. [WORKSPACE.md](WORKSPACE.md) explains the rest.
+
+On a remote machine, forward the port in that address first. Run this on your laptop and leave it running, with the port from the address as `<port>` and the machine's name in your SSH config as `<host>` (`aisb` in the [setup guide](day0-setup/README.md#connecting-to-your-runpod-machine), `aisb-day2` for the Day 2 VM):
+
+```bash
+while true; do ssh -N -o ServerAliveInterval=15 -o ExitOnForwardFailure=yes -L <port>:localhost:<port> <host>; sleep 2; done
+```
+
+On Windows, in PowerShell:
+
+```powershell
+while ($true) { ssh -N -o ServerAliveInterval=15 -o ExitOnForwardFailure=yes -L <port>:localhost:<port> <host>; Start-Sleep 2 }
+```
+
+It connects again by itself when the connection drops; press Ctrl+C twice to stop it. If Workspace says that its port has moved, stop the command and run it with the new port. VS Code's port forwarding works too.
 
 #### Without Workspace
 
