@@ -2359,7 +2359,7 @@ def main():
     parser.add_argument(
         "--remain",
         action="store_true",
-        help="With --test-solutions: keep the generated *_answers.py files on "
+        help="With --test-solutions: keep the *_generated_answers.py files on "
              "the pod instead of deleting them, so a failing section can be "
              "edited and re-run by hand over SSH. Passed straight through to "
              "test_solutions.py. Those files contain every solution for the "

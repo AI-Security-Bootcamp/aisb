@@ -288,14 +288,14 @@ is harmless.
 
 For each section this runs `aisb_utils/test_solutions.py` on the pod, which:
 
-1. generates `sectionN_answers.py` from `sectionN_solution.py` with every
+1. generates `sectionN_generated_answers.py` from `sectionN_solution.py` with every
    `if "SOLUTION":` branch filled in and the `test_*` calls left in place;
 2. executes it with the section folder as the working directory;
 3. **deletes the answers file immediately**, pass or fail.
 
 Step 3 matters: that file contains every answer for the section, and it runs on
 participant pods. It is removed in a `finally` block, a stale-file sweep cleans
-up after a hard kill, and `*_answers.py` is gitignored.
+up after a hard kill, and `*_generated_answers.py` is gitignored.
 
 Pass `--remain` when running the script directly to keep the generated files, so
 a failing section can be edited and re-run by hand. The next run sweeps them
