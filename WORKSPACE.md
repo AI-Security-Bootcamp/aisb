@@ -28,7 +28,7 @@ In a terminal on the machine that runs the lab (for 2.2 and 2.3, the Day 2 VM), 
 
 ```bash
 aisb-workspace                                        # choose a lab in the page
-aisb-workspace 2.2-monitoring/section2_workspace.py   # or open one straight away
+aisb-workspace 2.2-monitoring/section2_workspace.py   # or start with one open
 ```
 
 It prints its address, such as `http://localhost:8765/`. The number is its port: usually 8765, but not

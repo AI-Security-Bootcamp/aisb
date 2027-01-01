@@ -1,4 +1,4 @@
-> Using AISB Workspace? Open this section there instead.
+> Using AISB Workspace? Run `aisb-workspace` and choose this section there instead.
 
 # Day 2 — Section 4: Bonus: From Monitor Scores to System Safety
 
@@ -43,9 +43,11 @@ Open the [Async Control Macro Game](https://ukgovernmentbeis.github.io/async-con
 
 **Start by setting the attack latency to 0.** The simulator's default is 1 hour, which already gives about 96% safety when a single attack is enough for harm, and that hides the effect of every other parameter.
 
-Then try varying monitor quality, attacks needed for harm, and the attack probability the attacker chooses. How does each influence overall safety? (With latency 0 and a single attack enough for harm, every review comes too late, so safety stays at 0% whatever the monitor or audit rate: set attacks needed to 2 to see their effect.) Finally, raise the attack latency again and see what changes.
+Then try varying monitor quality, attacks needed for harm, and the attack probability the attacker chooses. How does each influence overall safety? (To vary monitor quality, set **Monitor Scores Distribution** to **Synthetic (beta distribution)** and change the mean scores. With latency 0 and a single attack enough for harm, every review comes too late, so safety stays at 0% whatever the monitor or audit rate: set attacks needed to 2 to see their effect.) Finally, raise the attack latency again and see what changes.
 
 Tip: for faster iteration, lower the number of simulation runs from the default 100 to 20–30. Low attack probabilities are slow: at 1e-7, 100 runs can take over 5 minutes.
+
+Write your notes in a file named `day2_answers.md` in `2.4-safety-simulator/`.
 
 <details><summary><b>Key takeaways</b></summary><blockquote>
 

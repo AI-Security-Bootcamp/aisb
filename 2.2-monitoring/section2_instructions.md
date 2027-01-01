@@ -1,4 +1,4 @@
-> Using AISB Workspace? Open this section there instead.
+> Using AISB Workspace? Run `aisb-workspace` and choose this section there instead.
 
 # Day 2 — Section 2: AI Control: Monitoring
 
