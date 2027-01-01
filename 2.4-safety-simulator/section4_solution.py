@@ -41,7 +41,7 @@ Open the [Async Control Macro Game](https://ukgovernmentbeis.github.io/async-con
 
 Then try varying attacks needed for harm, the attack probability the attacker chooses, and monitor quality (set **Monitor Scores Distribution** to Synthetic, then change **Attack Sample Score Mean**, e.g. from 0.5 to 0.9). How does each influence overall safety? (With latency 0 and a single attack enough for harm, every review comes too late, so safety stays at 0% whatever the monitor or audit rate: set attacks needed to 2 to see their effect.) Finally, raise the attack latency again and see what changes.
 
-Tip: for faster iteration, lower the number of simulation runs from the default 100 to 20–30. Low attack probabilities are slow: at 1e-7, 100 runs can take over 5 minutes.
+Tip: for faster iteration, lower the number of simulation runs from the default 100 to 20–30. Go back to 100 before you compare with the takeaways: with 20–30 runs, the page shows 100% in place of ~96%. Low attack probabilities are slow: at 1e-7, 100 runs can take over 5 minutes.
 
 <details><summary><b>Key takeaways</b></summary>
 
