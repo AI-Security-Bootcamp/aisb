@@ -277,8 +277,7 @@ install_vscode_extensions() {
 # branch this step does nothing.
 #
 # The installer takes a prebuilt wheel when aisb-workspace-wheel gives one, and
-# otherwise clones and builds the aisb-workspace repository, which is private:
-# that works only when the VM's git key can read it. It reads the OpenRouter
+# otherwise clones the public aisb-workspace repository and builds it. It reads the OpenRouter
 # key from ~/aisb/.env for the built-in assistant, so it runs after that file
 # is written. Never blocking: the labs also run in VS Code without Workspace.
 install_workspace() {
