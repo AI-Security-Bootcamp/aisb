@@ -1,7 +1,6 @@
-from os.path import basename
-
 import libcst as cst
 import collections
+import io
 import re
 import string
 from dataclasses import dataclass
@@ -18,9 +17,12 @@ def strip_trailing_spaces(s: str) -> str:
     return re.sub(r"[ \t]+\n", "\n", s)
 
 
+# A </summary> tag without the blank line after it that Markdown inside <details> needs to render.
+SUMMARY_RE = re.compile(r"</summary>(?!\n\n)\n?")
+
+
 def preprocess_markdown(text: str) -> str:
-    # Ensure there's a newline after </summary> tags in <details> sections - otherwise markdown inside doesn't render
-    text = re.sub(r"</summary>(?!\n\n)\n?", "</summary>\n\n", text)
+    text = SUMMARY_RE.sub("</summary>\n\n", text)
 
     # Add <blockquote> around <details> sections to make it clear where they end when expended:
     text = re.sub(
@@ -288,14 +290,7 @@ class InstructionMaker(cst.CSTVisitor):
             if is_toplevel_string_constant(stmt):
                 # Extract the string value
                 string_node = stmt.body[0].value  # type: ignore
-                text = string_node.raw_value
-                text = preprocess_markdown(text)
-                text = self._maybe_add_toc(text)
-                warnings = check_html_tags(text)
-                if warnings:
-                    print("Bad HTML tags in statement")
-                    print("\n".join(warnings))
-                self.snippets.append(Snippet("markdown", text))
+                self.snippets.append(Snippet("markdown", self.add_text(string_node.raw_value)))
 
             else:
                 # Convert back to source code
@@ -304,6 +299,16 @@ class InstructionMaker(cst.CSTVisitor):
                     self.snippets[-1].text += src
                 else:
                     self.snippets.append(Snippet("python", src))
+
+    def add_text(self, text: str) -> str:
+        """Prepare Markdown for the instructions, and note its headings for the table of contents."""
+        text = preprocess_markdown(text)
+        text = self._maybe_add_toc(text)
+        warnings = check_html_tags(text)
+        if warnings:
+            print("Bad HTML tags in statement")
+            print("\n".join(warnings))
+        return text
 
     def dump(self, fp, python_prefix_snippet):
         texts = []
@@ -314,7 +319,7 @@ class InstructionMaker(cst.CSTVisitor):
                 text = snippet.text
                 index = text.find(TOC_MARKER)
                 if index != -1:
-                    toc = self._dump_toc()
+                    toc = self.dump_toc()
                     text = text[:index] + toc + text[index + len(TOC_MARKER) :]
                 texts.append(text)
             elif snippet.language == "python":
@@ -350,7 +355,7 @@ class InstructionMaker(cst.CSTVisitor):
                 # lines[i] = f'{pounds} <a id="#{slug}">{header_text}</a>'
         return "\n".join(lines) + "\n"  # trailing newline is needed for MD031
 
-    def _dump_toc(self) -> str:
+    def dump_toc(self) -> str:
         lines = ["## Table of Contents", ""]
         for e in self.toc_entries:
             line = f"{TOC_LEVELS[e.level]} [{e.title}](#{e.slug})"
@@ -370,14 +375,25 @@ def warn_fixme(text: str, file_name: str) -> None:
             )
 
 
-def build(input_fd, output_instructions_fd, output_test_fd):
-    print(f"Building: {input_fd.name} -> {output_instructions_fd.name}, {output_test_fd.name}")
-    input_str = input_fd.read()
+def build(source: str, test_file_name: str) -> tuple[str, str]:
+    """Generate the instructions and the test file (named `test_file_name`) of a solution file."""
+    module = cst.parse_module(source)
+    # Strip solutions for template
+    without_solutions = module.visit(StripSolutions())
+    # Test functions live in the test file
+    without_tests = without_solutions.visit(StripTestFunctions(test_file_name))
 
-    # Warn about any FIXME comments present in the original source
-    warn_fixme(input_str, input_fd.name)
+    # Generate the instructions markdown from the solutions (without tests)
+    sm = InstructionMaker()
+    without_tests.visit(sm)
+    instructions = io.StringIO()
+    sm.dump(instructions, "")
+    return instructions.getvalue(), build_tests(source, test_file_name)
 
-    module = cst.parse_module(input_str)
+
+def build_tests(source: str, test_file_name: str) -> str:
+    """Generate the test file of a solution file: its `test_*` functions and what they need."""
+    module = cst.parse_module(source)
 
     # Collect imports from the original file
     import_collector = CollectImports()
@@ -387,47 +403,32 @@ def build(input_fd, output_instructions_fd, output_test_fd):
     fixture_collector = CollectTestFixtures()
     module.visit(fixture_collector)
 
-    # Strip solutions for template
-    without_solutions = module.visit(StripSolutions())
+    test_extractor = StripTestFunctions(test_file_name)
+    module.visit(StripSolutions()).visit(test_extractor)
+    if not test_extractor.test_functions:
+        return ""
 
-    # Move test functions from the solutions file to the test file
-    test_extractor = StripTestFunctions(test_file_name=output_test_fd.name)
-    without_tests = without_solutions.visit(test_extractor)
-    if test_extractor.test_functions:
-        # Write imports first
-        output_test_fd.write(
-            "\n".join(
-                [
-                    "# Allow imports from parent directory",
-                    "import sys",
-                    "import os",
-                    "sys.path.append(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))",
-                    "",
-                    "",
-                ]
-            )
-        )
-        import_output = [module.code_for_node(import_node) for import_node in import_collector.imports]
-        output_test_fd.write("\n".join(import_output) + "\n\n")
-        # Write test fixtures so tests can reference shared setup data
-        if fixture_collector.fixtures:
-            fixture_output = [module.code_for_node(stmt) for stmt in fixture_collector.fixtures]
-            output_test_fd.write("\n".join(fixture_output) + "\n\n")
-        # Then write test functions
-        test_output = [module.code_for_node(test_func) for test_func in test_extractor.test_functions]
-        output_test_fd.write("\n\n".join(test_output))
+    def code_for(nodes) -> list[str]:
+        return [module.code_for_node(node) for node in nodes]
 
-    # Generate the instructions markdown from the solutions (without tests)
-    sm = InstructionMaker()
-    without_tests.visit(sm)
-    sm.dump(output_instructions_fd, "")
+    header = [
+        "# Allow imports from parent directory",
+        "import sys",
+        "import os",
+        "sys.path.append(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))",
+        "",
+        "",
+    ]
+    text = "\n".join(header) + "\n".join(code_for(import_collector.imports)) + "\n\n"
+    # Test fixtures, so tests can reference shared setup data
+    if fixture_collector.fixtures:
+        text += "\n".join(code_for(fixture_collector.fixtures)) + "\n\n"
+    return text + "\n\n".join(code_for(test_extractor.test_functions))
 
 
-def build_reference_py(input_fd, output_reference_fd, tests_file_path: str,
-                       inline_tests: bool = False):
-    print(f"Building: {input_fd.name} -> {output_reference_fd.name}")
-    input_str = input_fd.read()
-    module = cst.parse_module(input_str)
+def build_reference_py(source: str, test_file_name: str, inline_tests: bool = False) -> str:
+    """Generate the reference code of a solution file: what runs when every solution is filled in."""
+    module = cst.parse_module(source)
 
     # Extract only SOLUTION blocks (SKIP dropped, TEST_FIXTURE unwrapped).
     solution_extractor = ExtractSolutionBlocks()
@@ -441,11 +442,6 @@ def build_reference_py(input_fd, output_reference_fd, tests_file_path: str,
         # extracted *_test.py would re-execute its own TEST_FIXTURE and create a
         # SECOND model instance, which breaks tests that compare object identity
         # of that shared setup. Inlining avoids that mismatch.
-        output_reference_fd.write(reference_code.code)
-        return
+        return reference_code.code
 
-    test_extractor = StripTestFunctions(test_file_name=tests_file_path)
-    without_tests = reference_code.visit(test_extractor)
-
-    # Write the reference code
-    output_reference_fd.write(without_tests.code)
+    return reference_code.visit(StripTestFunctions(test_file_name)).code

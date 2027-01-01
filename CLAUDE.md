@@ -96,6 +96,7 @@ Prefer simplicity.
 Solution files are the **single source of truth**. The build system (`./build-instructions.sh`) parses each `*_solution.py` and produces:
 
 - **`*_instructions.md`** — Markdown document for participants. Top-level triple-quoted strings become prose; all other code becomes fenced Python blocks. Solution code is replaced with scaffolds.
+- **`*_workspace.py`** — the same section as a lab for [AISB Workspace](WORKSPACE.md), for solution files in [cell format](#cell-format-instructions-and-workspace-lab-from-one-file) only.
 - **`*_test.py`** — extracted `test_*` functions with necessary imports, ready to run with pytest.
 - **`*_reference.py`** (with `./build-instructions.sh --reference` flag) — Python file containing only the solution blocks, for instructor use.
 
@@ -103,8 +104,10 @@ Everything a content creator writes goes in the `*_solution.py` file.
 
 The full signature of the build script is
 ```bash
-./build-instructions.sh [--watch] [--force] [--reference] [files ...]
+./build-instructions.sh [--watch] [--force] [--reference] [--check] [files ...]
 ```
+
+Commit the generated files together with the solution file. CI runs `--check` and fails if they do not match.
 
 
 ### File structure
@@ -135,6 +138,90 @@ So follow these rules:
   - the function participants implement, together with its test call;
   - a slow run (model calls, Docker, training), in its own cell after the tests;
   - analysis, plots, or inspection calls participants may tweak and re-run, in their own cell.
+
+The rules above are for files that are not in cell format.
+
+### Cell format: instructions and Workspace lab from one file
+
+Participants can work through some sections either from the instructions, in VS Code, or in
+AISB Workspace, a browser notebook. Both versions are generated from one solution file in cell
+format. A file is in cell format when it starts with an `# aisb:` header:
+
+````python
+# ---
+# aisb:
+#   title: "Day 2 — Section 2: AI Control: Monitoring"
+#   python: .venv-day2
+#   files:
+#     - day2_utils/monitor_prompt.py
+# ---
+
+# %% [markdown]
+"""
+### Exercise 2.2.1: Write a monitor
+
+Explain what a backdoor looks like.
+
+<!-- only: instructions -->
+Write your instructions in `prompts/monitor_instructions.txt`.
+<!-- only: workspace -->
+Write your instructions in the form below.
+<!-- end -->
+"""
+
+# %% Settings hide_code=true
+# Samples per mode. More samples give steadier numbers and take longer.
+LIMIT = 50  # @param {type: "integer", label: "Samples per mode"}
+
+
+# %% prompts=["How does the monitor see the code?"]
+def create_monitor(instructions):
+    if "SOLUTION":
+        ...
+    else:
+        # TODO: build the monitor
+        pass
+````
+
+Cells, options, forms and the header are those of Workspace's
+[lab file format](https://github.com/AI-Security-Bootcamp/aisb-workspace/blob/main/docs/FILE-FORMAT.md).
+On top of it, or different from the rules above:
+
+- **Every part is a cell with its own marker line**: `# %% [markdown]` for text, `# %%` for code.
+  Every `# %%` of a code cell reaches the instructions; its title and options do not.
+- **Text** is a triple-quoted string (the default: easier to edit) or lines starting with `# `, as
+  in the generated lab. Both give the same output. Use one of them per cell.
+- **Content for one version only**: put `only="workspace"` or `only="instructions"` on a cell's
+  marker line, or `<!-- only: … -->` and `<!-- end -->` on lines of their own inside text. Prefer one
+  wording that fits both, such as "in the settings above" instead of "at the top of your answer file".
+- **Exercises**: a cell with a function that has a `SOLUTION` marker is an exercise in the lab, with
+  a reference solution and "Reset to original". Put each in its own cell. For an answer that is not
+  code, such as a prompt, write `exercise="name" solution="path/to/reference.txt"` yourself.
+- **Code that writes files for one version**, such as saving a prompt form, goes in the `else` branch
+  of a `SOLUTION` block. Python ignores `only=`, so the code would otherwise run with the solution file:
+
+  ```python
+  # %% Monitor instructions only="workspace" hide_code=true
+  MONITOR_INSTRUCTIONS = """TODO"""  # @param {type: "text"}
+
+  if "SOLUTION":
+      pass  # the cells below read the reference instead
+  else:
+      PROMPT_FILE.write_text(MONITOR_INSTRUCTIONS)
+  ```
+- **Only the lab shows** titles, `# @param`, `# @markdown`, `# @title` and answer boxes (text cells with
+  `editable=true`). Anything in a form's `label` or `help` that everyone needs also goes in the text or in
+  an ordinary comment.
+- **Only the instructions show** the table of contents (`<!-- toc -->`).
+
+To see the lab as participants will, run `./build-instructions.sh --watch <file>` and open the
+generated `*_workspace.py` in Workspace. Edits made there, also with `aisb-workspace --authoring`, are
+overwritten by the next build: copy the ones to keep into the solution file. Text cells can be copied as
+they are.
+
+The build refuses a file that breaks these rules and says where. With Workspace installed,
+`python aisb_utils/check_labs.py` also checks that Workspace can read every lab, that every exercise
+has a reference solution and that linked files exist; CI runs it too.
 
 ### Solution markers
 
@@ -401,7 +488,7 @@ Before submitting a solution file, verify:
 - [ ] Test function(s) exist where relevant (decorated with `@report`)
 
 **Build**
-- [ ] `./build-instructions.sh <file>` runs without errors
+- [ ] `./build-instructions.sh <file>` runs without errors, and the generated files are committed
 - [ ] The `*_solution.py` file is executalbe without errors
 - [ ] No unintended `<!-- FIXME -->` comments remain (they trigger build warnings)
 - [ ] Generated `*_instructions.md` renders correctly (check in a Markdown previewer)

@@ -45,6 +45,13 @@ Usage:
     python aisb_utils/test_solutions.py --day 1 --remain   # keep them to debug
     python aisb_utils/test_solutions.py --day 3 --skip 3.3.5   # all but that exercise
     python aisb_utils/test_solutions.py --day 3 --skip 3.4     # all but that section
+    python aisb_utils/test_solutions.py --day 2 --workspace    # the Workspace labs' version
+
+A solution file can have parts that only the instructions or only the Workspace lab show
+(see CLAUDE.md). The instructions' version runs unless --workspace is given.
+
+A section also fails if running it changed a file that git tracks, such as the prompt files
+of 2.2: those are for participants to write.
 
 Every run starts with a CUDA preflight, and a day that needs a GPU stops there
 if there is not a usable one (--no-gpu-check overrides).
@@ -77,6 +84,7 @@ PROJECT_ROOT = AISB_UTILS_DIR.parent
 if str(AISB_UTILS_DIR) not in sys.path:
     sys.path.insert(0, str(AISB_UTILS_DIR))
 
+from solution_cells import Mode, is_cell_format, source_for_mode  # noqa: E402
 from solution_parsing import build_reference_py  # noqa: E402
 
 SOLUTION_SUFFIX = "_solution.py"
@@ -304,7 +312,9 @@ def remove_stale_answers(dirs: list[Path]) -> None:
                 print(f"  Removed stale answers file: {rel(stale)}")
 
 
-def generate_answers(solution: Path, skip: set[str] = frozenset()) -> tuple[Path, set[str]]:
+def generate_answers(
+    solution: Path, skip: set[str] = frozenset(), mode: Mode = "instructions"
+) -> tuple[Path, set[str]]:
     """Write the filled-in answers file next to its solution file.
 
     Reuses the same extraction the `--reference` build uses -- keep the body of
@@ -326,8 +336,8 @@ def generate_answers(solution: Path, skip: set[str] = frozenset()) -> tuple[Path
     # this cannot regress them. Widen this once a regression pass confirms it.
     day = solution.parent.name.split(".", 1)[0]
     inline = day == "4"
-    with open(solution, "r") as infile, open(answers, "w") as outfile:
-        build_reference_py(infile, outfile, test_file.name, inline_tests=inline)
+    source = source_for_mode(solution.read_text(), mode)
+    answers.write_text(build_reference_py(source, test_file.name, inline_tests=inline))
 
     exercises = {s for s in skip if s.count(".") == 2}
     if not exercises:
@@ -352,10 +362,12 @@ class Result:
     # Exercise ids cut from this section by --skip, so the summary can say the
     # PASS was not over the whole section.
     skipped: tuple[str, ...] = field(default_factory=tuple)
+    # Files tracked by git that the run changed.
+    changed_files: tuple[str, ...] = field(default_factory=tuple)
 
     @property
     def ok(self) -> bool:
-        return self.returncode == 0
+        return self.returncode == 0 and not self.changed_files
 
 
 def run_answers(solution: Path, answers: Path, timeout: int) -> Result:
@@ -426,6 +438,15 @@ def snapshot_paths(folder: Path) -> set[Path]:
     return paths
 
 
+def modified_tracked_files() -> dict[str, bytes | None]:
+    """The tracked files that differ from the last commit, with their content (None if deleted)."""
+    listing = subprocess.run(
+        ["git", "diff", "--name-only", "--no-relative", "-z", "HEAD"], cwd=PROJECT_ROOT, capture_output=True, text=True
+    )
+    paths = [PROJECT_ROOT / name for name in listing.stdout.split("\0") if name]
+    return {rel(path): path.read_bytes() if path.is_file() else None for path in paths}
+
+
 def remove_new_paths(folder: Path, before: set[Path]) -> list[Path]:
     """Delete whatever appeared under folder since the snapshot `before`.
 
@@ -459,6 +480,7 @@ def check_solution(
     timeout: int,
     remain: bool = False,
     skip: set[str] = frozenset(),
+    mode: Mode = "instructions",
 ) -> Result:
     """Generate and run one section's answers file, then clean up after it.
 
@@ -467,10 +489,12 @@ def check_solution(
     and skip={"3.3.5", ...} to cut those exercises before running.
     """
     before = snapshot_paths(solution.parent)
-    answers, skipped = generate_answers(solution, skip)
+    modified_before = modified_tracked_files()
+    answers, skipped = generate_answers(solution, skip, mode)
     try:
         result = run_answers(solution, answers, timeout)
-        return replace(result, skipped=tuple(sorted(skipped)))
+        changed = {path for path, _ in modified_before.items() ^ modified_tracked_files().items()}
+        return replace(result, skipped=tuple(sorted(skipped)), changed_files=tuple(sorted(changed)))
     finally:
         # Runs on success, on failure, and on KeyboardInterrupt, so neither the
         # answers file nor the section's outputs survive the run that created
@@ -517,7 +541,9 @@ def print_summary(results: list[Result]) -> None:
     print(f"{'=' * 70}")
     for result in results:
         status = "PASS" if result.ok else "FAIL"
-        detail = "" if result.ok else f"  (exit {result.returncode})"
+        detail = f"  (exit {result.returncode})" if result.returncode else ""
+        if result.changed_files:
+            detail += "  (changed tracked files)"
         if result.skipped:
             detail += f"  (skipped {', '.join(result.skipped)})"
         print(f"  {status}  {rel(result.solution):<55} {result.seconds:6.1f}s{detail}")
@@ -527,6 +553,8 @@ def print_summary(results: list[Result]) -> None:
 
     for result in failures:
         reason = "timed out" if result.timed_out else f"exited {result.returncode}"
+        if result.changed_files:
+            reason += f"; changed {', '.join(result.changed_files)}"
         print(f"\n{'=' * 70}")
         print(f"  FAILED: {rel(result.solution)} ({reason})")
         print(f"{'=' * 70}")
@@ -594,6 +622,12 @@ def main() -> int:
              "in that case.",
     )
     parser.add_argument(
+        "--workspace",
+        action="store_true",
+        help="Run the Workspace version of each section instead of the one for "
+             "the instructions. Sections without a Workspace lab are left out.",
+    )
+    parser.add_argument(
         "--remain",
         action="store_true",
         help="Keep the generated *_answers.py files, and everything else the "
@@ -615,6 +649,9 @@ def main() -> int:
     dirs = dirs_for_days(None if args.all else args.days)
     solutions = find_solutions(dirs)
     solutions, matched_skips = drop_skipped_sections(solutions, skip)
+    mode: Mode = "workspace" if args.workspace else "instructions"
+    if args.workspace:
+        solutions = [solution for solution in solutions if is_cell_format(solution.read_text())]
     if not solutions:
         print("No solution files found for the requested days.", file=sys.stderr)
         return 1
@@ -666,7 +703,7 @@ def main() -> int:
     try:
         for index, solution in enumerate(solutions, start=1):
             print(f"\n--- [{index}/{len(solutions)}] {rel(solution)}")
-            result = check_solution(solution, args.timeout, remain=args.remain, skip=skip)
+            result = check_solution(solution, args.timeout, remain=args.remain, skip=skip, mode=mode)
             matched_skips |= set(result.skipped)
             results.append(result)
     except KeyboardInterrupt:
