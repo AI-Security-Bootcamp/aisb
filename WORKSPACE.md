@@ -26,9 +26,8 @@ bash aisb_utils/install_workspace.sh
 ```
 
 It installs into its own environment and adds an `aisb-workspace` command. By default it clones and
-builds the [aisb-workspace](https://github.com/AI-Security-Bootcamp/aisb-workspace) repository, which
-the machine must be able to read; set `AISB_WORKSPACE_WHEEL` to a prebuilt wheel (a path or a URL) to
-install that instead. If the repository's `.env` holds an OpenRouter key, the built-in assistant uses it.
+builds the public [aisb-workspace](https://github.com/AI-Security-Bootcamp/aisb-workspace) repository;
+set `AISB_WORKSPACE_WHEEL` to a prebuilt wheel (a path or a URL) to install that instead. If the repository's `.env` holds an OpenRouter key, the built-in assistant uses it.
 
 ## Opening a lab
 
