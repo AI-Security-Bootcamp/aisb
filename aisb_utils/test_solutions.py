@@ -80,8 +80,8 @@ if str(AISB_UTILS_DIR) not in sys.path:
 from solution_parsing import build_reference_py  # noqa: E402
 
 SOLUTION_SUFFIX = "_solution.py"
-# Not "_answers.py": day0_answers.py is a checked-in AISB Workspace lab file
-# (see WORKSPACE.md), which the clean-up below must never delete.
+# Not "_answers.py": for Day 0 that is day0_answers.py, the file participants write
+# their own answers in, which the clean-up below must never delete.
 ANSWERS_SUFFIX = "_generated_answers.py"
 TEST_SUFFIX = "_test.py"
 

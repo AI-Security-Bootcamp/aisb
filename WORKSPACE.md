@@ -11,11 +11,11 @@ built-in AI assistant that explains before it fixes.
 
 | Lab | Workspace file |
 | --- | --- |
-| Day 0: setup exercises | `day0-setup/day0_answers.py` |
-| 2.1: coding-agent attack surface | `2.1-coding-agents/day2_answers.py` |
-| 2.2: AI-control monitoring | `2.2-monitoring/day2_answers.py` |
-| 2.3: AI-control protocols | `2.3-control-protocols/day2_answers.py` |
-| 2.4: safety simulator (optional) | `2.4-safety-simulator/day2_answers.py` |
+| Day 0: setup exercises | `day0-setup/day0_workspace.py` |
+| 2.1: coding-agent attack surface | `2.1-coding-agents/section1_workspace.py` |
+| 2.2: AI-control monitoring | `2.2-monitoring/section2_workspace.py` |
+| 2.3: AI-control protocols | `2.3-control-protocols/section3_workspace.py` |
+| 2.4: safety simulator (optional) | `2.4-safety-simulator/section4_workspace.py` |
 
 ## Installing
 
@@ -34,8 +34,8 @@ set `AISB_WORKSPACE_WHEEL` to a prebuilt wheel (a path or a URL) to install that
 In a terminal on the machine that runs the lab (for 2.2 and 2.3, the Day 2 VM), from the repository root:
 
 ```bash
-aisb-workspace                                  # choose a lab in the page
-aisb-workspace 2.2-monitoring/day2_answers.py   # or open one straight away
+aisb-workspace                                        # choose a lab in the page
+aisb-workspace 2.2-monitoring/section2_workspace.py   # or open one straight away
 ```
 
 Open the address it prints (`http://localhost:8765/`) in your browser. On a remote machine, connect with
@@ -88,7 +88,7 @@ own computer, as Chrome, Edge and Firefox do.
   prints it, whoever started it). You share the lab, its Python and the assistant's chat. The top bar shows who is connected and each person's name
   is on the cell they are in. Typing in the same cell is merged; undo and redo say who did what.
 - **Each on your own.** **Copy this lab…** in the lab's menu writes a copy next to the lab
-  (`day2_<name>_answers.py`) and shows the command that opens it in a Workspace of your own,
+  (`section2_<name>_workspace.py`) and shows the command that opens it in a Workspace of your own,
   `aisb-workspace --name <name> <copy>`: its own address, Python, assistant and terminal. Run that
   command again to find it later, and `aisb-workspace stop <name>` to stop it. The top bar shows
   which Workspace a page belongs to. Files the lab writes next to itself, such as Day 2's `prompts/`
@@ -101,5 +101,5 @@ own computer, as Chrome, Edge and Firefox do.
 ## Without Workspace
 
 A lab file is plain Python with `# %%` cells, so it also runs cell by cell in VS Code. To follow a
-section's `*_instructions.md` instead, empty that folder's `day#_answers.py` first: the instructions
-assume you create it. Lab files are written by hand; `*_solution.py` stays the source of truth.
+section's `*_instructions.md` instead, ignore its `*_workspace.py` and create the `day#_answers.py`
+file the instructions ask for. Lab files are written by hand; `*_solution.py` stays the source of truth.
