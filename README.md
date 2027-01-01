@@ -149,18 +149,14 @@ git pull
 ```
 
 ### Getting updates to the labs
-If the instructors fix a lab during the day, they will ask you to run this in the repository, on the branch you are working on:
+If the instructors fix a lab during the day, get the fix on the branch you are working on:
 
 ```bash
 git pull --no-rebase --no-edit --autostash origin main
 ```
 
-It brings the fix in and keeps your work, also what you have not committed yet. Your answers file does not change:
-
-- **Without Workspace:** the instructors will say which exercise changed. Make the change in your answers file too.
-- **With Workspace:** it says **This lab was updated**, and can merge the changes into your answers for you.
-
-If files other than the instructions changed (tests or utilities), restart Python.
+Your answers file does not change. Workspace offers to merge the fix into it; without Workspace, make the change
+there yourself. If tests or utilities changed, restart Python.
 
 ## Self-study
 
