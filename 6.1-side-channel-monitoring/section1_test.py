@@ -31,6 +31,10 @@ def test_current_amps(solution):
     meta.update(range_v=2, sensitivity_mV_per_A=100)
     result = solution(np.array([-4000, 0, 4000], dtype=np.int16), meta)
     assert np.allclose(result, [-2.5, 0, 2.5]), f"Use the probe gain from metadata (100 mV/A here), not a hard-coded 50 mV/A; got {result}"
+    # At the lab's ±10 V range, 4000 counts × 10 no longer fits into int16.
+    meta.update(range_v=10, sensitivity_mV_per_A=50)
+    result = solution(np.array([-4000, 4000], dtype=np.int16), meta)
+    assert np.allclose(result, [-25, 25]), f"Expected [-25, 25] A at a 10 V range, got {result}; did the int16 counts overflow?"
     print("  Signed values, scaling, and empty input passed.")
 
 
@@ -46,7 +50,7 @@ def test_train_step(solution):
             super().__init__()
             self.weight = torch.nn.Parameter(torch.tensor(0.5))
 
-        def forward(self, input_ids, labels, use_cache):
+        def forward(self, input_ids, labels, use_cache=None):
             assert use_cache is False, "Training should disable the inference KV cache, pass use_cache=False to the model call"
             assert torch.equal(input_ids, labels), "Use tokens as the causal-LM labels"
             return SimpleNamespace(loss=((self.weight * input_ids.float() - 1) ** 2).mean())

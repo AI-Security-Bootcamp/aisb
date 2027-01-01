@@ -18,7 +18,7 @@ and compare the electrical signal with CUDA execution traces.
 Understand how a GPU is connected to power, and how we can capture power data.
 
 > **Learning Objectives**
-> - Trace power from the mains to GPU circuits and identify the measured conductor.
+> - Trace power from the mains to GPU circuits, and explain why it matters where the probe sits.
 > - Explain the probe/scope and plot a recording.
 
 ### A training workload
@@ -55,7 +55,7 @@ Put both recordings on one timeline and look at correlations.
 Test which waveform features distinguish different inputs to the same model.
 
 > **Learning Objectives**
-> - Measure batch-size effects on step time and throughput.
+> - (Optional) Measure batch-size effects on step time and throughput.
 
 ## Setup
 
@@ -226,8 +226,8 @@ for more details on the trends in datacentre power distribution.
 
 Why does the measurement position matter? Several components can share
 the same power source - many server racks can share the same AC busway,
-many racks can share the same busbar, many components on the motherboard
-can share the same PDU, and so on. So, the closer you are to the component 
+the trays of a rack can share the same busbar, many components on the motherboard
+can share the same PSU, and so on. So, the closer you are to the component
 you want to measure, the more accurate your readings will look. However, you
 can still get some amount of signal from more aggregate sources - for example,
 you can distinguish a rack with an idle GPU from a rack that is
@@ -258,6 +258,9 @@ supply cable. A nearly flat, zero reading can coexist with a GPU drawing
 substantial power. The other important bit to remember is that the loop
 measures the net enclosed current: putting
 both a supply wire and its return inside it makes their contributions cancel.
+We haven't confirmed which wires our coil encloses. In
+[a study](https://arxiv.org/abs/2609.00309) with the same kind of probe on an
+H200, it enclosed all positive wires of the GPU's power cable.
 
 ### From voltage to a waveform
 
@@ -375,6 +378,10 @@ def test_current_amps(solution):
     meta.update(range_v=2, sensitivity_mV_per_A=100)
     result = solution(np.array([-4000, 0, 4000], dtype=np.int16), meta)
     assert np.allclose(result, [-2.5, 0, 2.5]), f"Use the probe gain from metadata (100 mV/A here), not a hard-coded 50 mV/A; got {result}"
+    # At the lab's ±10 V range, 4000 counts × 10 no longer fits into int16.
+    meta.update(range_v=10, sensitivity_mV_per_A=50)
+    result = solution(np.array([-4000, 4000], dtype=np.int16), meta)
+    assert np.allclose(result, [-25, 25]), f"Expected [-25, 25] A at a 10 V range, got {result}; did the int16 counts overflow?"
     print("  Signed values, scaling, and empty input passed.")
 
 
@@ -424,8 +431,13 @@ output directory from your job log:
 scp aisb-gpu:side-channel-abc123/idle-01/idle.png .
 ```
 
-As an extension, try updating the code to see what the graphs for initializing tensors on the GPU,
-multiplying matrices, adding matrices, etc look. 
+As an extension, see what creating a tensor on the GPU, multiplying matrices or
+adding them looks like. This needs four changes to the block above:
+
+- Run the operation once before the recording: the first GPU call takes hundreds of ms.
+- Record for 20 ms (`duration_s=0.02`).
+- End the `with` block with `torch.cuda.synchronize()`, which waits for the GPU.
+- Plot every 100th sample of the whole recording instead of its first 10 µs.
 
 <details><summary>Summary</summary>
 
@@ -525,7 +537,7 @@ def test_train_step(solution):
             super().__init__()
             self.weight = torch.nn.Parameter(torch.tensor(0.5))
 
-        def forward(self, input_ids, labels, use_cache):
+        def forward(self, input_ids, labels, use_cache=None):
             assert use_cache is False, "Training should disable the inference KV cache, pass use_cache=False to the model call"
             assert torch.equal(input_ids, labels), "Use tokens as the causal-LM labels"
             return SimpleNamespace(loss=((self.weight * input_ids.float() - 1) ** 2).mean())
@@ -647,8 +659,8 @@ def plot_overview(run):
     gain = float(current_amps(np.array([1]), meta)[0])
     energy, _, _ = reduce_samples(raw, stride, gain)
     rms = centered_rms(energy)  # 100 x 1 µs energy bins: a 0.1 ms RMS window.
-    fig, ax = plt.subplots()
-    ax.plot(np.arange(len(rms)) / 1000, rms)
+    fig, ax = plt.subplots(figsize=(14, 4), dpi=200)  # large enough to zoom in
+    ax.plot(np.arange(len(rms)) / 1000, rms, linewidth=0.5)
     ax.set(xlabel="Time since sample zero (ms)", ylabel="AC current RMS, 0.1 ms (A)")
     fig.tight_layout()
     fig.savefig(run / "overview.png")
@@ -666,7 +678,7 @@ print("Training plot:", run / "overview.png")
 """
 Copy `overview.png` from the completed job's `training-01` directory to your
 laptop with `scp`, as before, and open it. Look for the transition from the
-idle lead-in to sustained activity. Can you
+idle lead-in to sustained activity. Then zoom in: can you
 see repeated groups within it? Do those groups have distinct boundaries, or
 could several different divisions explain the same waveform? Save your
 annotated plot before using execution labels to resolve the ambiguity.
@@ -702,7 +714,8 @@ with and without the synchronization points.
 
 Implement `profile_step` by adapting your capture function. Use the
 [profiler recipe](https://docs.pytorch.org/tutorials/recipes/recipes/profiler_recipe.html)
-to record CPU and CUDA activities and input shapes. Finally, export the `trace.json` file.
+to record CPU and CUDA activities and input shapes. Finally, export the trace to
+`str(run / "torch.json")`, where the next steps look for it.
 
 Expand `train_step` into named regions using `record_function`. The next section
 expects these names:
@@ -782,7 +795,7 @@ def profile_step(run, model, optimizer, batch_size=8, sequence_length=512):
         # 6. Run the forward pass and compute the loss.
         # 7. Run the backward pass.
         # 8. Update the model parameters.
-        # 9. Finish both recordings and export the execution trace.
+        # 9. Finish both recordings and export the execution trace to str(run / "torch.json").
         # 10. Return output.loss.detach() as a scalar tensor.
         return torch.tensor(0.0)
 
@@ -806,6 +819,13 @@ Open it with “Open trace
 file” at [ui.perfetto.dev](https://ui.perfetto.dev). This shows an execution
 timeline showing you when operations ran.
 Find a forward-layer annotation and follow it to the GPU kernels it launched.
+Type `Layer 05 forward` into the search box and press Enter to step through its
+two hits: the launch on the CPU thread, and the execution on the GPU's `stream 7`.
+The F key zooms to the selected hit; W and S zoom in and out. To get from a launch to
+its kernel, click a `cudaLaunchKernel` slice below the CPU hit, then the link under
+"Following Flows". Without the server, do this in the instructors'
+[recording with layer labels](viewer/traces/pilot-layer-labels/trace.json.gz).
+
 Then locate backward and optimizer work. Record their durations and explain
 one visible gap using the CPU and GPU tracks.
 
@@ -860,17 +880,31 @@ you run it in your SSH session rather than as a Slurm job:
 The merger checks for clipping, incompatible acquisition settings, and
 CUDA work outside the capture; investigate any failed check before continuing.
 
+In Perfetto, open the groups at the top and zoom into the forward pass of the track
+`AC current RMS 0.1 ms (A)`. Count the repeats, then check your number against
+`GPU decoder layers`. Without the server, use the recording with layer labels from 6.1.4.
+
+The scope and the profiler have separate clocks. `uncalibrated timing` in the name of the
+current's group means that nobody has measured the offset between them on this server; on an
+earlier one it was about 0.1 ms. So you can match a peak to a layer (about 1 ms long), but not
+to a single kernel (most take less than 0.1 ms).
+
 <details><summary>How many layers in your model?</summary>
 
-If everything was correct, you should see a graph that looks something like this:
+Qwen3-0.6B has 28 decoder layers. These pictures show the instructors' baseline,
+first its current in the [web viewer](https://waveforms.aisb.dev/?capture=reference):
 ![trace](resources/captured_trace.png)
 
-and your perfetto view should look like this:
+and then its forward pass in Perfetto:
 ![perfetto](resources/perfetto.png)
 
-Here, you can see the power draw on the GPU vary when different parts of a model's 
-layers are being processed. Count the layers, and check the baseline to see if you were able
-to figure out how many layers the model has!
+Here, the forward pass shows 28 similar peaks about 1.1 ms apart, one at the start of each
+layer. The three taller peaks after them aren't decoder layers: they come from the output
+layer and the loss.
+
+Your merged file should show the same kind of pattern, but its groups have other names:
+`AC current (...)`, `Workload phases` and `GPU decoder layers`. It has no NVIDIA power
+track.
 
 </details>
 
@@ -887,22 +921,29 @@ whether the waveform makes the batch size distinguishable.
 > **Importance**: 1/5
 
 Here are variations you can test to try to extract even more data from the side channel:
-- varying the batch sizes
+- varying `batch_size` and `sequence_length` in `profile_step`, for example 8 × 512, 16 × 512
+  and 16 × 256 (the step has to fit into the 0.42 s recording; 8 × 512 took us about 0.12 s).
+  In Perfetto, compute tokens per second from the durations of the `Step ...` phases, and look up
+  the `Input Dims` of `aten::scaled_dot_product_attention`. Which of the two tells 8 × 512 from 16 × 256?
 - varying the input data (all 0s vs all 1s, etc)
-- varying the attention algorithms (SDPA vs flashattention vs GQA and so on) 
+- varying the attention implementation: on the server, the model call uses PyTorch's memory-efficient
+  attention, `attention_mask={"full_attention": None}` in the call gives FlashAttention (a faster kernel
+  for the same computation), and `attn_implementation="eager"` in `load_model` gives separate matrix
+  products ([our recordings of all three](https://waveforms.aisb.dev/attention-comparison))
 
 ## Summary
 
 - The measurement location and power-delivery circuit determine which activity
   reaches the probe.
-- Power usage waveform structure can reveal workload information. You can infer number of layers,
-  batch size, algorithms, etc from this.
+- Power usage waveform structure can reveal workload information. You can infer the number of
+  layers. A step takes longer the more tokens it processes, but its length alone doesn't give
+  away the batch size.
 
 Further reading:
-- https://arxiv.org/pdf/2609.00309
-- https://zihaozhan.github.io/files/2022highspeed.pdf
-- https://ieeexplore.ieee.org/stamp/stamp.jsp?tp=&arnumber=9519447
-- https://ieeexplore.ieee.org/stamp/stamp.jsp?tp=&arnumber=9833773
-- https://ieeexplore.ieee.org/stamp/stamp.jsp?tp=&arnumber=9152769
-- https://www.cse.wustl.edu/~roger/566S.s21/09065580.pdf
+- [Workload Identification with Physical Side Channels for AI Governance](https://arxiv.org/pdf/2609.00309) (Gargiulo and Kulp, 2026): tells training from inference by the power draw of one H200, measured with a Rogowski probe as in this section
+- [A High-Speed, Long-Distance and Wall-Penetrating Covert Channel Based on EM Emanations from DRAM Clock](https://zihaozhan.github.io/files/2022highspeed.pdf) (Zhan et al., 2022)
+- [When LoRa Meets EMR: Electromagnetic Covert Channels Can Be Super Resilient](https://www.cs.cityu.edu.hk/~jhuan9/papers/emlora21sp.pdf) (Shen et al., 2021)
+- [Graphics Peeping Unit: Exploiting EM Side-Channel Information of GPUs to Eavesdrop on Your Neighbors](https://par.nsf.gov/servlets/purl/10357428) (Zhan et al., 2022)
+- [Leveraging EM Side-Channel Information to Detect Rowhammer Attacks](https://ieeexplore.ieee.org/stamp/stamp.jsp?tp=&arnumber=9152769) (Zhang et al., 2020)
+- [A New Side-Channel Vulnerability on Modern Computers by Exploiting Electromagnetic Emanations from the Power Management Unit](https://www.cse.wustl.edu/~roger/566S.s21/09065580.pdf) (Sehatbakhsh et al., 2020)
 """

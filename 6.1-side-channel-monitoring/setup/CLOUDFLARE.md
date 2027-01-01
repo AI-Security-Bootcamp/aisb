@@ -1,5 +1,8 @@
 # Backup SSH access through Cloudflare
 
+This page was written for two earlier servers, `amodo-gigabyte-3` and `amodo-gigabyte-5`, which
+are no longer used. To connect to the current one, see [SSH Configuration](../README.md#ssh-configuration).
+
 | Public hostname | Instrument host | Probe |
 | --- | --- | --- |
 | `gpu3.aisb.dev` | `amodo-gigabyte-3` | RCP120XS, 50 mV/A |
@@ -41,8 +44,8 @@ ssh YOUR_USER@gpu5.aisb.dev
 Accounts `participant-1` through `participant-20` are provisioned on both hosts,
 each with its own home and Slurm identity. Replace `YOUR_USER` with your assigned
 account. The existing instructor account is `tenant`, with administrative sudo
-access. See the [complete participant SSH configuration](../README.md#configure-ssh-once)
-for key selection and both connection routes. Ordinary `scp`,
+access. See the [complete participant SSH configuration](../README.md#ssh-configuration)
+for key selection. Ordinary `scp`,
 `rsync` over SSH, and VS Code Remote SSH use the same SSH configuration.
 
 Keep these connections running to access both waveform viewers:

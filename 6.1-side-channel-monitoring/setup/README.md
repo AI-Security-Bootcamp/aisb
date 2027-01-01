@@ -1,5 +1,8 @@
 # Instrument-host setup and validation
 
+This page was written for two earlier servers, `amodo-gigabyte-3` and `amodo-gigabyte-5`, which
+are no longer used. To connect to the current one, see [SSH Configuration](../README.md#ssh-configuration).
+
 This operator setup supports the section's observable engineering outcomes:
 submit an exclusive GPU/scope job, obtain unclipped ADC samples, retain the actual
 probe scale, and associate activity with CUDA execution. It is provided
@@ -78,7 +81,7 @@ restricted to their assigned users. No participant has sudo access.
 Provisioning records are at `/var/lib/aisb/participants-20261009.json` on each
 host; the source template is `/opt/aisb/participant-template-20261009`.
 See the [participant SSH instructions](../README.md#connecting-to-the-gpu-servers)
-for Funnel and Cloudflare connection examples.
+for the Funnel connection.
 
 Validation on October 9 authenticated all 40 logins through public Funnel and
 completed one Slurm job per login (`COMPLETED`, exit `0:0`). Each job checked its

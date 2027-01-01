@@ -8,14 +8,14 @@ measurement hardware and an idle capture.
 | Area | Prerequisites coming in | Learning outcomes |
 | --- | --- | --- |
 | Engineering | Create a PyTorch tensor with a specified shape and device; write a forward/loss/backward/optimizer step | Submit a standalone script to Slurm and inspect its logs/results; place acquisition boundaries around completed CUDA work; export a CPU/CUDA timeline; retain the metadata needed to combine independent recordings |
-| ML | Explain what a batch, forward pass, backward pass, and parameter update represent | Identify these phases in a trace; distinguish batch-size and sequence-length effects on throughput and kernel shapes |
+| ML | Explain what a batch, forward pass, backward pass, and parameter update represent | Identify these phases in a trace; optionally (6.1.6), distinguish batch-size and sequence-length effects on throughput and kernel shapes |
 | Security | - | Test whether an observer of supply-current variation can infer model depth or workload shape; separate evidence from alternative explanations |
 | Theory | - | Convert ADC counts to nominal current; explain bandwidth, sampling, RMS, and timing uncertainty; explain why a current probe cannot reveal total DC power in this setup |
 
 ## Background
 
-- https://www.ti.com/lit/ta/ssztdb4/ssztdb4.pdf
-- https://www.tek.com/en/documents/primer/oscilloscope-basics
+- Texas Instruments, [Data centers evolve to meet AI's massive power needs](https://www.ti.com/lit/ta/ssztdb4/ssztdb4.pdf)
+- Tektronix, [Oscilloscope Basics](https://www.tek.com/en/documents/primer/oscilloscope-basics)
 - [slurm basics - `sbatch`](https://slurm.schedmd.com/sbatch.html)
 - PyTorch [Optimization Loop](https://docs.pytorch.org/tutorials/beginner/basics/optimization_tutorial.html#optimization-loop)
 
@@ -66,6 +66,26 @@ connection fails, use these lines under `Host aisb-gpu` instead, after
     ProxyCommand openssl s_client -quiet -connect %h:443 -servername %h -verify_return_error
 ```
 
+With macOS's `openssl`, these lines don't check the server's certificate. So ask
+your instructor for the fingerprint of the server's SSH host key, and compare it
+with the one that `ssh` shows at the first connection.
+
+</details>
+
+<details>
+<summary>On Windows</summary>
+
+Windows has no `openssl`. Install [Git for Windows](https://gitforwindows.org/)
+and use its copy: replace the last line of the configuration with
+
+```sshconfig
+    ProxyCommand "C:\Program Files\Git\usr\bin\openssl.exe" s_client -quiet -connect %h:443 -servername %h -verify_hostname %h -verify_return_error
+```
+
+Keep the full path for Git Bash too: `openssl` alone is a native Windows build
+there, and with those the connection stalls or hangs. If this line fails as
+well, connect from WSL, where the configuration above works unchanged.
+
 </details>
 
 ### Connect through Tailscale Funnel
@@ -115,3 +135,20 @@ select the `.aisb.zip`, and click **Load bundle**. The waveform view can then
 show min/max envelopes, RMS, or individual samples. Allow approximately 5 GB
 of free disk space per import. The shared public viewer already has these
 recordings; local import keeps your downloaded data on your own machine.
+
+To use a bundle in the exercises without the server, unpack it and save this as `scope.json`
+next to `channel-a-adc.npy` (it fits both bundles):
+
+```json
+{"status": "completed", "overflow_mask": 0, "raw_file": "channel-a-adc.npy",
+ "samples": 1050000000, "interval_s": 4e-10,
+ "range_v": 10, "adc_max": 32767, "sensitivity_mV_per_A": 50}
+```
+
+`read_capture` and `plot_overview` then work on that folder. Like the tests of 6.1.1 and 6.1.2,
+they need Linux or macOS and the [main requirements](../requirements.txt), but no GPU.
+
+6.1.2 and 6.1.4 also run without the server, on Linux with an NVIDIA GPU with 10 GB: load
+`"Qwen/Qwen3-0.6B"` without `local_files_only=True`, and use a batch of 2 instead of 8. In 6.1.4,
+create the folder with `run.mkdir(parents=True)` and put `contextlib.nullcontext()` in place of
+`Scope(...)`. For 6.1.5, skip `merge.py` and use the recording with layer labels that 6.1.4 links.

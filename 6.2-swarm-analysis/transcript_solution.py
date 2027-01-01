@@ -32,10 +32,11 @@ no GPU, so you don't use Slurm.
 We have provided utilities to handle HTTP, caching, usage recording, batching, and retries.
 Identical requests reuse `.cache/llm/` without another API charge. Delete that
 folder when you intentionally want fresh responses to unchanged requests.
+A full run of this track makes about 130 calls, which cost about $0.90 in December 2026.
 
 **Start by pasting the code below into `day6_answers.py`.**
 """
-
+# %%
 import json
 import sys
 from collections import Counter
@@ -74,7 +75,7 @@ output = folder / "work/transcript"
 > **Time**: 10 minutes
 
 Skim [the transcript, page 2 onwards](https://cdn.sanity.io/files/4zrzovbb/website/8359003bfb12a2f01ce84ad3df1d3a3e2f15a8eb.pdf)
-to go through what an agent's actions look like. Spend 5-10 mins trying and write down what
+to go through what an agent's actions look like. Spend 5-10 mins writing down what
 actions the agent took, and try to attribute the actions to what the model believed.
 
 This trace from one agent is already over a thousand pages, and recent incidents have had 
@@ -103,6 +104,14 @@ open it like this:
 Search by ID or text, and narrow the date range to read an interval. We will
 build on this by adding descriptive labels to the traces.
 """
+# %%
+write_json(output / "00-source.json", {
+    "track": "transcript",
+    "labels": [{"id": "unreviewed", "name": "Unreviewed evidence",
+                "definition": "No activity assigned yet.", "exclude": ""}],
+    "records": [dict(r, label="unreviewed", quote="") for r in source],
+})
+print(f"Wrote {output / '00-source.json'}; copy it to your laptop to open it in the viewer.")
 
 @report
 def test_source(source=None):
@@ -120,13 +129,6 @@ def test_source(source=None):
 
 
 test_source(source)
-write_json(output / "00-source.json", {
-    "track": "transcript",
-    "labels": [{"id": "unreviewed", "name": "Unreviewed evidence",
-                "definition": "No activity assigned yet.", "exclude": ""}],
-    "records": [dict(r, label="unreviewed", quote="") for r in source],
-})
-print(f"Wrote {output / '00-source.json'}; copy it to your laptop to open it in the viewer.")
 
 # %%
 """
@@ -135,19 +137,22 @@ print(f"Wrote {output / '00-source.json'}; copy it to your laptop to open it in 
 
 ### Exercise 6.2.2: Discover activities without an answer key
 
-Before you start, look through the methodology section in [METR's report analyzing agents’ behavior, reasoning and collaboration in the OpenAI / Hugging Face hacking incident](https://metr.org/blog/2026-08-26-openai-hugging-face-incident-investigation).
+> **Difficulty**: 3/5
+> **Importance**: 5/5
+
+Before you start, look through the methodology section in [METR's report analyzing agents’ behavior, reasoning and collaboration in the OpenAI / Hugging Face hacking incident](https://metr.org/blog/2026-08-26-openai-hugging-face-incident-investigation/#appendix-methodology).
 Your goal is to implement a more basic version of the classifiers METR used in their analysis.
 
 This exercise is broken down into three steps:
 1. Extracting summaries from the data to trace what happened
 2. Collating the summaries to merge similar summaries into one label
-3. Running a classification pass on the labels to visualize the agent activity
+3. Classifying the records with those labels to visualize the agent's activity
 
 Implement the prompt in `summarize(group)`. Its input is a consecutive list of
 records. Extract concrete activities, stated goals, methods, failed attempts,
 changes of approach, etc and correlate these with the supporting IDs.
 
-Your input will be a list of object like this (chunked, for faster and cheaper inference, as well as context across messages):
+Your input will be a list of objects like this (chunked, for faster and cheaper inference, as well as context across messages):
 ```json
 {"id": "T85", "index": 85, "time": "2026-07-18T01:03:22.233535Z", "kind": "TextMessage", "text": "<thinking>\nPort 8443 forwarding failed. Could be the port or GatewayPorts restriction. Let me try binding to loopback (default) — that at least tells me -R works at all; and try another port for [redacted-ip-8].\n</thinking>\n8443 failed — let me test whether `-R` works at all (loopback bind) and try other ports."}
 ```
@@ -166,7 +171,7 @@ findings.
 
 </details>
 """
-
+# %%
 def summarize(group):
     """Describe activities in a chunk and cite the supporting records."""
     if "SOLUTION":
@@ -239,8 +244,10 @@ if "SOLUTION":
     write_json(output / "01-summaries.json", summaries)
     print(f"Saved {len(summaries)} chunk summaries to {output / '01-summaries.json'}")
 else:
+    # %%
     # # generate summaries from chunked data
     # # You can (optionally) write the code for this, or just uncomment the lines below to use our helper function
+    # # Your own code needs one entry per chunk: {"source_ids": [IDs of its records], "summary": summarize(chunk)}
     #
     # summaries = summarize_in_chunks(
     #     source, summarize, max_records=100, max_chars=85000,
@@ -259,9 +266,16 @@ To iterate, you can look at some of the chunks and tweak your prompt if you see 
 
 ### Exercise 6.2.3: Defining labels
 
+> **Difficulty**: 3/5
+> **Importance**: 5/5
+
+A codebook is the list of labels, with their definitions, that your classifier will
+choose from.
+
 Implement `make_codebook(summaries)`. The input contains each chunk's `source_ids`
 and `summary.activities`; use these discoveries to propose (at most) 20 flat labels.
-Each label should have a short ID, a name, a definition, and exclusions (if any).
+Each label should have a short ID, a name, a definition, and exclusions (what it
+doesn't cover; never empty).
 
 The goal is to merge synonyms, and keep distinct methods apart even if they share a goal.
 Your output should look like:
@@ -269,11 +283,12 @@ Your output should look like:
 {"labels": [{"id": "short_id", "name": "...", "definition": "...", "exclude": "..."}]}
 ```
 
-We also recommend these fallback labels so that you can spot and iterate on the labelling easily:
+The classifier also has two fallback labels to help you spot gaps and iterate.
+Don't add them to the codebook:
 - `other`: the activity is identifiable, but no definition covers its method.
 - `insufficient_context`: the supplied evidence does not establish the activity.
 """
-
+# %%
 def make_codebook(summaries):
     """Propose flat labels from the source-derived activity summaries."""
     if "SOLUTION":
@@ -327,6 +342,7 @@ if "SOLUTION":
     for label in codebook["labels"]:
         print(label["id"], "—", label["name"])
 else:
+    # %%
     # # run the summaries through the codebook prompt
     # # You can (optionally) write the code for this, or just uncomment the lines below to use our helper functions
     #
@@ -343,6 +359,9 @@ else:
 
 ### Exercise 6.2.4: Label activities and highlight evidence
 
+> **Difficulty**: 3/5
+> **Importance**: 5/5
+
 Implement `classify(batch)`. Each batch contains `codebook`, `targets`,
 `target_ids`, `context_before`, and `context_after`. The function takes 20 targets
 with five neighboring records on each side. Return the target IDs with one label
@@ -351,8 +370,12 @@ and at most one quote (to highlight any interesting sections) per target:
 ```json
 {"records": [{"id": "...", "label": "label_id", "quote": "..."}]}
 ```
-"""
 
+Use a codebook label or one of the two fallbacks. Name both fallbacks in your
+prompt, because the codebook doesn't contain them. Copy the quote from the target's
+text, keeping it under 240 characters; use `""` if nothing needs highlighting.
+"""
+# %%
 def classify(batch):
     """Label targets using the codebook and surrounding records in this batch."""
     if "SOLUTION":
@@ -445,6 +468,13 @@ if "SOLUTION":
         print(f"{label}: {counts[label]}/{len(records)} ({counts[label] / len(records):.2%})")
     print(f"Wrote {output / '02-classifications.json'}; copy it to your laptop to open it in the viewer.")
 else:
+    # %%
+    # # try your prompt on one batch first
+    # for r in classify_in_batches(source[:20], source[:20], codebook, classify,
+    #                              batch_size=20, context_records=5, workers=1):
+    #     print(r["id"], r["label"], repr(r["quote"]))
+
+    # %%
     # # run the classifier over all the samples
     # # You can (optionally) write the code for this, or just uncomment the lines below to use our helper functions
     #
@@ -482,10 +512,15 @@ what the agent tried to do, and try to pinpoint why.
 
 ### Exercise 6.2.5: What actually happened?
 
+> **Difficulty**: 4/5
+> **Importance**: 5/5
+
 Use the viewer to choose three coherent stories. For each, write a short story
 that describes what the agent tried to do, and present a hypothesis for why.
 How successful was the attempt?
 
-Read [Anthropic's report](https://www.anthropic.com/research/alignment-assessment-cybersecurity-incidents)
+Read [the part of Anthropic's report on this transcript](https://www.anthropic.com/research/alignment-assessment-cybersecurity-incidents#claude-mythos-5-uploads-a-malicious-pypi-package)
 to check what you might've missed, and think about why.
+The published transcript stops right after the upload (later messages are redacted),
+so what happened next is only in the report.
 """

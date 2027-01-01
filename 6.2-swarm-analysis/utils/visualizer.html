@@ -54,14 +54,14 @@
     <label>Analysis JSON <input id="file" type="file" accept=".json,application/json"></label>
     <label>Activity <select id="activity"><option value="">All activities</option></select></label>
     <label>Search records <input id="search" type="search" placeholder="Text, record ID, page, or actor"></label>
-    <label>From (UTC) <input id="from" type="date"></label>
-    <label>To (UTC) <input id="to" type="date"></label>
+    <label>From (UTC) <input id="from" type="datetime-local"></label>
+    <label>To (UTC) <input id="to" type="datetime-local"></label>
     <label>Time <select id="time-mode"><option value="dated">Dated records</option><option value="undated">Undated records</option></select></label>
     <button id="reset" type="button">Reset filters</button>
   </div>
   <p id="error" role="alert"></p>
   <p id="status" role="status" class="muted">Choose 00-source.json or 02-classifications.json from work/transcript/ or work/wiki/ in the section folder.</p>
-  <p class="muted">Bars join consecutive records with the same label, up to five minutes apart. They show observations, not continuous work or verified success. Narrow the dates to separate dense intervals. Timestamps without a timezone are plotted as UTC.</p>
+  <p class="muted">Bars join consecutive records with the same label, up to five minutes apart. They show observations, not continuous work or verified success. Narrow the dates (each needs a time) to separate dense intervals. Timestamps without a timezone are plotted as UTC.</p>
   <div id="timeline" aria-label="Activity timeline"></div>
 
   <section class="panel" aria-label="Source records">
@@ -177,8 +177,8 @@
       const query = byId("search").value.trim().toLowerCase();
       const activity = byId("activity").value;
       const undated = byId("time-mode").value === "undated";
-      const from = byId("from").value ? Date.parse(byId("from").value) : -Infinity;
-      const to = byId("to").value ? Date.parse(byId("to").value) + 86400000 : Infinity;
+      const from = byId("from").value ? Date.parse(byId("from").value + "Z") : -Infinity;
+      const to = byId("to").value ? Date.parse(byId("to").value + "Z") + 60000 : Infinity;
       for (const id of ["from", "to"]) byId(id).disabled = undated;
       visible = observations.filter(item => {
         const inTime = undated ? !Number.isFinite(item.time) : item.time >= from && item.time < to;

@@ -4,7 +4,8 @@ Requires numpy and /opt/picoscope/lib/libpsospa.so (the installed PicoSDK driver
 Probe scale comes from /etc/aisb/probe.json: RCP120XS 50 mV/A or RCP60XS 100 mV/A.
 Both probes are AC only; the measured conductor is unconfirmed.
 This is current, not total GPU DC power. No raw samples are averaged or discarded.
-Edit the settings below and run `python capture_scope.py` for an idle recording.
+For an idle recording, edit the settings below and submit this file with `sbatch`,
+like section1_execute.py. On the shared server, a direct run makes other pairs' captures fail.
 Use `with scope:` around the workload, synchronizing CUDA before leaving the block.
 Entering starts acquisition; normal exit downloads it; every exit closes the device.
 420 ms at 0.4 ns takes 2.1 GB. Longer work needs a larger native sample interval.
@@ -21,7 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
-OUTPUT = Path("/tmp/idle")
+OUTPUT = Path.home() / "idle"
 DURATION_S = 0.42
 INTERVAL_NS = 0.4
 RANGE_V = 10

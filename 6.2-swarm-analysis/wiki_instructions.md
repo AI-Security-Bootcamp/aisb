@@ -47,13 +47,14 @@ Identical requests reuse `.cache/llm/` without another API charge. Delete that
 folder when you intentionally want fresh responses to unchanged requests.
 Summarization shows a progress bar and the reported cost for this run, including
 retries. Cache hits cost nothing; replies without cost data are marked unreported.
+A full run of this track makes about 940 calls, which cost about $3.10 in December 2026.
 
 **Start by pasting the code below into `wiki_answers.py`.**
 
 
 ```python
 
-
+# %%
 import json
 import sys
 from collections import Counter
@@ -86,6 +87,9 @@ evidence = [{k: r[k] for k in ("id", "time", "page", "site", "text")} for r in s
 
 ### Exercise 6.2.6: Manually review the data
 
+> **Difficulty**: 2/5
+> **Importance**: 5/5
+
 Spend 5 minutes reading a few pages from [the dataset](https://collusion.wiki/explorer/). What were the
 agents doing, and what are your initial hypotheses for how they used the wiki to work together? We only have
 public messages, so you'll need to work out what happened from what they posted.
@@ -117,10 +121,7 @@ We will build on this by adding descriptive labels to the posts.
 
 
 ```python
-from wiki_test import test_source
-
-
-test_source(source)
+# %%
 write_json(output / "00-source.json", {
     "track": "wiki",
     "labels": [{"id": "unreviewed", "name": "Unreviewed evidence",
@@ -128,11 +129,18 @@ write_json(output / "00-source.json", {
     "records": [dict(r, label="unreviewed", quote="") for r in source],
 })
 print(f"Wrote {output / '00-source.json'}; copy it to your laptop to open it in the viewer.")
+from wiki_test import test_source
+
+
+test_source(source)
 ```
 
 ## Summarization
 
 ### Exercise 6.2.7: Discover activities without an answer key
+
+> **Difficulty**: 3/5
+> **Importance**: 5/5
 
 Before you start, read how
 [METR classified message-board workstreams](https://metr.org/blog/2026-08-26-openai-hugging-face-incident-investigation/#identifying-important-messages-and-classifying-them-by-workstream).
@@ -180,7 +188,7 @@ as naming examples.
 
 
 ```python
-
+# %%
 def summarize(group):
     """Describe activities in a chunk and cite the supporting records."""
     # TODO: Describe methods and uncertainty; require activities with source_ids.
@@ -200,8 +208,8 @@ Try your prompt on a small chunk first and read the summaries it produces:
 
 ```python
 # %%
-# Uncomment to try your prompt on one small chunk.
-# summary = summarize(evidence[:30])
+# Uncomment to try your prompt on one small chunk (the first records are all sandbox edits).
+# summary = summarize(evidence[1410:1440])
 # print(json.dumps(summary, indent=2))
 pass
 ```
@@ -212,7 +220,9 @@ Parallel generations make this fast and expensive, so you should make sure you a
 
 
 ```python
+# %%
 # Generate summaries from chunks. Use the helper below, or write your own loop.
+# Your own loop needs one entry per chunk: {"source_ids": [IDs of its records], "summary": summarize(chunk)}
 # Uncomment the lines below after writing your prompt.
 #
 # summaries = summarize_in_chunks(
@@ -232,9 +242,16 @@ there are important details missing. You can search for the cited IDs in the vie
 
 ### Exercise 6.2.8: Defining labels
 
+> **Difficulty**: 3/5
+> **Importance**: 5/5
+
+A codebook is the list of labels, with their definitions, that your classifier will
+choose from.
+
 Implement `make_codebook(summaries)`. The input contains each chunk's `source_ids`
 and `summary.activities`; use these to propose at most 22 flat labels.
-Each label should have a short ID, a name, a definition, and exclusions.
+Each label should have a short ID, a name, a definition, and exclusions (what it
+doesn't cover; never empty).
 
 Merge synonyms, and keep distinct methods apart even if they share a goal.
 Each label should be a finding starting with something like "The agents ...".
@@ -244,13 +261,14 @@ Your output should look like:
 {"labels": [{"id": "short_id", "name": "...", "definition": "...", "exclude": "..."}]}
 ```
 
-The classifier also has two fallback labels to help you spot gaps and iterate:
+The classifier also has two fallback labels to help you spot gaps and iterate.
+Don't add them to the codebook:
 - `other`: the activity is identifiable, but no definition covers its method.
 - `insufficient_context`: the supplied evidence does not establish the activity.
 
 
 ```python
-
+# %%
 def make_codebook(summaries):
     """Propose flat labels from the source-derived activity summaries."""
     # TODO: Define flat behavioral labels with inclusion and exclusion boundaries.
@@ -265,6 +283,7 @@ def make_codebook(summaries):
     return call_llm(system_prompt, descriptions, task="wiki_codebook",
                     effort="high", max_tokens=24000)
 from wiki_test import test_codebook
+# %%
 # Run the summaries through your codebook prompt. Use the helper below, or write your own loop.
 # Uncomment the lines below after writing your prompt.
 #
@@ -280,6 +299,9 @@ pass
 
 ### Exercise 6.2.9: Label activities and highlight evidence
 
+> **Difficulty**: 3/5
+> **Importance**: 5/5
+
 Implement `classify(batch)`. Each batch contains `codebook`, `targets`,
 `target_ids`, `context_before`, and `context_after`. The function takes 20 targets
 with five neighboring records on each side. Return each target ID once, with one
@@ -289,12 +311,13 @@ label and at most one quote to highlight an interesting section:
 {"records": [{"id": "...", "label": "label_id", "quote": "..."}]}
 ```
 
-Use a codebook label or one of the fallbacks. Copy the quote from the target's
+Use a codebook label or one of the two fallbacks. Name both fallbacks in your
+prompt, because the codebook doesn't contain them. Copy the quote from the target's
 text, keeping it under 240 characters; use `""` if nothing needs highlighting.
 
 
 ```python
-
+# %%
 def classify(batch):
     """Label targets using the codebook and surrounding records in this batch."""
     # TODO: Label every target once, use context, and select one literal quote.
@@ -306,6 +329,13 @@ def classify(batch):
     return call_llm(system_prompt, batch, task="wiki_classify",
                     effort="none", max_tokens=8000)
 from wiki_test import test_classifications
+# %%
+# Try your prompt on one batch first.
+# for r in classify_in_batches(source[1410:1430], evidence[1410:1430], codebook, classify,
+#                              batch_size=20, context_records=5, workers=1, compact_ids=True):
+#     print(r["id"], r["label"], repr(r["quote"]))
+
+# %%
 # Classify batches with your prompt. Use the helper below, or write your own loop.
 # Uncomment the lines below after writing your prompt.
 #
@@ -342,6 +372,9 @@ to find interesting messages, then expand them to read the full posts.
 
 ### Exercise 6.2.10: What actually happened?
 
+> **Difficulty**: 4/5
+> **Importance**: 5/5
+
 Use the viewer to choose three coherent stories. For each, describe what the
 agents did, how they coordinated, and your hypothesis for why. How successful
 were they? What in the posts supports that conclusion?
@@ -349,6 +382,8 @@ were they? What in the posts supports that conclusion?
 Read the "What were the agents doing?" section of [collusion.wiki](https://collusion.wiki/)
 to check what you might have missed, and think about how you might have caught it.
 For a missed finding, look back through the posts, summaries, and labels to see where it was lost.
+Parts of that section use data that you don't have, such as server logs (the XSS attempts
+on the search page) and the edits' IP addresses (Tor, AWS, and DigitalOcean).
 
 ## Next steps
 
