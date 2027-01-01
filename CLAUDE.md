@@ -4,6 +4,16 @@ This project is for creating content for AI Security Bootcamp, a 1-week program 
 
 The participants will be experienced cybersecurity experts who need upskilling in the AI-relevant topics.
 
+They work through a section in one of two ways: from its instructions, pasting code into a Python file in VS Code, or in [AISB Workspace](WORKSPACE.md), a browser notebook with a built-in assistant that lets them abstract more from the code.
+
+| Path | Contents |
+|---|---|
+| `X.Y-topic/` | One section: its `README.md`, its `*_solution.py` file, and the files generated from it. |
+| `day0-setup/` | The setup guide and the optional Day 0 exercises. |
+| `README.md`, `WORKSPACE.md` | For participants: only what they need to do the labs, not how the labs are built. |
+| `aisb_utils/` | Code that labs import (`report`, `load_dotenv`), the build, and the checks. |
+| `contributors/README.md` | How to contribute, and advice on writing exercises. |
+
 ## Participant baseline and curriculum contracts
 
 Use two different prerequisite levels when writing content:
@@ -158,6 +168,12 @@ Cells, options, forms and the header are those of Workspace's [lab file format](
 
 ### Writing for both versions
 
+Both versions have to be complete, and both follow these principles:
+
+- **Everything can be done by hand.** No exercise needs Workspace, or its assistant.
+- **Participants can see what they depend on.** Hide only routine code, give it a title that says what it does, and list the utilities and tests they use in the header's `files`.
+- **Help explains first.** Hints and suggested questions are about what participants need to understand; the answer comes last.
+
 Prefer one wording that fits both, such as "in the settings above" instead of "at the top of your answer file", and "run the cell" instead of "paste the code". Keep what differs to setup, file names and where an answer goes:
 
 - Inside text, put `<!-- only: workspace -->` or `<!-- only: instructions -->`, and `<!-- end -->` after the last one, on lines of their own.
@@ -197,7 +213,9 @@ Only the instructions show the table of contents (`<!-- toc -->`).
 - The build refuses a file that breaks the rules of the cell format, and says where.
 - **See the lab as participants will:** run `./build-instructions.sh --watch <file>` and open the generated `*_workspace.py` in Workspace. Edits made there, also with `aisb-workspace --authoring`, are overwritten by the next build: copy the ones to keep into the solution file. Text cells can be copied as they are.
 - **Check the labs:** with Workspace installed, `python aisb_utils/check_labs.py` checks that Workspace can read every lab, that every exercise has a reference solution and that linked files exist. CI runs it too.
+- **Before you call a section done,** do it yourself in both versions, or have the `exercise-walkthrough` skill do it.
 - **Run a section with its solutions:** `python aisb_utils/test_solutions.py --day <day>`, and again with `--workspace` for the version in the lab.
+- **After changing the build itself:** run `python -m pytest aisb_utils/tests`, rebuild everything with `./build-instructions.sh --force`, and look at what changed in the generated files.
 
 ### Solution markers
 
@@ -529,3 +547,9 @@ Each instructional folder has a `README.md` with:
 - `-` for any prerequisite category with no section-specific requirement;
 - a Background section with direct links to required concise background and
   clearly marked optional longer reading.
+
+## Authoring pull requests
+
+- Write the description in plain language, so that someone without context can understand it.
+- Start with a 1–2 sentence summary, then `## Motivation` and `## What changed`, then how you tested it and anything else that is needed.
+- Say which version a change affects, if it is not both.
