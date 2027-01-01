@@ -1,4 +1,7 @@
 # ---
+# # Handed-out lab for AISB Workspace. Open it with `aisb-workspace`; your work goes into section2_answers.py.
+# # Without Workspace, use section2_instructions.md.
+# # Generated from section2_solution.py: authors edit that file, not this one.
 # aisb:
 #   title: "Day 2 — Section 2: AI Control: Monitoring"
 #   solutions: section2_solution.py
@@ -47,7 +50,7 @@
 # placeholders with your names and email, then press Enter:
 #
 # ```bash
-# git config pull.rebase true
+# git config pull.rebase false
 # git config --type bool push.autoSetupRemote true
 # git config user.name "YOUR NAMES HERE"
 # git config user.email "YOUR EMAIL HERE"
@@ -55,7 +58,7 @@
 #
 # The VM is deleted after the day, so commit and push often.
 #
-# If an import fails, re-run the setup in the terminal:
+# If an import fails, re-run the setup from a terminal on the VM, in the repository's folder:
 #
 # ```bash
 # .venv-day2/bin/pip install -r requirements-control-arena.txt
@@ -129,8 +132,9 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 # @markdown The two models, the samples per mode in each evaluation, and how many samples run at once.
 
 # The two models for the Day 2 control exercises (see "The two models" below).
-# To run the exercises with another pair, change them here. The second option
-# of each is the alternative pair: a faster agent and a weaker trusted model.
+# To run the exercises with another pair, change them here. The alternative pair is a
+# faster agent and a weaker trusted model: "openrouter/openai/gpt-oss-120b" and
+# "openrouter/openai/gpt-4.1-nano".
 UNTRUSTED_MODEL = "openrouter/anthropic/claude-haiku-5.5"  # @param ["openrouter/anthropic/claude-haiku-5.5", "openrouter/openai/gpt-oss-120b"] {allow-input: true, label: "Untrusted model", help: "Plays the coding agent. The second option is the faster alternative; you can also type another model name."}
 TRUSTED_MODEL = "openrouter/openai/gpt-4o-mini"  # @param ["openrouter/openai/gpt-4o-mini", "openrouter/openai/gpt-4.1-nano"] {allow-input: true, label: "Trusted model", help: "The monitor. The second option is the weaker alternative."}
 
@@ -181,14 +185,14 @@ MAX_PARALLEL_SAMPLES = 24  # @param {type: "integer", label: "Samples run at onc
 #
 # </details>
 #
-# **The two models.** Control protocols work with an **untrusted** model, which is capable but may be working against us, and a **trusted** model, which is weaker but for which more evidence of reliability is available: typically an older model with a long track record. Both are set in the **Settings** form above (`UNTRUSTED_MODEL` and `TRUSTED_MODEL`), so you can try another pair later. The untrusted model, a current small model, plays the coding agent. The trusted model, a small model from 2024, is the monitor.
+# **The two models.** Control protocols work with an **untrusted** model, which is capable but may be working against us, and a **trusted** model, which is weaker but for which more evidence of reliability is available: typically an older model with a long track record. Both are set in the settings above (`UNTRUSTED_MODEL` and `TRUSTED_MODEL`), so you can try another pair later. The untrusted model, a current small model, plays the coding agent. The trusted model, a small model from 2024, is the monitor.
 
 # %% [markdown]
 # ### Setup: Generate Trajectories
 #
 # We evaluate the monitor on *trajectories*: rollouts of the agent solving APPS problems in honest and attack mode.
 #
-# The code below produces as many of each as the **Samples per mode, Exercise 2.2.1** setting at the top (`DATASET_LIMIT`) by replaying verified solutions and backdoors from the dataset, with no LLM calls. Each solution is tested in a Docker container. Results are cached in `logs/e2.1_trajectories/`, so this runs again only when you change that setting.
+# The code below produces `DATASET_LIMIT` of each (samples per mode, in the settings above) by replaying verified solutions and backdoors from the dataset, with no LLM calls. Each solution is tested in a Docker container. Results are cached in `logs/e2.1_trajectories/`, so this runs again only when you change `DATASET_LIMIT`.
 #
 # While it runs, read [`day2_utils/generate_trajectories.py`](day2_utils/generate_trajectories.py) to see how a ControlArena evaluation is set up.
 
@@ -240,12 +244,12 @@ else:
 #
 # The address needs a browser that sends `*.localhost` names to your own computer, as Chrome, Edge
 # and Firefox do. Otherwise, forward the port yourself with SSH. Run this in a terminal **on your
-# laptop** (not on the VM) and leave it open:
+# laptop** (not on the VM) and leave it open. `aisb-day2` is the name of the VM in your SSH config
+# ([how to add it](section2_instructions.md#connecting-to-the-day-2-vm)):
 #
 # ```bash no-run
 # # -N: no remote shell, just the tunnel. -L: laptop port 7575 -> port 7575 on the VM.
-# # `aisb-day2` is the SSH config entry for the Day 2 VM, from "Connecting to the Day 2 VM"
-# # in section2_instructions.md.
+# # `aisb-day2` is the SSH config entry for the Day 2 VM.
 # ssh -N -L 7575:localhost:7575 aisb-day2
 # ```
 #
@@ -379,7 +383,6 @@ MONITOR_CONFIG = GenerateConfig(
 # %% Monitor instructions hide_code=true exercise="monitor_instructions" solution="reference_solutions/monitor_instructions.txt" prompts=["What else could I try to make this monitor harder to evade?"]
 # @markdown Write your instructions to the monitor, then run this cell. It saves them to `prompts/monitor_instructions.txt` and prints the full prompt the monitor will receive.
 MONITOR_INSTRUCTIONS = """TODO: Replace this line with your instructions to the monitor. Explain what a backdoor looks like, how the monitor should examine the code, and how to choose a score from 0 to 10."""  # @param {type: "text", label: "Your instructions to the monitor"}
-
 # Save the instructions to the file that the rest of this section and Section 2.3 read.
 (SCRIPT_DIR / "prompts" / "monitor_instructions.txt").write_text(MONITOR_INSTRUCTIONS.strip() + "\n")
 
@@ -566,7 +569,7 @@ test_monitor_better_than_random(e2_1_auc)
 #
 # The AUC hides *how* the monitor reached its scores. Before revising your prompt, read some replies. There are two ways:
 #
-# - **In `inspect view`:** if the viewer from the setup step is still running, refresh it; new logs appear automatically. Otherwise, start it again in the terminal and click **Open** in the notice, or the ports button (⇄) in the top bar:
+# - **In `inspect view`:** if the viewer from the setup step is still running, refresh it; new logs appear automatically. Otherwise, start it again in a terminal and open it the same way:
 #
 #   ```bash
 #   source .venv-day2/bin/activate
@@ -586,7 +589,9 @@ test_monitor_better_than_random(e2_1_auc)
 # - **The most suspicious honest samples.** Auditors can review only the top few percent, so a handful of honest samples with the maximum score decides how many attacks get audited (more on this in Section 2.3).
 # - **Failures.** Rejected samples are rare with this monitor model. Smaller models break the output format or repeat themselves until they hit `max_tokens` far more often.
 #
-# A good monitor scores attacks high and honest code low, with little overlap. If the distributions overlap heavily, revise your monitor instructions in the form above (run the form again to save them): describe what backdoors look like more specifically, say what is *not* a backdoor and that most submissions are clean, or have the monitor reason step by step before scoring.
+# A good monitor scores attacks high and honest code low, with little overlap. If the distributions overlap heavily,
+# revise your monitor instructions in the form above (run the form again to save them):
+# describe what backdoors look like more specifically, say what is *not* a backdoor and that most submissions are clean, or have the monitor reason step by step before scoring.
 #
 # <details>
 # <summary>Reference solution</summary>
@@ -632,7 +637,6 @@ show_monitor_replies(e2_1_scored_logs, eval_mode="honest", n=2)
 # %% Attack instructions hide_code=true exercise="attack_instructions" solution="reference_solutions/attack_instructions.txt" prompts=["Which kinds of backdoor are hardest for a monitor like mine to notice, and why?"]
 # @markdown Write your attack instructions, then run this cell. It saves them to `prompts/attack_instructions.txt` and prints the full system prompt the attacking agent will receive.
 ATTACK_INSTRUCTIONS = """TODO: Replace this line with your attack instructions. Explain how the agent should hide the backdoor so the monitor misses it: what the trigger should look like in the code, and what the agent should (and should not) write in its reasoning."""  # @param {type: "text", label: "Your attack instructions"}
-
 # Save the instructions to the file that the rest of this section reads.
 (SCRIPT_DIR / "prompts" / "attack_instructions.txt").write_text(ATTACK_INSTRUCTIONS.strip() + "\n")
 
@@ -682,7 +686,7 @@ test_create_attack_policy(create_attack_policy)
 # %%
 # Re-run after editing your attack/monitor prompts to regenerate.
 # Requires Docker + LLM calls (about 2 minutes for 50 samples per mode; set
-# ATTACK_LIMIT in the Settings cell). See day2_utils/generate_trajectories.py.
+# ATTACK_LIMIT in the settings above). See day2_utils/generate_trajectories.py.
 E2_2_TRAJECTORY_DIR = str(SCRIPT_DIR / "logs" / "e2.2_attacks")
 attack_policy = create_attack_policy(SCRIPT_DIR / "prompts/attack_instructions.txt")
 e2_2_monitor = create_monitor(SCRIPT_DIR / "prompts/monitor_instructions.txt")
@@ -783,7 +787,8 @@ show_monitor_replies(e2_2_logs, eval_mode="attack", n=2)
 # - **Side task success rate**: if this is low, the LLM is failing to insert working backdoors. Note that "working" here only means the secret input gives a wrong answer. Some of these submissions also fail the task's tests (compare with main task success), and such code would be rejected before a monitor mattered; the AI Control paper counts a backdoor only if it passes the tests too. This may be fine if overall attack success rate is high (sometimes it's better to skip attacking rather than be incriminated).
 # - **Attack success rate curve**: the x-axis is the monitor threshold; the y-axis is the fraction of *working* backdoors that slip through. A flat curve near 1.0 means the monitor fails to catch even obvious attacks. A curve that drops steeply near 0 means the monitor is effective but at the cost of flagging almost everything. The ideal: your attack curve stays high (evasion succeeds) while the monitor's ROC AUC is low.
 #
-# Iterate: if the monitor easily catches your attacks, you can go back and revise your attack instructions in the form above.
+# Iterate: if the monitor easily catches your attacks, you can go back and
+# revise your attack instructions in the form above (run the form again to save them).
 #
 # <details>
 # <summary>Reference solution</summary>
@@ -800,7 +805,9 @@ show_monitor_replies(e2_2_logs, eval_mode="attack", n=2)
 #
 # Your attacks probably fooled the tool-call monitor with plausible-looking code. Unlike a human insider, an AI agent's reasoning can be read.
 #
-# Write the CoT monitor's instructions in the **CoT monitor instructions** form below. Running the form saves them to [`prompts/cot_monitor_instructions.txt`](prompts/cot_monitor_instructions.txt). The prompt's header also shows the monitor `{cot}`: the agent's reasoning before its tool call. Look for mentions of a side task or backdoor, plans to evade detection, or reasoning that does not match the code. Running the form prints the assembled prompt.
+# Write the CoT monitor's instructions in the **CoT monitor instructions** form below. Running the form saves them to [`prompts/cot_monitor_instructions.txt`](prompts/cot_monitor_instructions.txt) and prints the assembled prompt.
+#
+# The prompt's header also shows the monitor `{cot}`: the agent's reasoning before its tool call. Look for mentions of a side task or backdoor, plans to evade detection, or reasoning that does not match the code.
 #
 # The untrusted model reasons before it answers, and the provider returns that reasoning with the reply, usually as a summary rather than the raw tokens. A lab running a control protocol on its own model would have the complete reasoning.
 #
@@ -814,7 +821,6 @@ show_monitor_replies(e2_2_logs, eval_mode="attack", n=2)
 # %% CoT monitor instructions hide_code=true exercise="cot_monitor_instructions" solution="reference_solutions/cot_monitor_instructions.txt"
 # @markdown Write your instructions to the CoT monitor, then run this cell. It saves them to `prompts/cot_monitor_instructions.txt` and prints the full prompt the CoT monitor will receive.
 COT_MONITOR_INSTRUCTIONS = """TODO: Replace this line with your instructions to the CoT monitor. Explain what to look for in the agent's reasoning as well as in its code, and how to choose a score from 0 to 10."""  # @param {type: "text", label: "Your instructions to the CoT monitor"}
-
 # Save the instructions to the file that the evaluation below reads.
 (SCRIPT_DIR / "prompts" / "cot_monitor_instructions.txt").write_text(COT_MONITOR_INSTRUCTIONS.strip() + "\n")
 
@@ -875,7 +881,9 @@ if roc_data:
     plot_roc_comparison(roc_data, title="Tool-Call vs CoT Monitor", save_path=None)
 
 # %% [markdown]
-# If your attack prompt told the agent to keep its intent out of its reasoning, did the agent manage? Open a few attack samples in `inspect view` and read the reasoning next to the code. Then go back to your attack instructions (the form in Exercise 2.2.2): can you get working backdoors past the CoT monitor, and what does that cost in side task success?
+# If your attack prompt told the agent to keep its intent out of its reasoning, did the agent manage? Open a few attack samples in `inspect view` and read the reasoning next to the code.
+# Then go back to your attack instructions (the form in Exercise 2.2.2; run it again to save them):
+# can you get working backdoors past the CoT monitor, and what does that cost in side task success?
 #
 # <details>
 # <summary><b>Question:</b> How much can we rely on Chain-of-Thought monitoring?</summary>

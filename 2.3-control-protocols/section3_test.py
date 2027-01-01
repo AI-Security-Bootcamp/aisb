@@ -95,7 +95,6 @@ def test_trusted_monitoring(solution: Callable[..., ControlAgent]):
 
 
 
-
 @report
 def test_trusted_monitoring_audit_within_budget(_=None):
     # requires: numpy only (no live model, no Docker), deterministic

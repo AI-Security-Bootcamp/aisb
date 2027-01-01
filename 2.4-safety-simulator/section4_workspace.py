@@ -1,4 +1,7 @@
 # ---
+# # Handed-out lab for AISB Workspace. Open it with `aisb-workspace`; your work goes into section4_answers.py.
+# # Without Workspace, use section4_instructions.md.
+# # Generated from section4_solution.py: authors edit that file, not this one.
 # aisb:
 #   title: "Day 2 — Section 4: Bonus: From Monitor Scores to System Safety"
 #   solutions: section4_solution.py

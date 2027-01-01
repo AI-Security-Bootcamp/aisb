@@ -1,4 +1,7 @@
 # ---
+# # Handed-out lab for AISB Workspace. Open it with `aisb-workspace`; your work goes into section1_answers.py.
+# # Without Workspace, use section1_instructions.md.
+# # Generated from section1_solution.py: authors edit that file, not this one.
 # aisb:
 #   title: "Day 2 — Section 1: Coding Agents: Attack Surface and Affordances"
 #   solutions: section1_solution.py
