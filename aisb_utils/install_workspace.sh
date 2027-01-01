@@ -14,9 +14,9 @@
 #                         Nothing else is needed on the machine. Build one with
 #                         `scripts/build.sh` in the aisb-workspace repository.
 #   AISB_WORKSPACE_REPO   otherwise the repository is cloned and built here.
-#   AISB_WORKSPACE_REF    Default: the aisb-workspace repository on GitHub, at
-#                         `main`. The machine needs read access to the
-#                         repository; Node is downloaded if it is missing.
+#   AISB_WORKSPACE_REF    Default: the public aisb-workspace repository on
+#                         GitHub, at `main`, over HTTPS (no GitHub key needed).
+#                         Node is downloaded if it is missing.
 #
 # The built-in assistant is Claude Code. When an OpenRouter key is available
 # (OPENROUTER_API_KEY, or the repository's .env file), the `aisb-workspace`
@@ -27,7 +27,7 @@ set -euo pipefail
 REPO_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 INSTALL_DIR=${AISB_WORKSPACE_HOME:-$HOME/.local/share/aisb-workspace}
 CONFIG_DIR=$HOME/.config/aisb-workspace
-WORKSPACE_REPO=${AISB_WORKSPACE_REPO:-git@github.com:AI-Security-Bootcamp/aisb-workspace.git}
+WORKSPACE_REPO=${AISB_WORKSPACE_REPO:-https://github.com/AI-Security-Bootcamp/aisb-workspace.git}
 WORKSPACE_REF=${AISB_WORKSPACE_REF:-main}
 # The interface is built with Node. Any version from 20 works; this one is
 # downloaded when the machine has none.
@@ -116,8 +116,11 @@ build_from_source() {
     if [ ! -d "$source/.git" ]; then
         rm -rf "$source"
         git clone -q "$WORKSPACE_REPO" "$source" >&2 ||
-            fail "Could not clone $WORKSPACE_REPO. Does this machine have access to it? Otherwise give a wheel."
+            fail "Could not clone $WORKSPACE_REPO. Can this machine reach GitHub? Otherwise give a wheel."
     fi
+    # A checkout from an earlier install may point elsewhere (the SSH address used while the
+    # repository was private): fetch from the one asked for now.
+    git -C "$source" remote set-url origin "$WORKSPACE_REPO"
     git -C "$source" fetch -q origin "$WORKSPACE_REF" >&2 || fail "Could not fetch $WORKSPACE_REF."
     git -C "$source" checkout -q --detach FETCH_HEAD >&2
     ensure_node
