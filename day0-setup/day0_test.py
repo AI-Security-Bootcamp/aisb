@@ -56,10 +56,10 @@ def test_prerequisites():
             # if result.returncode != 0 or not result.stdout.strip():
             #     return False, "Git user.email not configured"
 
-            # Check if pull.rebase is set to true
+            # Check if pull.rebase is set to false: rebasing a branch that is already pushed breaks the next push
             result = subprocess.run(["git", "config", "pull.rebase"], capture_output=True, text=True, timeout=5)
-            if result.returncode != 0 or result.stdout.strip().lower() != "true":
-                print("   💡 Configure with: git config pull.rebase true")
+            if result.returncode != 0 or result.stdout.strip().lower() != "false":
+                print("   💡 Configure with: git config pull.rebase false")
                 return False, "Git missing recommended configurations"
 
             # Check if push.autoSetupRemote is set to true

@@ -1,8 +1,10 @@
+> Using AISB Workspace? Open this section there instead.
 
 # Day 0 — Optional setup exercises
+
 After following the [setup guide](README.md), you can use these exercises to test
-the environment and try the Python-cell and Git workflow. Skip them if you're
-comfortable with the setup.
+the environment and try the workflow of the labs. Skip them if you're comfortable
+with the setup.
 
 ## Table of Contents
 
@@ -16,9 +18,11 @@ comfortable with the setup.
 - [Exercise 0.4: Git Workflow Practice](#exercise-04-git-workflow-practice)
     - [Instructions](#instructions)
     - [Expected Results](#expected-results)
+- [Exercise 0.5: Get updates to the labs](#exercise-05-get-updates-to-the-labs)
 - [Further Reading](#further-reading)
 
 ## Content & Learning Objectives
+
 ### Environment checks
 
 > **Learning Objectives**
@@ -28,9 +32,10 @@ comfortable with the setup.
 ### Save your answers
 
 > **Learning Objectives**
-> - Confirm that you can commit and push your answer file
+> - Commit and push your answer file, and get updates to the labs
 
 ## Exercise 0.1: Create a file
+
 > **Difficulty**: 1/5
 > **Importance**: 5/5
 
@@ -41,11 +46,8 @@ If you see a code snippet in the instruction file, copy-paste it into your answe
 
 Keep the `# %%` line in the code snippet to make it a Python code cell.
 
-
 ```python
-
 # %%
-
 import sys
 from pathlib import Path
 
@@ -66,16 +68,16 @@ print("It works!")
 
 After you paste the code snippet above to your answer file, **run the cell to ensure it works** (typically Ctrl+Enter in VS Code).
 
-
 ## Exercise 0.2: Test Prerequisites
+
 > **Difficulty**: 1/5
 > **Importance**: 5/5
 
-Copy and run the code below to check the machine's Python version, required
+Run the code below to check the machine's Python version, required
 packages, and Git settings.
 
-
 ```python
+# %%
 from day0_test import test_prerequisites
 
 
@@ -84,19 +86,19 @@ test_prerequisites()
 ```
 
 ## Exercise 0.3: Use requests library to make a GET request (optional)
+
 > **Difficulty**: 1/5
 > **Importance**: 2/5
 
 In this exercise, you will use the `requests` library to make a GET request to the GitHub API and analyze a user's activity patterns.
 
-1. Copy-paste the code snippet below into your `day0_answers.py` file. **Prepend it with `# %%` line to make it a code cell.**
-2. Run the cell. The tests should fail with the default empty implementation.
-3. Implement the `analyze_user_behavior` function. You can use the hints below.
-4. Run the cell again to verify your implementation.
-
+1. Copy-paste the code snippet below into your `day0_answers.py` file. Keep the `# %%` line.
+1. Run the cell below. The tests should fail with the default empty implementation.
+1. Implement the `analyze_user_behavior` function. You can use the hints below.
+1. Run the cell again to verify your implementation.
 
 ```python
-
+# %%
 from dataclasses import dataclass
 
 
@@ -124,6 +126,8 @@ def analyze_user_behavior(username: str = "karpathy") -> UserIntel:
     # 4. Extract repository names (limit to 5)
     # 5. Return a UserIntel object with the gathered information
     pass
+
+
 from day0_test import test_analyze_user_behavior
 
 
@@ -184,10 +188,11 @@ return UserIntel(
     repo_names=repo_names,
 )
 ```
+
 </blockquote></details>
 
-
 ## Exercise 0.4: Git Workflow Practice
+
 > **Difficulty**: 1/5
 > **Importance**: 2/5
 
@@ -195,8 +200,9 @@ Practice the git workflow you'll use throughout the bootcamp by running git comm
 
 ### Instructions
 
-Open a terminal in the repository root. For self-study, use your fork as the
-push destination.
+Open a terminal in the repository root.
+
+For self-study, use your fork as the push destination.
 
 1. **Make sure you're on the main branch and have latest changes:**
    ```bash
@@ -208,7 +214,7 @@ push destination.
    ```bash
    git checkout -b day0/yourfirstname
    ```
-   Replace `yourfirstname` with your actual first name (e.g., `day0/alice`)
+   Replace `yourfirstname` with your actual first name (e.g., `day0/alice`).
 
 3. **Stage and commit your changes:**
    ```bash
@@ -228,7 +234,23 @@ push destination.
 - If push is denied, check that the remote is your fork, or ask an instructor
   for access to the bootcamp repository.
 
+## Exercise 0.5: Get updates to the labs
 
+> **Difficulty**: 1/5
+> **Importance**: 3/5
+
+If the instructors fix a lab during the day, they will ask you to run this command. It brings the
+fix into your day's branch and keeps your work, also what you have not committed yet. Try it now, on
+the branch you just pushed:
+
+```bash
+git pull --no-rebase --no-edit --autostash origin main
+```
+
+It should end without an error, and `git push` should still work after it.
+
+The instructions change, but not the code you have already pasted into your answer file. The
+instructors will say which exercise changed and what to do.
 
 ## Further Reading
 Complete the [prerequisites document](https://docs.google.com/document/d/1z6a5HQhstpTxYKxjVo5oBzOOW9Yfs9Lt1swc4_pgQNo/edit?usp=sharing) before arrival.
