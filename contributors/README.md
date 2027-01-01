@@ -12,7 +12,9 @@ Discussion in the #contributors channel on slack. TODO add slack link
 
 ### File format
 
-Each section is written in one `*_solution.py` file, in its `X.Y-topic` folder. The instructions, the tests and, for some sections, the Workspace lab are generated from it. [CLAUDE.md](../CLAUDE.md#writing-_solutionpy-files) describes the format, for people as well as for coding agents. Run `./build-instructions.sh` after a change and commit the generated files too: CI checks that they match.
+Each section is written in one `*_solution.py` file, in its `X.Y-topic` folder. The instructions, the tests and the lab for [AISB Workspace](../WORKSPACE.md) are generated from it. [CLAUDE.md](../CLAUDE.md#writing-_solutionpy-files) describes the format, for people as well as for coding agents. Write new sections in its cell format; older sections don't use it yet, and have no Workspace lab. Run `./build-instructions.sh` after a change and commit the generated files too: CI checks that they match.
+
+Read and run both versions before you open a PR: the instructions in VS Code, and the lab in Workspace.
 
 ### Writing guidelines
 
@@ -166,7 +168,7 @@ Keep prose terse, but informative. Every word should be load bearing. Functions 
 
 ### Example from material
 
-An example excerpt from [`4.3-undoing-safety-finetuning`](https://github.com/AI-Security-Bootcamp/aisb/blob/main/4.3-undoing-safety-finetuning/section3_solution.py)
+An example excerpt from [`4.3-undoing-safety-finetuning`](https://github.com/AI-Security-Bootcamp/aisb/blob/main/4.3-undoing-safety-finetuning/section3_solution.py). It is in the older format; in cell format, the text would have a `# %% [markdown]` line above it, and the code a `# %%` line.
 
 ```python
 """
@@ -219,7 +221,8 @@ Try to divide up the task into small, achievable, **testable** functions. Each f
 
 ### Workflow
 
-The ground truth source for a day of material is `day-of-material/solutions.py`. Cells are seperated with `# %%` , and solution code wrapped with `if "SOLUTION"`so it doesn't get build into the `instructions.md` 
+The ground truth source for a section is its `*_solution.py` file. Cells are separated with `# %%`, and solution code is wrapped with `if "SOLUTION":` so it doesn't get built into the instructions or the Workspace lab.
+
 ### Kanban Categories
 
 * Unclassified: Not yet classified into one of the below.

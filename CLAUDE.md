@@ -93,59 +93,22 @@ Prefer simplicity.
 
 ## Writing *_solution.py files
 
-Solution files are the **single source of truth**. The build system (`./build-instructions.sh`) parses each `*_solution.py` and produces:
+Each section is written in one `*_solution.py` file, the **single source of truth**. The build system (`./build-instructions.sh`) generates from it:
 
-- **`*_instructions.md`** — Markdown document for participants. Top-level triple-quoted strings become prose; all other code becomes fenced Python blocks. Solution code is replaced with scaffolds.
-- **`*_workspace.py`** — the same section as a lab for [AISB Workspace](WORKSPACE.md), for solution files in [cell format](#cell-format-instructions-and-workspace-lab-from-one-file) only.
+- **`*_instructions.md`** — for participants who work in VS Code: Markdown with the code in fenced Python blocks, which they paste into an answer file.
+- **`*_workspace.py`** — the same section as a lab for [AISB Workspace](WORKSPACE.md), a browser notebook, where the code is already in place.
 - **`*_test.py`** — extracted `test_*` functions with necessary imports, ready to run with pytest.
 - **`*_reference.py`** (with `./build-instructions.sh --reference` flag) — Python file containing only the solution blocks, for instructor use.
 
-Everything a content creator writes goes in the `*_solution.py` file. 
+In both participant versions, solution code is replaced with scaffolds.
 
-The full signature of the build script is
-```bash
-./build-instructions.sh [--watch] [--force] [--reference] [--check] [files ...]
-```
+Everything a content creator writes goes in the `*_solution.py` file. Commit the generated files together with it: CI runs `--check` and fails if they do not match.
 
-Commit the generated files together with the solution file. CI runs `--check` and fails if they do not match.
+**Write new sections in the cell format described next.** Files that do not start with an `# aisb:` header use an [older format](#older-format-files-without-a-header) and have no Workspace lab.
 
+### Cell format
 
-### File structure
-
-A solution file is a sequence of **top-level statements** parsed in order:
-- **Top-level triple-quoted strings** → rendered as Markdown prose in the instructions.
-- **Everything else** (imports, functions, variable assignments, etc.) → rendered inside fenced ```python``` code blocks.
-
-Adjacent code statements are merged into one code block. A new triple-quoted string starts a new Markdown section.
-
-### Cell markers (`# %%`)
-
-Participants paste each code block into their answer file and run it cell by cell in VS Code, so the `# %%` lines in the *generated instructions* decide what one cell is. A pasted block without a leading `# %%` merges into the previous cell.
-
-The build keeps a `# %%` line only when it sits directly above an ordinary code statement:
-
-| `# %%` placed directly above… | In the instructions |
-|---|---|
-| an ordinary statement (import, assignment, call, non-test `def`) | **kept** |
-| a prose string | dropped |
-| a `test_*` function | dropped |
-| a top-level `if "SOLUTION":`, `if "TEST_FIXTURE":`, `if "SKIP":` or `if "REFERENCE_ONLY":` block | dropped |
-
-So follow these rules:
-
-- **Start every code block with a marker.** Put `# %%` on the line directly after the closing `"""` of each prose string that is followed by code. A `# %%` above the prose string is fine for navigating the solution file, but it does not reach the instructions.
-- **Make each cell one step.** Inside a longer block, add `# %%` so that a participant can re-run one step without repeating another:
-  - the function participants implement, together with its test call;
-  - a slow run (model calls, Docker, training), in its own cell after the tests;
-  - analysis, plots, or inspection calls participants may tweak and re-run, in their own cell.
-
-The rules above are for files that are not in cell format.
-
-### Cell format: instructions and Workspace lab from one file
-
-Participants can work through some sections either from the instructions, in VS Code, or in
-AISB Workspace, a browser notebook. Both versions are generated from one solution file in cell
-format. A file is in cell format when it starts with an `# aisb:` header:
+A file in cell format starts with an `# aisb:` header. Every part after it is a cell with a marker line of its own: `# %% [markdown]` for text, `# %%` for code.
 
 ````python
 # ---
@@ -183,45 +146,58 @@ def create_monitor(instructions):
         pass
 ````
 
-Cells, options, forms and the header are those of Workspace's
-[lab file format](https://github.com/AI-Security-Bootcamp/aisb-workspace/blob/main/docs/FILE-FORMAT.md).
-On top of it, or different from the rules above:
+- **Header**: `title` is the lab's name. Add `python` if the section needs an environment of its own, and `files` for the files worth reading alongside. The build adds `solutions`.
+- **Text** is a triple-quoted string (the default: easier to edit) or lines starting with `# `, as in the generated lab. Both give the same output. Use one of them per cell, and no code.
+- **Code**: every `# %%` of a code cell also reaches the instructions, without its title and options. So in both versions, make each cell one step that participants can re-run without repeating another:
+  - the function participants implement, together with its test and the test call;
+  - a slow run (model calls, Docker, training), in its own cell after the tests;
+  - analysis, plots, or inspection calls participants may tweak and re-run, in their own cell.
+- **Exercises**: a cell with a function that has a [`SOLUTION` marker](#solution-markers) is an exercise in the lab, with a reference solution and "Reset to original". Put each in its own cell.
 
-- **Every part is a cell with its own marker line**: `# %% [markdown]` for text, `# %%` for code.
-  Every `# %%` of a code cell reaches the instructions; its title and options do not.
-- **Text** is a triple-quoted string (the default: easier to edit) or lines starting with `# `, as
-  in the generated lab. Both give the same output. Use one of them per cell.
-- **Content for one version only**: put `only="workspace"` or `only="instructions"` on a cell's
-  marker line, or `<!-- only: … -->` and `<!-- end -->` on lines of their own inside text. Prefer one
-  wording that fits both, such as "in the settings above" instead of "at the top of your answer file".
-- **Exercises**: a cell with a function that has a `SOLUTION` marker is an exercise in the lab, with
-  a reference solution and "Reset to original". Put each in its own cell. For an answer that is not
-  code, such as a prompt, write `exercise="name" solution="path/to/reference.txt"` yourself.
-- **Code that writes files for one version**, such as saving a prompt form, goes in the `else` branch
-  of a `SOLUTION` block. Python ignores `only=`, so the code would otherwise run with the solution file:
+Cells, options, forms and the header are those of Workspace's [lab file format](https://github.com/AI-Security-Bootcamp/aisb-workspace/blob/main/docs/FILE-FORMAT.md), which describes all of them.
 
-  ```python
-  # %% Monitor instructions only="workspace" hide_code=true
-  MONITOR_INSTRUCTIONS = """TODO"""  # @param {type: "text"}
+### Writing for both versions
 
-  if "SOLUTION":
-      pass  # the cells below read the reference instead
-  else:
-      PROMPT_FILE.write_text(MONITOR_INSTRUCTIONS)
-  ```
-- **Only the lab shows** titles, `# @param`, `# @markdown`, `# @title` and answer boxes (text cells with
-  `editable=true`). Anything in a form's `label` or `help` that everyone needs also goes in the text or in
-  an ordinary comment.
-- **Only the instructions show** the table of contents (`<!-- toc -->`).
+Prefer one wording that fits both, such as "in the settings above" instead of "at the top of your answer file", and "run the cell" instead of "paste the code". Keep what differs to setup, file names and where an answer goes:
 
-To see the lab as participants will, run `./build-instructions.sh --watch <file>` and open the
-generated `*_workspace.py` in Workspace. Edits made there, also with `aisb-workspace --authoring`, are
-overwritten by the next build: copy the ones to keep into the solution file. Text cells can be copied as
-they are.
+- Inside text, put `<!-- only: workspace -->` or `<!-- only: instructions -->`, and `<!-- end -->` after the last one, on lines of their own.
+- For a whole cell, put `only="workspace"` or `only="instructions"` on its marker line.
 
-The build refuses a file that breaks these rules and says where. With Workspace installed,
-`python aisb_utils/check_labs.py` also checks that Workspace can read every lab, that every exercise
-has a reference solution and that linked files exist; CI runs it too.
+Code that writes files for one version, such as saving a prompt form, goes in the `else` branch of a `SOLUTION` block. Python ignores `only=`, so the code would otherwise run with the solution file:
+
+```python
+# %% Monitor instructions only="workspace" hide_code=true
+MONITOR_INSTRUCTIONS = """TODO"""  # @param {type: "text"}
+
+if "SOLUTION":
+    pass  # the cells below read the reference instead
+else:
+    PROMPT_FILE.write_text(MONITOR_INSTRUCTIONS)
+```
+
+**Use what the lab offers.** The instructions leave out titles, options, forms and answer boxes, so anything in them that everyone needs also goes in the text or in an ordinary comment:
+
+| In the solution file | In the lab |
+|---|---|
+| `# %% Imports and setup hide_code=true` | The code is hidden behind its title. For code that participants only run. |
+| `LIMIT = 50  # @param {type: "integer", label: "…", help: "…"}` | A form field. For settings that participants change. `# @markdown` adds text to the form. |
+| `# %% [markdown] editable=true placeholder="Your answer: …"`, with nothing below it | A box for a written answer. Put one after each question or task that asks for one. |
+| `prompts=["…"]` | Questions the participant can ask the assistant about the cell. |
+| `exercise="name" solution="path/to/reference.txt"` | An exercise whose answer is not code, such as a prompt. |
+| ` ```bash no-run ` | A command without a Run button, such as one for the participant's laptop. |
+
+Only the instructions show the table of contents (`<!-- toc -->`).
+
+### Building and checking
+
+```bash
+./build-instructions.sh [--watch] [--force] [--reference] [--check] [files ...]
+```
+
+- The build refuses a file that breaks the rules of the cell format, and says where.
+- **See the lab as participants will:** run `./build-instructions.sh --watch <file>` and open the generated `*_workspace.py` in Workspace. Edits made there, also with `aisb-workspace --authoring`, are overwritten by the next build: copy the ones to keep into the solution file. Text cells can be copied as they are.
+- **Check the labs:** with Workspace installed, `python aisb_utils/check_labs.py` checks that Workspace can read every lab, that every exercise has a reference solution and that linked files exist. CI runs it too.
+- **Run a section with its solutions:** `python aisb_utils/test_solutions.py --day <day>`, and again with `--workspace` for the version in the lab.
 
 ### Solution markers
 
@@ -254,18 +230,44 @@ def solve(data):
 
 ### Test functions
 
-Define `test_*` functions at the top level. The build system automatically extracts them into `*_test.py` with the necessary imports. They never appear in the instructions.
+Define `test_*` functions at the top level. The build system automatically extracts them into `*_test.py` with the necessary imports. Participants get an import in their place.
 
 ```python
 def test_solve():
     assert solve([1, 2, 3]) == [2, 4, 6]
 ```
 
-### Markdown features inside triple-quoted strings
+### Markdown features in text
 
 - **Table of contents**: Place `<!-- toc -->` where you want a generated TOC (built from `##`+ headers).
 - **Hints**: Use `<details>`/`<summary>` blocks — they are automatically wrapped in `<blockquote>` for better rendering.
 - **FIXME comments**: `<!-- FIXME ... -->` in Markdown or `# FIXME ...` in Python trigger build warnings. Use as authoring reminders.
+
+### Older format: files without a header
+
+These files have no Workspace lab. When you change one, keep to its format; converting it is a change of its own: add the header, give every text a `# %% [markdown]` line, and put what fits only one version in `only` blocks.
+
+A file in the older format is a sequence of **top-level statements** parsed in order:
+- **Top-level triple-quoted strings** → rendered as Markdown prose in the instructions.
+- **Everything else** (imports, functions, variable assignments, etc.) → rendered inside fenced ```python``` code blocks.
+
+Adjacent code statements are merged into one code block. A new triple-quoted string starts a new Markdown section.
+
+**Cell markers.** Participants paste each code block into their answer file and run it cell by cell in VS Code, so the `# %%` lines in the *generated instructions* decide what one cell is. A pasted block without a leading `# %%` merges into the previous cell.
+
+The build keeps a `# %%` line only when it sits directly above an ordinary code statement:
+
+| `# %%` placed directly above… | In the instructions |
+|---|---|
+| an ordinary statement (import, assignment, call, non-test `def`) | **kept** |
+| a prose string | dropped |
+| a `test_*` function | dropped |
+| a top-level `if "SOLUTION":`, `if "TEST_FIXTURE":`, `if "SKIP":` or `if "REFERENCE_ONLY":` block | dropped |
+
+So follow these rules:
+
+- **Start every code block with a marker.** Put `# %%` on the line directly after the closing `"""` of each prose string that is followed by code. A `# %%` above the prose string is fine for navigating the solution file, but it does not reach the instructions.
+- **Make each cell one step**, as in the cell format: inside a longer block, add `# %%` where a step ends.
 
 ## Content structure conventions
 
@@ -275,7 +277,7 @@ instead; Day 0 setup exercises use `Exercise 0.E` because Day 0 has no numbered 
 
 ### Overall structure
 
-1. **Title block** — first `# %%` cell with a triple-quoted string containing:
+1. **Title block** — the first text cell, containing:
    - `# Day D — Section S: Section Title`
    - Introductory paragraph (1-3 sentences framing the day)
    - `<!-- toc -->` placeholder for auto-generated table of contents
@@ -283,7 +285,8 @@ instead; Day 0 setup exercises use `Exercise 0.E` because Day 0 has no numbered 
 2. **Setup section** — imports, shared constants, API clients, utility functions
 3. **Content sections** — each introduced with `## Section Name` (plain text, no leading emoji digit — see below), containing explanatory prose and exercises
 4. **Summary section** — key takeaways (bulleted list) and further reading (linked list)
-5. Use `# %%` cell markers so every code block in the instructions starts a cell, and each cell is one step (see "Cell markers" above)
+
+Make each code cell one step (see [Cell format](#cell-format)).
 
 ### Section and exercise headers
 
@@ -299,12 +302,18 @@ Include these instructions when a section has code for participants to execute
 prose-only section; instead state its discussion or written deliverable directly.
 
 ```markdown
+<!-- only: workspace -->
+**Start by running the cell below.** It imports everything this section needs.
+<!-- only: instructions -->
 Create a file named `dayD_answers.py` in the `D.S-section-name` directory. This will be your answer file for this section.
 
 If you see a code snippet here in the instruction file, copy-paste it into your answer file. Keep the `# %%` line to make it a Python code cell.
 
 **Start by pasting the code below in your dayD_answers.py file.**
+<!-- end -->
 ```
+
+Workspace creates the answer file itself, `sectionS_answers.py`. In the older format, leave out the `only` lines and the text for Workspace.
 
 ### Canonical `sys.path` / import boilerplate
 
@@ -364,8 +373,8 @@ Place immediately after the exercise header line, as a plain `N/5` number (1-5 s
 
 The typical pattern for a coding exercise:
 
-1. **Prose** (triple-quoted string) explaining the task and any background
-2. **Function definition** with a descriptive docstring
+1. **Text cell** explaining the task and any background
+2. **Function definition** with a descriptive docstring, which starts the exercise's code cell
 3. **`if "SOLUTION":` block** with the reference implementation
 4. **`else:` block** with scaffold code for participants (TODO comments, placeholder values like `"YOUR ... HERE"`, step-by-step hints in comments)
 5. **Top-level code** calling the function and printing results so participants see output
@@ -375,14 +384,18 @@ Coding exercises typically only make sense if correctness is testable by asserts
 
 Example skeleton:
 ```python
+# %% [markdown]
 """
 ### Exercise 1.1.1: Do the Thing
 
+> **Difficulty**: 2/5
+> **Importance**: 4/5
+
 Explanation of what participants should do.
 """
+
+
 # %%
-
-
 def do_the_thing(data: list[int]) -> int:
     """Compute something from data.
 
@@ -425,6 +438,8 @@ For exercises that don't involve writing code, you can use building blocks such 
 * Provide reference solution in `<details><summary>Reference solution</summary>...</details>`
 * Optionally provide progressive hints in `<details>` block
 
+Put an answer box after the question (`# %% [markdown] editable=true placeholder="Your answer: …"`), so that participants in Workspace can write their answer before they open the reference. The text with the answer then goes in a text cell after the box.
+
 
 ### Scaffold code conventions
 
@@ -436,7 +451,7 @@ For exercises that don't involve writing code, you can use building blocks such 
 
 ## Hints and collapsible sections
 
-Use `<details>`/`<summary>` for all collapsible content inside Markdown strings. The build system auto-wraps them in `<blockquote>` for better rendering.
+Use `<details>`/`<summary>` for all collapsible content in text. The build system auto-wraps them in `<blockquote>` for better rendering.
 
 Common patterns:
 
@@ -474,11 +489,13 @@ test_md5_padding(md5_padding)
 Before submitting a solution file, verify:
 
 **Structure**
-- [ ] File starts with a title block (`# Day D — Section S: Title`, or `# Day D — Title` for a combined day-level file) containing intro, `<!-- toc -->`, and learning objectives
+- [ ] A new file starts with the `# aisb:` header
+- [ ] The first text is a title block (`# Day D — Section S: Title`, or `# Day D — Title` for a combined day-level file) containing intro, `<!-- toc -->`, and learning objectives
 - [ ] Exercises use `### Exercise D.S.E: Title` format
 - [ ] Exercises have difficulty and importance ratings
 - [ ] File ends with a Summary section (key takeaways + further reading)
 - [ ] Every code block in the generated `*_instructions.md` starts with `# %%`, and slow runs are in their own cell
+- [ ] Questions that ask for a written answer have an answer box, and settings participants change are form fields
 
 **Exercises**
 - [ ] Every code exercise has a clear docstring explaining the task
@@ -492,6 +509,8 @@ Before submitting a solution file, verify:
 - [ ] The `*_solution.py` file is executalbe without errors
 - [ ] No unintended `<!-- FIXME -->` comments remain (they trigger build warnings)
 - [ ] Generated `*_instructions.md` renders correctly (check in a Markdown previewer)
+- [ ] Generated `*_workspace.py` reads well and runs in Workspace, and `python aisb_utils/check_labs.py` passes
+- [ ] Neither version mentions things only the other one has (pasting code, forms, the wrong answer file)
 
 **Content quality**
 - [ ] Prose is concise and well structured; paragraphs are short
