@@ -299,7 +299,7 @@ def render_instructions(solution: SolutionCells, test_file_name: str) -> str:
     return "\n\n".join(pieces).replace(TOC_MARKER, maker.dump_toc()) + "\n"
 
 
-USE_WORKSPACE = "> Using AISB Workspace? Open this section there instead."
+USE_WORKSPACE = "> Using AISB Workspace? Run `aisb-workspace` and choose this section there instead."
 
 
 def render_lab(solution: SolutionCells, solution_file_name: str, test_file_name: str) -> str:

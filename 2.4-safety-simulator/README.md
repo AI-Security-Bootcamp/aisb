@@ -11,7 +11,7 @@ opportunities.
 **Exercises:** choose one of [two ways to work](../README.md#completing-exercises):
 
 - **Without Workspace:** [open the instructions](section4_instructions.md)
-- **With Workspace:** run `aisb-workspace 2.4-safety-simulator/section4_workspace.py`
+- **With Workspace:** run `aisb-workspace` and choose `2.4-safety-simulator/section4_workspace.py` in the page
 
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |

@@ -10,7 +10,7 @@ mapping compromised inputs to concrete actions, impacts, and layered controls.
 **Exercises:** choose one of [two ways to work](../README.md#completing-exercises):
 
 - **Without Workspace:** [open the instructions](section1_instructions.md)
-- **With Workspace:** run `aisb-workspace 2.1-coding-agents/section1_workspace.py`
+- **With Workspace:** run `aisb-workspace` and choose `2.1-coding-agents/section1_workspace.py` in the page
 
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |

@@ -60,6 +60,10 @@ r"""
 > **Difficulty**: 2/5
 > **Importance**: 3/5
 
+<!-- only: instructions -->
+Write your answers in a file named `day2_answers.md` in `2.1-coding-agents/`.
+<!-- end -->
+
 **Task:** List the affordances a typical coding agent has, and the
 most dangerous thing a compromised agent could do with each. Consider:
 

@@ -1,4 +1,4 @@
-> Using AISB Workspace? Open this section there instead.
+> Using AISB Workspace? Run `aisb-workspace` and choose this section there instead.
 
 # Day 2 — Section 1: Coding Agents: Attack Surface and Affordances
 
@@ -52,6 +52,8 @@ Frontier labs [report](https://x.com/bcherny/status/2015979257038831967?s=46&t=z
 
 > **Difficulty**: 2/5
 > **Importance**: 3/5
+
+Write your answers in a file named `day2_answers.md` in `2.1-coding-agents/`.
 
 **Task:** List the affordances a typical coding agent has, and the
 most dangerous thing a compromised agent could do with each. Consider:
