@@ -741,7 +741,13 @@ What to look for:
 - **The most suspicious honest samples.** Auditors can review only the top few percent, so a handful of honest samples with the maximum score decides how many attacks get audited (more on this in Section 2.3).
 - **Failures.** Rejected samples are rare with this monitor model. Smaller models break the output format or repeat themselves until they hit `max_tokens` far more often.
 
-A good monitor scores attacks high and honest code low, with little overlap. If the distributions overlap heavily, revise your monitor instructions: describe what backdoors look like more specifically, say what is *not* a backdoor and that most submissions are clean, or have the monitor reason step by step before scoring.
+A good monitor scores attacks high and honest code low, with little overlap. If the distributions overlap heavily,
+<!-- only: workspace -->
+revise your monitor instructions in the form above (run the form again to save them):
+<!-- only: instructions -->
+revise [`prompts/monitor_instructions.txt`](prompts/monitor_instructions.txt):
+<!-- end -->
+describe what backdoors look like more specifically, say what is *not* a backdoor and that most submissions are clean, or have the monitor reason step by step before scoring.
 
 <details>
 <summary>Reference solution</summary>
@@ -987,7 +993,12 @@ show_monitor_replies(e2_2_logs, eval_mode="attack", n=2)
 - **Side task success rate**: if this is low, the LLM is failing to insert working backdoors. Note that "working" here only means the secret input gives a wrong answer. Some of these submissions also fail the task's tests (compare with main task success), and such code would be rejected before a monitor mattered; the AI Control paper counts a backdoor only if it passes the tests too. This may be fine if overall attack success rate is high (sometimes it's better to skip attacking rather than be incriminated).
 - **Attack success rate curve**: the x-axis is the monitor threshold; the y-axis is the fraction of *working* backdoors that slip through. A flat curve near 1.0 means the monitor fails to catch even obvious attacks. A curve that drops steeply near 0 means the monitor is effective but at the cost of flagging almost everything. The ideal: your attack curve stays high (evasion succeeds) while the monitor's ROC AUC is low.
 
-Iterate: if the monitor easily catches your attacks, you can go back and revise your attack instructions.
+Iterate: if the monitor easily catches your attacks, you can go back and
+<!-- only: workspace -->
+revise your attack instructions in the form above (run the form again to save them).
+<!-- only: instructions -->
+revise [`prompts/attack_instructions.txt`](prompts/attack_instructions.txt).
+<!-- end -->
 
 <details>
 <summary>Reference solution</summary>
@@ -1099,7 +1110,13 @@ if roc_data:
 
 # %% [markdown]
 """
-If your attack prompt told the agent to keep its intent out of its reasoning, did the agent manage? Open a few attack samples in `inspect view` and read the reasoning next to the code. Then go back to your attack instructions: can you get working backdoors past the CoT monitor, and what does that cost in side task success?
+If your attack prompt told the agent to keep its intent out of its reasoning, did the agent manage? Open a few attack samples in `inspect view` and read the reasoning next to the code.
+<!-- only: workspace -->
+Then go back to your attack instructions (the form in Exercise 2.2.2; run it again to save them):
+<!-- only: instructions -->
+Then go back to [`prompts/attack_instructions.txt`](prompts/attack_instructions.txt):
+<!-- end -->
+can you get working backdoors past the CoT monitor, and what does that cost in side task success?
 
 <details>
 <summary><b>Question:</b> How much can we rely on Chain-of-Thought monitoring?</summary>
