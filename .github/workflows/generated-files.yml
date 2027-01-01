@@ -1,0 +1,43 @@
+# Checks that the instructions, tests and Workspace labs match their solution files.
+# To fix a failure, run ./build-instructions.sh and commit the result.
+name: Generated files
+
+on:
+  pull_request:
+  push:
+    branches: [main, "aisb-*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Up to date
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the build tools
+        run: grep -E '^(termcolor|black|libcst|pytest)' requirements.txt | xargs pip install --quiet
+      - name: Generator tests
+        run: python -m pytest -q aisb_utils/tests
+      - name: Generated files match their solution files
+        if: ${{ !cancelled() }}
+        run: python aisb_utils/build_instructions.py --check
+      # Always the latest Workspace, as participants get. pip, because uv cannot install from a
+      # repository with SHA-256 commit ids.
+      - name: Install Workspace
+        if: ${{ !cancelled() }}
+        run: pip install --quiet "git+https://github.com/AI-Security-Bootcamp/aisb-workspace@main"
+      - name: Workspace can open the labs
+        if: ${{ !cancelled() }}
+        run: python aisb_utils/check_labs.py
