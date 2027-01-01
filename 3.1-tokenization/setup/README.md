@@ -13,7 +13,7 @@ because the pod reaches them through the clone at
 
 ## Dependency pinning
 
-`setup_pod.sh` installs from `3.1-tokenization/requirements.txt` and nothing else.
+`setup_pod.sh` installs `3.1-tokenization/requirements.txt`, then a few notebook tools.
 Do not replace this with a loose `pip install transformers ...` list: unpinned
 resolution pulls `transformers` 5.x, which imports `DTensor` from
 `torch.distributed.tensor` and fails against the torch 2.4 in the pod image.
@@ -28,11 +28,11 @@ partway, re-run it to completion rather than patching individual packages.
 the ids the 3.1–3.5 exercises actually load:
 
 ```
-Qwen/Qwen3-0.6B, Qwen/Qwen3-4B, Qwen/Qwen2.5-0.5B,
+Qwen/Qwen3-0.6B, Qwen/Qwen3-4B, Qwen/Qwen2.5-0.5B-Instruct,
 openai-community/gpt2, openai-community/gpt2-xl
 ```
 
-plus the tokenizer-only downloads at the top of the file. A model newer than the
+A model newer than the
 pinned `transformers` (4.57.6) fails with an unrecognized `model_type` and, because
 `setup_pod.sh` runs under `set -e`, aborts provisioning for the whole pod.
 

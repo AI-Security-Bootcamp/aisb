@@ -73,14 +73,21 @@ install_into() {
     "${as_user[@]}" mkdir -p "$ext_dir"
 
     # Installing an extension that is already present is a no-op.
-    local ext failed=()
+    local ext attempt failed=()
     for ext in "${EXTENSIONS[@]}"; do
         echo "  - $ext"
+        # The Marketplace sometimes answers "Server returned 503" for a few seconds,
+        # so retry each extension with a growing pause before giving up on it.
         # Run from the home directory: another account may not be able to read ours.
-        if ! (cd "$home" && "${as_user[@]}" "$SERVER_DIR/bin/code-server" \
-                --extensions-dir "$ext_dir" --install-extension "$ext"); then
-            failed+=("$ext")
-        fi
+        for attempt in 1 2 3; do
+            (cd "$home" && "${as_user[@]}" "$SERVER_DIR/bin/code-server" \
+                --extensions-dir "$ext_dir" --install-extension "$ext") && continue 2
+            if [ "$attempt" -lt 3 ]; then
+                echo "    retrying $ext in $((attempt * 15))s..."
+                sleep $((attempt * 15))
+            fi
+        done
+        failed+=("$ext")
     done
 
     if [ ${#failed[@]} -gt 0 ]; then

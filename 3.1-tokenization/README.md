@@ -12,9 +12,9 @@ reasoning controls.
 
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |
-| Engineering | - | Load a local tokenizer/model, apply templates, inspect token IDs, and run generation |
+| Engineering | - | Load a local tokenizer/model, apply templates, and run generation |
 | ML | Tokenization, autoregressive generation, and sampling temperature | Explain generation prompts, continuation of an existing assistant message, and model-specific reasoning modes |
-| Security | Instruction, user-data, and control-token boundaries | Identify prompt-construction attack surfaces and list the assumptions made by downstream guardrails |
+| Security | Instruction, user-data, and control-token boundaries | Identify prompt-construction attack surfaces |
 | Theory | Chain-of-thought generation and faithfulness limitations | Distinguish observed output differences from causal claims about reasoning or safety |
 
 ### Background

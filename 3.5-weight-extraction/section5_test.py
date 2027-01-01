@@ -9,6 +9,7 @@ from aisb_utils import report
 from typing import TYPE_CHECKING, Callable
 import matplotlib.pyplot as plt
 import numpy as np
+import torch
 
 
 
@@ -54,9 +55,10 @@ def test_detect_hidden_dim(h: int):
     # Checks the dimension detected above rather than re-running the attack:
     # every run costs 1000 forward passes plus an SVD over the whole vocabulary.
     assert isinstance(h, int), f"detect_hidden_dim must return an int, got {type(h)}"
-    # GPT-2 small has hidden dimension 768. Allow a small tolerance because the
-    # noise floor of the SVD can shift the detected gap by a few indices.
-    assert abs(h - 768) <= 5, f"Expected detected hidden dim near 768, got {h}"
+    # GPT-2 small has hidden dimension 768. The drop can come a few indices early, because
+    # the last singular values are close to the rounding errors of 32-bit logits. A value
+    # read off the plot is less exact still.
+    assert abs(h - 768) <= 20, f"Expected detected hidden dim near 768, got {h}"
     print("  All tests passed!")
 
 
@@ -67,8 +69,14 @@ def test_compare_weights(
     solution: Callable[[np.ndarray, np.ndarray], tuple[float, float, float]],
     extracted_weights: np.ndarray,
     true_weights: np.ndarray,
+    hidden_dim: int,
 ) -> None:
-    """requires: GPU (checks weights from the GPT-2 extraction run)."""
+    """Check the shape of the extracted weights and how well they align with the true ones."""
+    expected = (true_weights.shape[0], hidden_dim)
+    assert extracted_weights.shape == expected, (
+        f"Expected extracted weights of shape {expected}: one row per token, one "
+        f"column per hidden dimension. Got {extracted_weights.shape}"
+    )
     # Check alignment using the weights extracted above.
     _, avg_cosine_sim, _ = solution(extracted_weights, true_weights)
     assert avg_cosine_sim > 0.99, (

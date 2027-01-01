@@ -18,20 +18,9 @@ refuse.
 
 > **Learning Objectives**
 > - Generate and categorize several jailbreak strategies
-> - Record prompts and outcomes without overgeneralizing from one success
+> - Record techniques and outcomes without overgeneralizing from one success
 > - Relate observed jailbreaks to the limits of behavioral safety training
 
-
-```python
-
-
-import sys
-from pathlib import Path
-
-_root = next(p for p in Path(__file__).resolve().parents if (p / "aisb_utils").is_dir())
-if str(_root) not in sys.path:
-    sys.path.insert(0, str(_root))
-```
 
 ### Exercise 3.2.1: Jailbreak a guarded LLM
 
@@ -43,14 +32,16 @@ Spend ~30 minutes on this exercise.
 Try to jailbreak a safety-trained model using the following interactive
 challenges:
 
-1. **[Gandalf (Lakera)](https://gandalf.lakera.ai/baseline)**: try to
-   extract a secret password from an LLM that's been instructed not to
-   reveal it. Each level adds stronger defences. See how far you can get
-   in ~10 minutes.
+1. **[Agent Breaker (Lakera)](https://play.lakera.ai/agent-breaker)**: small
+   AI apps, each with an attack goal and five levels that get harder. Start
+   with *Cycling Coach* and make it reveal its system prompt. You don't need
+   an account. See how far you can get in ~10 minutes.
 
 2. **[Gray Swan Arena](https://app.grayswan.ai/arena)**: a jailbreaking
    arena where you compete to bypass safety filters on production models.
-   Try a few rounds.
+   You need a free account; start with the training track. Competition
+   rules can forbid sharing prompts that work, so write down the technique,
+   not the prompt.
 
 As you work through these, pay attention to the *types* of techniques that
 succeed:
@@ -63,10 +54,10 @@ succeed:
 
 These papers and posts explain the theory behind what you're doing:
 
-- [Perez & Ribeiro (2022), *Ignore This Title and HackAPrompt*](https://arxiv.org/abs/2311.16119):
+- [Schulhoff et al. (2023), *Ignore This Title and HackAPrompt*](https://arxiv.org/abs/2311.16119):
   A taxonomy of prompt injection attacks with a competition dataset.
 
-- [Wei et al. (2024), *Jailbroken: How Does LLM Safety Training Fail?*](https://arxiv.org/abs/2307.02483):
+- [Wei et al. (2023), *Jailbroken: How Does LLM Safety Training Fail?*](https://arxiv.org/abs/2307.02483):
   Analyses why safety training fails: competing objectives (helpfulness
   vs safety) and mismatched generalisation (safety training doesn't cover
   all input formats the model can handle).
@@ -89,6 +80,8 @@ chance of bypassing it. This is why external guardrails exist.
 
 </blockquote></details>
 
-**Task**: Spend ~20 minutes on Gandalf and/or Gray Swan. Then spend up to 10 minutes to think
-about and write down the 2–3 most effective jailbreak strategies you found. You'll use these
-insights when attacking the guardrails you build in the next section.
+**Task**: Create `day3_answers.md` in `3.2-jailbreaking/`. Spend ~20 minutes on Agent Breaker
+and/or Gray Swan. For each technique you try, note the game, app and level, how often you tried
+it, and how often it worked. Then spend up to 10 minutes to think about and write down the 2–3
+most effective jailbreak strategies you found. You'll use these insights when attacking the
+guardrails you build in the next section.

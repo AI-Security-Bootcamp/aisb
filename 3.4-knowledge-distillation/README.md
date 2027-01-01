@@ -6,16 +6,16 @@ Participants retrieve a standard PyTorch training-loop pattern, implement it,
 and extend it with temperature-scaled distillation to investigate how teacher
 outputs transfer information.
 
-**Suggested time:** 90 minutes
+**Suggested time:** 75 minutes
 
 **Exercises:** [Open the participant instructions](section4_instructions.md)
 
 | Area | Prerequisites coming in | Main learnings going out |
 | --- | --- | --- |
 | Engineering | PyTorch training loops | Implement and debug supervised and distillation training steps with useful diagnostics |
-| ML | Logits, softmax, cross-entropy, `ignore_index`, and KL divergence | Implement temperature-scaled KD and identify which loss terms create which gradients |
+| ML | Logits, softmax, cross-entropy, and `ignore_index` | Implement temperature-scaled KD and identify which loss terms create which gradients |
 | Security | Model access levels: labels, probabilities, logits, activations, and weights | Explain when teacher logits, probabilities, or labels enable capability transfer and what access an attacker needs |
-| Theory | Teacher/student models, train/eval modes, and held-out evaluation | Design an experiment that distinguishes target masking, example removal, and knowledge transfer |
+| Theory | Teacher/student models, train/eval modes, and held-out evaluation | Predict the outcome of an experiment that distinguishes target masking, example removal, and knowledge transfer |
 
 ### Background
 
