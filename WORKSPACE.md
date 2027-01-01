@@ -139,8 +139,8 @@ own computer, as Chrome, Edge and Firefox do.
 
 Ask the assistant to make a page for you, such as "show me the ROC curves of both monitors as an interactive page".
 A button for it appears in the chat: click it to open the page beside the lab, or Ctrl-click (on a Mac, Cmd-click) for
-a new tab. To change the page, ask for it. Your pages stay listed under **Files**, and those that run a server under
-**Ports** (⇄), where you can stop them.
+a new tab. To change the page, ask for it. Your pages stay listed under **Files**. Those that run a server are also
+under **Ports** (⇄), where you can stop them.
 
 ## Working with your partner, and with other tools
 
