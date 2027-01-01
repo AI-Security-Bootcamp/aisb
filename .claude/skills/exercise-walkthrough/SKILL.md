@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Simulate a first-time participant working through a day's exercise file and capture a detailed review. The value of this skill is that an author can't easily see the problems a learner hits — ambiguous wording, missing prerequisites, code that doesn't run, tests that fail for surprising reasons. To surface those, you have to approach the material the way a student would: in order, with only the information they'd have at each point.
 
-This walkthrough covers the way of working **without Workspace**: reading `*_instructions.md` and pasting code into an answers file. Sections with a `*_workspace.py` file have a second version of the exercises, for AISB Workspace, with some different text. This skill does not review that version; say so in the review's summary when the section has one.
+Every section has a `*_instructions.md` file, whose code students paste into an answers file. Sections that also have a `*_workspace.py` file have a second version of the same exercises, for AISB Workspace, with some different text. Review both: see [Sections with a Workspace lab](#sections-with-a-workspace-lab). The rest of this skill describes the instructions; for the lab, the same rules about reading in order and attempting first hold.
 
 ## Why progressive reading is the whole point
 
@@ -78,7 +78,7 @@ A summary with no task wording (just `Solution` / `Reference solution`) means th
 
 A student runs cells in an IDE or notebook where state persists between cells. Mirror this with a persistent Jupyter kernel via the bundled `scripts/kexec.py`, which handles kernel lifecycle and code execution.
 
-**Pin the connection file to the day directory.** Without this, two agents running the skill at once would attach to the same default kernel and clobber each other's state. Use `dayN-*/.kexec-kernel.json` as the connection file and pass it via `-c` on **every** kexec invocation — including `--start`, `--stop`, `--status`, and code-exec calls. The path is derivable from the day folder you're already working in, so there's nothing to remember mid-walkthrough.
+**Pin the connection file to the day directory.** Without this, two agents running the skill at once would attach to the same default kernel and clobber each other's state. Use `.kexec-kernel.json` in the section's folder as the connection file and pass it via `-c` on **every** kexec invocation — including `--start`, `--stop`, `--status`, and code-exec calls. The path is derivable from the day folder you're already working in, so there's nothing to remember mid-walkthrough.
 
 Use the venv's interpreter directly — `python` may not be on `PATH` and `source .venv/…/activate` differs by OS. The path is `.venv/bin/python` on macOS / Linux and `.venv/Scripts/python.exe` on Windows; Glob at the start to find which one exists, then use its full path everywhere below in place of `python`.
 
@@ -122,11 +122,11 @@ Do this once right after `--start`, before the Setup cell. If you hit a `NameErr
 
 ### 1. Locate files and create scratch state
 
-When the user says **"review day N"** (or "walk through day N", "do day N", etc.), they mean the student-facing instructions file — `dayN_instructions.md`, which lives under `dayN*/` (the exact folder name varies - glob for `day<N>*/day<N>_instructions.md`). The instructions file is the **only** input; the sibling `dayN_solution.py` is the authored source and is off-limits (see the top of this skill).
+When the user says **"review section N.S"** (or "walk through 2.2", etc.), they mean the student-facing files in the folder `N.S-topic/` (glob for `<N>.<S>-*/*_instructions.md`). "Review day N" means every section of that day, one after another, each with its own answers file and review. Day 0 is in `day0-setup/`. The student-facing files are the **only** input; the sibling `*_solution.py` is the authored source and is off-limits (see the top of this skill).
 
-- Instructions to read: `dayN-*/dayN_instructions.md`
-- Answer file to write: `dayN-*/dayN_answers.py` — **overwrite** if it exists, start clean, as if the student just created it.
-- Review output: `dayN-*/WALKTHROUGH_REVIEW.md` — create empty, append as you go.
+- Instructions to read: `N.S-topic/sectionS_instructions.md`
+- Answer file to write: `N.S-topic/dayN_answers.py` — **overwrite** if it exists, start clean, as if the student just created it.
+- Review output: `N.S-topic/WALKTHROUGH_REVIEW.md` — create empty, append as you go.
 
 **`dayN_answers.py` should look like what a real student would hand in** — not a review scratchpad. Keep it to:
 
@@ -161,7 +161,7 @@ For each section in the plan, in order:
 
 ### 3. Capture notes continuously
 
-**Write to `dayN-*/WALKTHROUGH_REVIEW.md` as you go — don't hold notes in your head or in chat.**
+**Write to `N.S-topic/WALKTHROUGH_REVIEW.md` as you go — don't hold notes in your head or in chat.**
 
 Use these tags:
 
@@ -175,7 +175,7 @@ For each note include:
 
 - **Where**: exercise number + approximate line range in the instructions file (using the clickable `[file.md:42-51](path#L42-L51)` format).
 - **What happened**: concrete observation — error message, the decision you had to make, how long you were stuck.
-- **Fix**: suggested change, described against the *solution.py* since that's the editable source (the `.md` is generated by the build script). Describe the change in prose — quote the instructions-file line you'd expect to see differently, and say what `if "SOLUTION":` block or prose paragraph in the solution file should be edited. **Do not open `*_solution.py` to locate it precisely** — the author knows their own file, and a vague-but-clearly-scoped suggestion ("in the Setup section, add a note about X") is fine.
+- **Fix**: suggested change, described against the *solution.py* since that's the editable source (the `.md` is generated by the build script). Describe the change in prose — quote the instructions-file line you'd expect to see differently, and say what `if "SOLUTION":` block or prose paragraph in the solution file should be edited. If only one version needs the change, say which: the solution file marks such text with `<!-- only: workspace -->` or `<!-- only: instructions -->`. **Do not open `*_solution.py` to locate it precisely** — the author knows their own file, and a vague-but-clearly-scoped suggestion ("in the Setup section, add a note about X") is fine.
 
 ### 4. Final summary
 
@@ -202,7 +202,15 @@ Good:
 Notes that specific are actionable. Notes that vague aren't.
 
 ### 5. Post review
-If the user asks you to fix issues after you're done with the review, address them in the solution file, do not edit instructions file directly.
+If the user asks you to fix issues after you're done with the review, address them in the solution file, do not edit the generated files (`*_instructions.md`, `*_workspace.py`, `*_test.py`) directly. `CLAUDE.md` describes the format. Then run `./build-instructions.sh <file>`.
+
+## Sections with a Workspace lab
+
+Walk through the lab first, **in a browser**, as a student does; don't open the `*_workspace.py` file. Start it with `aisb-workspace N.S-topic/sectionS_workspace.py` and do everything in the page: read, fill in cells and forms, run them, open hints, use the terminal. Workspace saves your work to `sectionS_answers.py`. If you have no browser to drive or Workspace is not installed, say so instead of reviewing the file.
+
+With Playwright, each `[data-cell-id]` element is a cell. Read one at a time with `innerText()`: unlike `textContent()`, it leaves out closed hints and answers. Fill in code with `keyboard.insertText()`, because `type()` adds indentation.
+
+Then compare the instructions with the lab, and run the code that only they have. Look for text about the other way of working (pasting code, forms, the wrong answers file) and for steps that one version is missing. Say in each note which version it is about.
 
 ## Scope and practical notes
 
