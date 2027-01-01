@@ -400,10 +400,10 @@ cd ~/aisb && git switch main && git pull && .venv-day2/bin/pip install -r requir
 ### AISB Workspace
 
 [AISB Workspace](https://github.com/AI-Security-Bootcamp/aisb-workspace) is the browser
-interface for the labs, with a built-in assistant. Only content branches that use it
-ship `aisb_utils/install_workspace.sh`; on those, the VM setup runs that script and
-participants get an `aisb-workspace` command (`WORKSPACE.md` on such a branch explains
-how to use it). On any other branch nothing changes.
+interface for the labs, with a built-in assistant. Participants choose between it and VS Code
+for each section. When the content ships `aisb_utils/install_workspace.sh`, the machine setup
+runs that script, and participants get an `aisb-workspace` command; `WORKSPACE.md` explains how
+to use it.
 
 By default each VM clones the public Workspace repository over HTTPS and builds it
 (about a minute, with Node downloaded if missing); `--workspace-ref` picks the branch or
@@ -414,7 +414,7 @@ its URL:
 # In a checkout of aisb-workspace; host the wheel at an https URL the VMs can download
 scripts/build.sh        # writes dist/aisb_workspace-<version>-py3-none-any.whl
 
-python instructor_setup/deploy_gcp.py create --day 2 --count 10 --branch aisb-workspace \
+python instructor_setup/deploy_gcp.py create --day 2 --count 10 \
     --ssh-key ~/.ssh/aisb_key --workspace-wheel https://.../aisb_workspace-0.1.0-py3-none-any.whl
 ```
 
@@ -438,10 +438,31 @@ pods whose log has the warning. To install or update Workspace on a running mach
 AISB_WORKSPACE_WHEEL=https://.../aisb_workspace-0.1.0-py3-none-any.whl bash ~/aisb/aisb_utils/install_workspace.sh
 ```
 
-Workspace listens on the VM's localhost only, and participants reach it through
-their SSH connection (VS Code forwards the port by itself), so the network rules
-stay as they are. The assistant bills the VM's OpenRouter key and has no spending
+Workspace listens on the machine's localhost only, and participants reach it by forwarding
+its port over SSH (`WORKSPACE.md` has the command), so the network rules stay as they are. The assistant bills the VM's OpenRouter key and has no spending
 limit of its own; cap it on the key.
+
+### Fixing a lab during the day
+
+1. Fix the section's `*_solution.py`, run `./build-instructions.sh`, and merge both the source and
+   the generated files into `main`. CI checks that they match.
+2. Announce it. Participants run this in their checkout, on the branch they are working on; it
+   keeps their work, also what they have not committed:
+
+   ```bash
+   git pull --no-rebase --no-edit --autostash origin main
+   ```
+
+3. Say in the announcement which exercise changed and what to do. People working without Workspace
+   have already pasted the old code into their answers file, so name the change they have to make
+   there. In Workspace, a notice says that the lab was updated and the assistant can merge the change.
+4. If tests or utilities changed, tell everyone to restart Python.
+
+Avoid changing `2.2-monitoring/prompts/*.txt` during the day: participants write their prompts into
+those files, so the pull would conflict with them.
+
+Example: "We fixed a test in Exercise 2.2.1. Run `git pull --no-rebase --no-edit --autostash origin main`,
+then restart Python. Nothing to change in your answers."
 
 ### When a VM fails or breaks
 
@@ -474,7 +495,9 @@ AISB Workspace keeps an event log on every machine it runs on
 (`~/.local/state/aisb-workspace/events.jsonl`, per system user). It records runs with their
 test results and error types by exercise, edits, solutions and hints used, participants'
 prompts to the assistant and what its answers cost, and Python, assistant and Workspace
-failures. It does not record code, outputs or the terminal, and sends nothing anywhere: the
+failures. People working on the same lab count towards the same lab, also in a copy of their own,
+and an update of a lab is recorded when it is offered to them and when they merge it. It does not
+record code, outputs or the terminal, and sends nothing anywhere: the
 event list is the Workspace repository's `docs/TELEMETRY.md`. A participant can turn it off
 with `telemetry = false` in `~/.config/aisb-workspace/config.toml`.
 

@@ -305,6 +305,17 @@ def test_an_exercise_is_finished_when_every_one_of_its_tests_passes():
     assert flag.startswith("red: test_defers_when_suspicious failed 4 times in 35 min: Expected defer")
 
 
+def test_personal_copies_count_towards_the_same_lab():
+    # Workspace logs the handed-out lab as `lab`, and the answers file the work is in as `file`.
+    events = [
+        run(0, "2.2.1", file="2.2-monitoring/section2_answers.py"),
+        run(1, "2.2.1", machine="vm-02", file="2.2-monitoring/section2_sam_answers.py"),
+    ]
+    [exercise] = telemetry.exercises(events)
+    assert exercise.key == ("2.2-monitoring/section2_workspace.py", "2.2.1")
+    assert len(exercise.time) == 2
+
+
 def test_exercises_are_ordered_by_number():
     keys = [("lab", "2.2.10"), ("lab", "2.2.1a"), ("lab", None), ("lab", "2.2.9"), ("lab", "2.2.1")]
     assert [k[1] for k in sorted(keys, key=telemetry.exercise_order)] == [

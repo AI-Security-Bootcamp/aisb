@@ -223,9 +223,10 @@ clone_repo() {
         # Record what the VM got, so `deploy_gcp.py logs` shows it without SSH.
         echo "Cloned $branch at $(as_user git -C "$REPO_DIR" log -1 --format='%h %s')"
     fi
-    # Participant-friendly defaults: `git pull` rebases local commits, and the
-    # first `git push` of a new branch sets its upstream automatically.
-    as_user git -C "$REPO_DIR" config pull.rebase true
+    # Participant-friendly defaults: `git pull` merges (rebasing a day branch that is
+    # already pushed would make the next push fail), and the first `git push` of a new
+    # branch sets its upstream automatically.
+    as_user git -C "$REPO_DIR" config pull.rebase false
     as_user git -C "$REPO_DIR" config --type bool push.autoSetupRemote true
 }
 
