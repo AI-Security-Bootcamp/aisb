@@ -87,6 +87,10 @@ Each content day is split into numbered section folders named `X.Y-topic`, where
 
 The README background is part of the section: review it before beginning the exercises. Only resources explicitly marked **optional longer reading** may be skipped. In each prerequisite table, you should be able to demonstrate every incoming competency with a short question or task; `-` means that the section has no additional prerequisite in that category.
 
+#### With Workspace
+
+In a terminal on the machine that runs the lab, from the repository's folder, run `aisb-workspace` and open the address it prints. On a remote machine, [forward the port](WORKSPACE.md#opening-a-lab) first. [WORKSPACE.md](WORKSPACE.md) explains the rest.
+
 #### Without Workspace
 
 Open the section's `*_instructions.md` file. We recommend you open it in your IDE and view the markdown (right-click and select "Open Preview" in VS Code).
@@ -103,10 +107,6 @@ Each section folder also contains a `*_solution.py` file (for example `section1_
 If you add more code at the bottom of the file and follow it with another `# %%`, this will create another cell which can be run independently in the same session. Cells can be run many times and in any order you choose; the session will maintain variables and state until it is restarted. 
 
 </details>
-
-#### With Workspace
-
-In a terminal on the machine that runs the lab, from the repository's folder, run `aisb-workspace` and open the address it prints. On a remote machine, [forward the port](WORKSPACE.md#opening-a-lab) first. [WORKSPACE.md](WORKSPACE.md) explains the rest.
 
 ### Using git
 We recommend you save your progress for each day (the answer files you will create with your assigned partner) to a branch in this repo. This will make it possible for you to switch between computers you will use while pair programming, and make your solution available for you to reference later.
