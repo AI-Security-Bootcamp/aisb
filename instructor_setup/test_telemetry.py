@@ -24,7 +24,7 @@ def event(kind: str, minute: float, machine: str = "vm-01", user: str = "root", 
         "machine": machine,
         "user": user,
         "repo": "/root/aisb",
-        "lab": "2.2-monitoring/day2_answers.py",
+        "lab": "2.2-monitoring/section2_workspace.py",
         **fields,
     }
 
@@ -219,7 +219,7 @@ def test_time_counts_only_short_pauses_and_goes_to_the_exercise_worked_on():
     ]
     spent = telemetry.active_time(events)
     seat = ("vm-01", "root", "/root/aisb")
-    lab = "2.2-monitoring/day2_answers.py"
+    lab = "2.2-monitoring/section2_workspace.py"
     assert spent[(seat, (lab, "2.2.1"))] == timedelta(minutes=2)
     assert spent[(seat, (lab, "2.2.2"))] == timedelta(minutes=5)
 
@@ -235,7 +235,7 @@ def test_time_waiting_for_a_run_counts():
     ]
     spent = telemetry.active_time(events)
     seat = ("vm-01", "root", "/root/aisb")
-    lab = "2.2-monitoring/day2_answers.py"
+    lab = "2.2-monitoring/section2_workspace.py"
     assert spent[(seat, (lab, "2.2.1"))] == timedelta(minutes=14)
     assert spent[(seat, (lab, "2.2.2"))] == timedelta(minutes=10)
     assert spent[(seat, (lab, "2.2.3"))] == timedelta(minutes=60)
@@ -277,7 +277,7 @@ def test_a_prompt_with_no_cell_focused_goes_to_the_exercise_the_seat_is_on():
         event("cell_edited", 1, exercise="2.2.1", machine="vm-02"),
         event("assistant_prompt", 2, text="Is this right?"),  # no cell focused
         event("assistant_turn", 3, cost_usd=0.5),
-        event("assistant_prompt", 4, text="Another lab?", lab="2.3-control/day2_answers.py"),
+        event("assistant_prompt", 4, text="Another lab?", lab="2.3-control/section3_workspace.py"),
     ]
     by_number = {(x.key[0][:3], x.key[1]): x for x in telemetry.exercises(events)}
 
