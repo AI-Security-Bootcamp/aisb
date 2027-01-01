@@ -504,7 +504,7 @@ Before submitting a solution file, verify:
 Each instructional folder has a `README.md` with:
 
 - a section-level suggested time and where the exercises are: a link to `*_instructions.md` and, if the
-  section has a Workspace lab, the command that opens it (or a note that there is none);
+  section has a Workspace lab, the command that opens it;
 - a table of observable incoming prerequisites and outgoing learning outcomes,
   split into engineering, ML, security, and theory;
 - `-` for any prerequisite category with no section-specific requirement;
