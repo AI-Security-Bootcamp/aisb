@@ -207,4 +207,4 @@ create_environment "$python"
 install_workspace
 configure_assistant
 install_command
-say "To start it:  cd $REPO_DIR && aisb-workspace   (then choose a lab in the page)"
+say "To start it:  cd $REPO_DIR && aisb-workspace   (it runs in the background; choose a lab in the page)"
