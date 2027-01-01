@@ -28,7 +28,6 @@ Create a `.env` file in the repo root (it is gitignored):
 ```
 OPENROUTER_API_KEY=sk-or-v1-...
 RUNPOD_API_KEY=...
-LAMBDA_API_KEY=...          # only if using Lambda Cloud
 HF_TOKEN=hf_...             # needed for Day 4 gated models
 ```
 
