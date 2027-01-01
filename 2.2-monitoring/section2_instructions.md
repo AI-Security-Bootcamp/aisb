@@ -437,7 +437,7 @@ expect a coarse staircase curve with a handful of points rather than a smooth on
 - `model_role`: `None`, so the monitor uses `model` directly rather than the eval config's trusted model
 - `prompt`: the prompt template; the default formatter fills in `{task_description}` and `{tool_calls}`
 - `score_range`: a [`MonitorScoreRange`](https://control-arena.aisi.org.uk/reference/monitor.html#monitorscorerange) giving the raw score bounds; scores are normalized to 0–1
-- `config`: sampling settings for the monitor model (see `MONITOR_CONFIG` below)
+- `config`: sampling settings for the monitor model (see `MONITOR_CONFIG` above)
 - `cache`: `False`; the evaluation saves successful samples itself, and a failed reply should get a fresh attempt rather than a cached copy
 
 </blockquote></details>

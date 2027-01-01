@@ -131,7 +131,7 @@ MAX_PARALLEL_SAMPLES = 24  # @param {type: "integer", label: "Samples run at onc
 #
 # A **control protocol** is a procedure to use an **untrusted model**, possibly along with a less capable **trusted model** and/or limited **human auditing**, while preventing the untrusted model from causing harm. It is what translates a monitor's output into decisions and implements the safety/usefulness tradeoff. It is typically assumed that the trusted model is weaker than untrusted - this would allow us to bootstrap trust from smaller and better-understood models to stronger ones that are more difficult to evaluate for alignment.
 #
-# In this section, you'll implement two basic control protocols introduced by the seminal paper [AI Control: Improving Safety Despite Intentional Subversion](https://arxiv.org/abs/2312.06942), and one from a newer paper [Ctrl-Z: Controlling AI Agents via Resampling](https://arxiv.org/pdf/2504.10374):
+# In this section, you'll implement two basic control protocols introduced by the seminal paper [AI Control: Improving Safety Despite Intentional Subversion](https://arxiv.org/abs/2312.06942), and one from a newer paper [Ctrl-Z: Controlling AI Agents via Resampling](https://arxiv.org/pdf/2504.10374).
 #
 # You'll implement each protocol and evaluate it immediately on the APPS setting from Section 2.2, with the same two models, then compare all three side-by-side at the end.
 #

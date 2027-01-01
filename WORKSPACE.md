@@ -121,9 +121,9 @@ If it also says that tests or helper files changed, restart Python.
 **Terminal** in the top bar (or Ctrl+`) opens a terminal at the bottom of the page, in the
 repository's folder. It is a tmux session: closing the panel leaves it running, and the next time you
 open the terminal it is there again; **End session**, or `aisb-workspace stop`, ends it. Shell snippets in
-the labs have **Run** (runs them in the terminal) and **Paste** (puts them there to edit first). Run
-only runs a command at the shell prompt: while a program such as `inspect view` runs in the
-terminal, it pastes the command without running it and says so. Commands meant for your own laptop
+the labs have **Run** (runs them in the terminal) and **Paste** (puts them there to edit first).
+Both need the shell prompt: while a program such as `inspect view` runs in the terminal, they put
+nothing there and say so. Stop it first with Ctrl+C. Commands meant for your own laptop
 have only **Copy**. The assistant can read the terminal, so you can ask it about what you see there;
 commands it suggests come with the same buttons, and you decide whether to run them.
 
