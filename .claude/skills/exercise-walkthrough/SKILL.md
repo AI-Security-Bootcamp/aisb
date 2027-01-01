@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Simulate a first-time participant working through a day's exercise file and capture a detailed review. The value of this skill is that an author can't easily see the problems a learner hits — ambiguous wording, missing prerequisites, code that doesn't run, tests that fail for surprising reasons. To surface those, you have to approach the material the way a student would: in order, with only the information they'd have at each point.
 
-Every section has a `*_instructions.md` file, whose code students paste into an answers file. Sections that also have a `*_workspace.py` file have a second version of the same exercises, for AISB Workspace, with some different text. Review both: see [Sections with a Workspace lab](#sections-with-a-workspace-lab). The rest of this skill describes the instructions; the same rules hold for the lab.
+Every section has a `*_instructions.md` file, whose code students paste into an answers file. Sections that also have a `*_workspace.py` file have a second version of the same exercises, for AISB Workspace, with some different text. Review both: see [Sections with a Workspace lab](#sections-with-a-workspace-lab). The rest of this skill describes the instructions; for the lab, the same rules about reading in order and attempting first hold.
 
 ## Why progressive reading is the whole point
 
@@ -206,24 +206,11 @@ If the user asks you to fix issues after you're done with the review, address th
 
 ## Sections with a Workspace lab
 
-Both versions are generated from the same solution file, so most of the text and code is the same. Walk through one in full, and then check the other where it differs. Walk through the lab in full unless the user asks for the instructions.
+Walk through the lab first, **in a browser**, as a student does; don't open the `*_workspace.py` file. Start it with `aisb-workspace N.S-topic/sectionS_workspace.py` and do everything in the page: read, fill in cells and forms, run them, open hints, use the terminal. Workspace saves your work to `sectionS_answers.py`. If you have no browser to drive or Workspace is not installed, say so instead of reviewing the file.
 
-**The lab in full.** Work as described above, with these differences:
+With Playwright, each `[data-cell-id]` element is a cell. Read one at a time with `innerText()`: unlike `textContent()`, it leaves out closed hints and answers. Fill in code with `keyboard.insertText()`, because `type()` adds indentation.
 
-- **Reading plan:** grep the `*_workspace.py` file for cells (`^# %%`), headers (`^# #{1,4} `) and folds (`^# .*</?(summary|details)>`). Text is in `# ` lines. Read it in the same chunks, and leave `<details>` bodies until after your attempt.
-- **Answers file:** never edit the `*_workspace.py` file. The work goes into `sectionS_answers.py`, a copy of the lab. Starting `aisb-workspace N.S-topic/sectionS_workspace.py` and opening its address makes the copy. Without Workspace, copy the file yourself, and delete your copy afterwards: Workspace does not open answers files it did not make.
-- **Cells are already in place:** fill in the code cells, and write answers to questions in the cells marked `editable=true`.
-- **Running:** in Workspace, or with `kexec.py`, one cell at a time. Lines with `# @param` are fields of a form in Workspace and ordinary assignments in Python.
-- **Reference solutions** of code are behind **Show reference solution** in the exercise's menu. An exercise can also name a file, such as `solution="reference_solutions/monitor_instructions.txt"`. Look at either only after your attempt.
-- **In the page:** if you can drive a browser, also check that forms and hints make sense, that links and images open, and that the run buttons on commands work. If you can't, list this as not checked.
-
-**The other version.** Now that you know the section, compare the two files. Read what only the second version has, and run the code that only it has. Typical problems:
-
-- text about the other way of working: pasting code, a form, the wrong answers file;
-- a step that one version is missing, such as part of the setup or how to save a prompt;
-- something only Workspace shows, such as a field's help text, that the instructions need too.
-
-Say in each note which version it is about, unless it is about both.
+Then compare the instructions with the lab, and run the code that only they have. Look for text about the other way of working (pasting code, forms, the wrong answers file) and for steps that one version is missing. Say in each note which version it is about.
 
 ## Scope and practical notes
 
