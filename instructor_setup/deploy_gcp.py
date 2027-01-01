@@ -666,9 +666,8 @@ def parse_args() -> argparse.Namespace:
     create.add_argument("--workspace-wheel", default=os.environ.get("AISB_WORKSPACE_WHEEL"),
                         help="https URL of an AISB Workspace wheel to install on each VM. "
                              "Only branches that ship aisb_utils/install_workspace.sh "
-                             "install Workspace (default: build the aisb-workspace "
-                             "repository on the VM, which needs a git key that can read it; "
-                             "or $AISB_WORKSPACE_WHEEL)")
+                             "install Workspace (default: clone the public aisb-workspace "
+                             "repository and build it on the VM; or $AISB_WORKSPACE_WHEEL)")
     create.add_argument("--workspace-ref", default=os.environ.get("AISB_WORKSPACE_REF"),
                         help="branch or tag of the aisb-workspace repository to build when "
                              "no wheel is given (default: main, or $AISB_WORKSPACE_REF)")
