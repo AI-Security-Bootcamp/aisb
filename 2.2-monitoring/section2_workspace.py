@@ -53,8 +53,10 @@
 # git config pull.rebase false
 # git config --type bool push.autoSetupRemote true
 # git config user.name "YOUR NAMES HERE"
-# git config user.email "YOUR EMAIL HERE"
+# git config user.email "YOUR GITHUB NOREPLY EMAIL"
 # ```
+#
+# For the email, use your [GitHub noreply address](https://github.com/settings/emails), as on Day 0.
 #
 # The VM is deleted after the day, so commit and push often.
 #
