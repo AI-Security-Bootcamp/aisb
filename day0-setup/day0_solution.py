@@ -35,7 +35,7 @@ with the setup.
 ### Save your answers
 
 > **Learning Objectives**
-> - Commit and push your answer file, and get updates to the labs
+> - Commit and push your answer file
 """
 
 # %% [markdown] only="workspace"
@@ -461,33 +461,6 @@ For self-study, use your fork as the push destination.
 - ✅ You should see confirmation messages for each step
 - If push is denied, check that the remote is your fork, or ask an instructor
   for access to the bootcamp repository.
-"""
-
-# %% [markdown]
-"""
-## Exercise 0.5: Get updates to the labs
-
-> **Difficulty**: 1/5
-> **Importance**: 3/5
-
-If the instructors fix a lab during the day, they will ask you to run this command. It brings the
-fix into your day's branch and keeps your work, also what you have not committed yet. Try it now, on
-the branch you just pushed:
-
-```bash
-git pull --no-rebase --no-edit --autostash origin main
-```
-
-It should end without an error, and `git push` should still work after it.
-
-<!-- only: workspace -->
-Your copy of the lab does not change by itself. When the lab you have open was updated, Workspace
-says **This lab was updated** and offers to have the assistant merge the changes into your copy, or to
-show them to you.
-<!-- only: instructions -->
-The instructions change, but not the code you have already pasted into your answer file. The
-instructors will say which exercise changed and what to do.
-<!-- end -->
 """
 
 # %% [markdown]
