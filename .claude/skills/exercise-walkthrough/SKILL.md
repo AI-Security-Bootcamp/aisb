@@ -76,7 +76,7 @@ A summary with no task wording (just `Solution` / `Reference solution`) means th
 
 A student runs cells in an IDE or notebook where state persists between cells. Mirror this with a persistent Jupyter kernel via the bundled `scripts/kexec.py`, which handles kernel lifecycle and code execution.
 
-**Pin the connection file to the day directory.** Without this, two agents running the skill at once would attach to the same default kernel and clobber each other's state. Use `dayN-*/.kexec-kernel.json` as the connection file and pass it via `-c` on **every** kexec invocation — including `--start`, `--stop`, `--status`, and code-exec calls. The path is derivable from the day folder you're already working in, so there's nothing to remember mid-walkthrough.
+**Pin the connection file to the section's folder.** Without this, two agents running the skill at once would attach to the same default kernel and clobber each other's state. The folder of the connection file is also the kernel's working directory, so `from section1_test import ...` works as it does in VS Code. Use `N.S-*/.kexec-kernel.json` as the connection file and pass it via `-c` on **every** kexec invocation — including `--start`, `--stop`, `--status`, and code-exec calls. The path is derivable from the folder you're already working in, so there's nothing to remember mid-walkthrough.
 
 Use the venv's interpreter directly — `python` may not be on `PATH` and `source .venv/…/activate` differs by OS. The path is `.venv/bin/python` on macOS / Linux and `.venv/Scripts/python.exe` on Windows; Glob at the start to find which one exists, then use its full path everywhere below in place of `python`.
 
@@ -89,6 +89,8 @@ EOF
 ```
 
 State (variables, imports, open file handles) persists across calls that share the same `-c` path — exactly like in a notebook.
+
+If your shell tool ends a call before its cell is done, the cell goes on running, but its output is lost. Wait, then send the next cell: until the kernel is free, `kexec.py` answers `still busy` (exit code 2).
 
 Lifecycle commands (always with the same `-c`):
 
@@ -120,11 +122,11 @@ Do this once right after `--start`, before the Setup cell. If you hit a `NameErr
 
 ### 1. Locate files and create scratch state
 
-When the user says **"review day N"** (or "walk through day N", "do day N", etc.), they mean the student-facing instructions file — `dayN_instructions.md`, which lives under `dayN*/` (the exact folder name varies - glob for `day<N>*/day<N>_instructions.md`). The instructions file is the **only** input; the sibling `dayN_solution.py` is the authored source and is off-limits (see the top of this skill).
+When the user says **"review N.S"** (or "walk through 1.1", "do section 1.1", etc.), they mean the student-facing instructions file in that section's folder: glob for `N.S-*/*_instructions.md` (6.2 has two; Day 0 is `day0-setup/day0_instructions.md`). **"Review day N"** means every section of that day, one walkthrough after the other. The instructions file is the **only** input; the sibling `*_solution.py` is the authored source and is off-limits (see the top of this skill).
 
-- Instructions to read: `dayN-*/dayN_instructions.md`
-- Answer file to write: `dayN-*/dayN_answers.py` — **overwrite** if it exists, start clean, as if the student just created it.
-- Review output: `dayN-*/WALKTHROUGH_REVIEW.md` — create empty, append as you go.
+- Instructions to read: `N.S-*/*_instructions.md`
+- Answer file to write: `N.S-*/dayN_answers.py` — start clean, as if the student just created it. If it already exists, it may be somebody's own work: leave it alone and use `dayN_walkthrough_answers.py` instead (**overwrite** that one if it exists).
+- Review output: `N.S-*/WALKTHROUGH_REVIEW.md` — create empty, append as you go.
 
 **`dayN_answers.py` should look like what a real student would hand in** — not a review scratchpad. Keep it to:
 
@@ -159,7 +161,7 @@ For each section in the plan, in order:
 
 ### 3. Capture notes continuously
 
-**Write to `dayN-*/WALKTHROUGH_REVIEW.md` as you go — don't hold notes in your head or in chat.**
+**Write to `N.S-*/WALKTHROUGH_REVIEW.md` as you go — don't hold notes in your head or in chat.**
 
 Use these tags:
 
@@ -189,13 +191,13 @@ Bad:
 
 > The setup is confusing.
 
-Good:
+Good (an invented exercise):
 
-> ⚠️ Ambiguous — Setup, [section1_instructions.md:41-78](1.1-llm-internals/section1_instructions.md#L41-L78)
+> ⚠️ Ambiguous — Exercise 9.1.2, [section1_instructions.md:120-131](9.1-example/section1_instructions.md#L120-L131)
 >
-> The setup block imports `from section1_test import test_serialization` inside Exercise 1.1.1's code block ([section1_instructions.md:152](1.1-llm-internals/section1_instructions.md#L152)). At the moment a student pastes setup into `section1_answers.py`, `section1_test.py` doesn't exist — it's a build artifact. A student who hasn't run `./build-instructions.sh` yet will hit `ModuleNotFoundError` and have no hint why.
+> The docstring asks for "the top tokens" but doesn't say in which order. I returned them by position, and `test_top_tokens` failed with "wrong tokens", which doesn't say that it expects them sorted by probability. It took me about five minutes to find out.
 >
-> Fix in `section1_solution.py`: add one line to the Setup prose, e.g. "Make sure `./build-instructions.sh` has been run first so that `section1_test.py` exists." Alternatively, lazy-import inside the test call.
+> Fix in `section1_solution.py`: add "sorted by probability, highest first" to the docstring of `top_tokens`, and name the order in the assert message.
 
 Notes that specific are actionable. Notes that vague aren't.
 

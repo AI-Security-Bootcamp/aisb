@@ -10,7 +10,7 @@ and tells you which sections fail.
 
 Workflow for one section, e.g. 1.2-logprobs/section2_solution.py:
 
-    1. Generate 1.2-logprobs/section2_answers.py containing the correct code.
+    1. Generate 1.2-logprobs/section2_generated_answers.py containing the correct code.
     2. Run it with the section folder as the working directory, so its
        `from section2_test import test_...` imports resolve.
     3. Delete the answers file immediately, pass or fail.
@@ -19,18 +19,19 @@ Workflow for one section, e.g. 1.2-logprobs/section2_solution.py:
        4.3's abliterated_qwen3/, 4.4's LoRA adapter). These are finished
        answers too -- a pair could load them instead of training their own.
 
-Steps 3 and 4 are is the default and should stay that way on any machine participants can
+Steps 3 and 4 are the default and should stay that way on any machine participants can
 reach: the answers file contains every solution for the section. It is written,
 executed, and removed inside a try/finally, and a stale-file sweep at startup
 cleans up after a hard kill. The sweep only removes generated names
-(section2_answers.py next to section2_solution.py), never participants' own
-dayN_answers.py.
+(section2_generated_answers.py next to section2_solution.py), never participants'
+own dayN_answers.py.
 
 Step 4 snapshots the section folder before the run and removes only paths that
 did not exist then, so files a participant already had there are left alone,
 even if the run overwrote them. Unlike the answers file, those outputs have no
 fixed names to sweep, so a hard kill (SIGKILL, a dropped SSH session) can leave
-them behind; `--provision --reset` moves them aside.
+them behind; `--provision --reset` moves them aside. New .py, .md and .ipynb
+files stay: no section writes any, so a participant started them during the run.
 
 Pass --remain to keep the generated files instead, so a failing section can be
 edited and re-run by hand. They are still swept away at the start of the next
@@ -46,6 +47,10 @@ Usage:
     python aisb_utils/test_solutions.py --day 3 --skip 3.3.5   # all but that exercise
     python aisb_utils/test_solutions.py --day 3 --skip 3.4     # all but that section
 
+Run it in the environment that the day needs. It also needs black and libcst,
+which only the main requirements.txt installs:
+    pip install "black~=25.1.0" "libcst~=1.8.0"
+
 Every run starts with a CUDA preflight, and a day that needs a GPU stops there
 if there is not a usable one (--no-gpu-check overrides).
 
@@ -54,6 +59,8 @@ Exit status is 0 only if every section ran to completion with exit code 0.
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import os
 import re
 import shutil
@@ -77,10 +84,12 @@ PROJECT_ROOT = AISB_UTILS_DIR.parent
 if str(AISB_UTILS_DIR) not in sys.path:
     sys.path.insert(0, str(AISB_UTILS_DIR))
 
-from solution_parsing import build_reference_py  # noqa: E402
+from solution_parsing import build, build_reference_py  # noqa: E402
 
 SOLUTION_SUFFIX = "_solution.py"
-ANSWERS_SUFFIX = "_answers.py"
+# Not "_answers.py": participants work in day0_answers.py (Day 0) and
+# wiki_answers.py (6.2), which this script must never overwrite or delete.
+ANSWERS_SUFFIX = "_generated_answers.py"
 TEST_SUFFIX = "_test.py"
 
 # Content folders are named "<day>.<section>-slug" (1.2-logprobs), except Day 0
@@ -97,12 +106,11 @@ DEFAULT_TIMEOUT = 1800
 # self-contained.
 FAILURE_TAIL_LINES = 40
 
-# Days whose sections only call a hosted API: they need an OpenRouter key, not
-# a GPU. Every other day loads local model weights, and without a usable GPU
-# those sections either crash on the first .to("cuda") or silently fall back to
-# CPU and grind until the timeout kills them -- which looks like a hang, not a
-# missing GPU. Mirrors LIGHT_SETUP_DAYS in runpod_setup/deploy_runpod.py.
-API_ONLY_DAYS = {"1", "2"}
+# Sections that need no GPU: they call a hosted API, are prose, or run on the CPU
+# (Day 0, 7.3). The others load local model weights, and without a usable GPU
+# they either crash on the first .to("cuda") or silently fall back to CPU and
+# grind until the timeout kills them -- which looks like a hang, not a missing GPU.
+NO_GPU_SECTIONS = ("day0", "1.", "2.", "6.2", "7.")
 
 # Run in a subprocess so the check cannot leave a CUDA context (and its several
 # hundred MB of VRAM) behind in this process for the sections to trip over.
@@ -282,7 +290,7 @@ def drop_skipped_sections(solutions: list[Path], skip: set[str]) -> tuple[list[P
 # ─────────────────────────────────────────────────────────────────────────────
 
 def answers_path(solution: Path) -> Path:
-    """section2_solution.py -> section2_answers.py, in the same folder."""
+    """section2_solution.py -> section2_generated_answers.py, in the same folder."""
     return solution.with_name(solution.name[: -len(SOLUTION_SUFFIX)] + ANSWERS_SUFFIX)
 
 
@@ -302,30 +310,35 @@ def remove_stale_answers(dirs: list[Path]) -> None:
                 print(f"  Removed stale answers file: {rel(stale)}")
 
 
+def check_tests_are_built(solution: Path) -> None:
+    """Raise ValueError if the test file isn't what the solution file builds to now.
+
+    The run imports its tests from that file. If it is out of date, a PASS says
+    nothing about the tests in the solution file.
+    """
+    test_file = solution.with_name(solution.name[: -len(SOLUTION_SUFFIX)] + TEST_SUFFIX)
+    instructions, tests = io.StringIO(), io.StringIO()
+    instructions.name, tests.name = "", test_file.name
+    with open(solution, "r") as infile, contextlib.redirect_stdout(io.StringIO()):
+        build(infile, instructions, tests)
+    if not test_file.exists() or test_file.read_text() != tests.getvalue():
+        raise ValueError(f"{rel(test_file)} is out of date. Run ./build-instructions.sh, then this again.")
+
+
 def generate_answers(solution: Path, skip: set[str] = frozenset()) -> tuple[Path, set[str]]:
     """Write the filled-in answers file next to its solution file.
 
-    Reuses the same extraction the `--reference` build uses -- keep the body of
-    every `if "SOLUTION":` block, drop SKIP blocks -- but with inline_tests=True,
-    For Day 4, each `test_*` stays defined inline rather than being replaced by
-    an import from the section's generated test module, so the run uses one
-    process with a single copy of the shared TEST_FIXTURE setup (one loaded
-    model) -- as a student's file does -- and identity-based checks behave the
-    same as they do for a participant. Other days keep the import-based build.
-    Any exercise ids in `skip` are then cut from the result.
+    Reuses the same extraction the `--reference` build uses: keep the body of
+    every `if "SOLUTION":` block, drop SKIP blocks, and import each `test_*`
+    from the section's generated test module, as participants do. Any exercise
+    ids in `skip` are then cut from the result.
 
     Returns the answers path and the skipped ids that matched this section.
     """
     answers = answers_path(solution)
     test_file = solution.with_name(solution.name[: -len(SOLUTION_SUFFIX)] + TEST_SUFFIX)
-    # Scope the inline-tests build (single shared-fixture load) to Day 4 for now:
-    # its sections compare object identity of a shared model, which needs one
-    # model instance. Every other day keeps the import-based build unchanged, so
-    # this cannot regress them. Widen this once a regression pass confirms it.
-    day = solution.parent.name.split(".", 1)[0]
-    inline = day == "4"
     with open(solution, "r") as infile, open(answers, "w") as outfile:
-        build_reference_py(infile, outfile, test_file.name, inline_tests=inline)
+        build_reference_py(infile, outfile, test_file.name)
 
     exercises = {s for s in skip if s.count(".") == 2}
     if not exercises:
@@ -365,7 +378,8 @@ def run_answers(solution: Path, answers: Path, timeout: int) -> Result:
     """
     start = time.time()
     captured: list[str] = []
-    timed_out = threading.Event()
+    timed_out = ended = False
+    error: Exception | None = None
 
     process = subprocess.Popen(
         # Run by bare filename with cwd set, so tracebacks show the short path.
@@ -380,27 +394,38 @@ def run_answers(solution: Path, answers: Path, timeout: int) -> Result:
         env={**os.environ, "PYTHONUNBUFFERED": "1"},
     )
 
-    # Reading the pipe blocks, so the timeout needs its own timer rather than
-    # process.wait(timeout=...), which would only be reached after the child
-    # has already closed stdout.
-    def kill_on_timeout() -> None:
-        timed_out.set()
-        process.kill()
-
-    watchdog = threading.Timer(timeout, kill_on_timeout)
-    watchdog.start()
-    try:
+    # Read in a thread: a process that the section started can keep the pipe
+    # open after the section itself has ended or been killed.
+    def stream_output() -> None:
+        nonlocal error
         assert process.stdout is not None
-        for line in process.stdout:
-            # Indent the child's output so it is visually nested under the
-            # section header we printed before starting it.
-            print(f"    {line}", end="")
-            captured.append(line)
+        try:
+            for line in process.stdout:
+                if ended:
+                    return  # a thread that still prints while Python exits would crash it
+                # Indent the child's output so it is visually nested under the
+                # section header we printed before starting it.
+                print(f"    {line}", end="")
+                captured.append(line)
+        except Exception as e:  # e.g. our own output was closed
+            error = e
+            process.kill()  # nobody reads its output any more, so it would block
+
+    reader = threading.Thread(target=stream_output, daemon=True)
+    reader.start()
+    try:
+        returncode = process.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        timed_out = True
+        process.kill()
         returncode = process.wait()
     finally:
-        watchdog.cancel()
+        reader.join(timeout=5)
+        ended = True
+    if error:
+        raise error
 
-    if timed_out.is_set():
+    if timed_out:
         message = f"TIMED OUT after {timeout}s (killed)\n"
         print(f"    {message}", end="")
         captured.append(message)
@@ -410,7 +435,7 @@ def run_answers(solution: Path, answers: Path, timeout: int) -> Result:
         returncode=returncode,
         seconds=time.time() - start,
         output="".join(captured),
-        timed_out=timed_out.is_set(),
+        timed_out=timed_out,
     )
 
 
@@ -438,6 +463,8 @@ def remove_new_paths(folder: Path, before: set[Path]) -> list[Path]:
     for path in sorted(new, key=lambda p: len(p.parts)):
         if any(parent in new for parent in path.parents):
             continue  # inside a new directory removed (or to be removed) whole
+        if path.suffix in {".py", ".md", ".ipynb"}:
+            continue  # no section writes these: a participant's new answers file
         try:
             if path.is_dir() and not path.is_symlink():
                 shutil.rmtree(path)
@@ -464,6 +491,12 @@ def check_solution(
     section folder. Pass remain=True to leave all of it on disk for debugging,
     and skip={"3.3.5", ...} to cut those exercises before running.
     """
+    try:
+        check_tests_are_built(solution)
+    except (cst.ParserSyntaxError, ValueError) as e:
+        print(f"    {e}")
+        return Result(solution=solution, returncode=1, seconds=0.0, output=str(e))
+
     before = snapshot_paths(solution.parent)
     answers, skipped = generate_answers(solution, skip)
     try:
@@ -594,7 +627,7 @@ def main() -> int:
     parser.add_argument(
         "--remain",
         action="store_true",
-        help="Keep the generated *_answers.py files, and everything else the "
+        help="Keep the *_generated_answers.py files, and everything else the "
              "run created in the section folder (trained models, checkpoints), "
              "instead of deleting them, so a failing section can be edited and "
              "re-run by hand. They hold the full solutions, so avoid this on "
@@ -631,7 +664,7 @@ def main() -> int:
     # Fail fast on a GPU day with no usable GPU. Without this the run gets as
     # far as the first section that loads weights and then either dies with a
     # CUDA error 20 minutes in, or quietly runs on CPU until the timeout.
-    needs_gpu = args.all or any(day not in API_ONLY_DAYS for day in args.days or [])
+    needs_gpu = any(not section_id(s).startswith(NO_GPU_SECTIONS) for s in solutions)
     if args.no_gpu_check:
         print("\n  GPU: check skipped (--no-gpu-check)")
     else:
@@ -691,7 +724,8 @@ def main() -> int:
                 print(f"    {rel(kept)}")
         print("  The next run sweeps these away before regenerating them.")
 
-    return 1 if any(not r.ok for r in results) else 0
+    # Fewer results than sections: the run was interrupted
+    return 0 if len(results) == len(solutions) and all(r.ok for r in results) else 1
 
 
 if __name__ == "__main__":

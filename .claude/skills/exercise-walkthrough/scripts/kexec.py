@@ -26,12 +26,15 @@ Connection-file location (in order of precedence):
     2. $CLAUDE_KERNEL_CONNECTION_FILE
     3. <tempdir>/claude_kernel/kernel.json
 
+The folder of the connection file is also the kernel's working directory. Put the
+file next to the answers file, so that `from section1_test import ...` works.
+
 Exit codes
 ----------
     0 — executed successfully (or lifecycle command succeeded)
     1 — code raised an exception in the kernel (traceback printed to stderr),
         or --status found no running kernel
-    2 — infrastructure failure (kernel failed to start, timeout, etc.)
+    2 — infrastructure failure (kernel failed to start, died, or is still busy)
 """
 
 from __future__ import annotations
@@ -43,6 +46,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from queue import Empty
 
 from jupyter_client import BlockingKernelClient
 
@@ -50,7 +54,7 @@ DEFAULT_CONNECTION_FILE = Path(tempfile.gettempdir()) / "claude_kernel" / "kerne
 ENV_VAR = "CLAUDE_KERNEL_CONNECTION_FILE"
 
 STARTUP_TIMEOUT = 20  # seconds to wait for a freshly spawned kernel to become ready
-EXEC_TIMEOUT = 120  # seconds to wait for a single iopub message during execute
+SILENCE_TIMEOUT = 10  # seconds without output from a cell before we check that the kernel is alive
 READY_PROBE_TIMEOUT = 2  # short probe used when checking if a kernel is alive
 
 
@@ -75,6 +79,8 @@ def kernel_alive(conn: Path) -> bool:
         try:
             kc.wait_for_ready(timeout=READY_PROBE_TIMEOUT)
             return True
+        except RuntimeError:
+            return kc.is_alive()  # a busy kernel doesn't answer, but has a heartbeat
         finally:
             kc.stop_channels()
     except Exception:
@@ -82,24 +88,20 @@ def kernel_alive(conn: Path) -> bool:
 
 
 def _spawn_detached_kernel(conn: Path) -> None:
-    """Launch `jupyter kernel` as a detached background process.
+    """Launch a kernel in this Python environment as a detached background process.
 
     The kernel outlives this script: on POSIX we start a new session; on
     Windows we use DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP. Stdio is
     redirected to DEVNULL so the child doesn't keep our terminal handles.
     """
-    cmd = [
-        sys.executable,
-        "-m",
-        "jupyter",
-        "kernel",
-        f"--KernelManager.connection_file={conn}",
-    ]
+    # Not `jupyter kernel`: it runs the first jupyter-kernel on the PATH, maybe another Python's
+    cmd = [sys.executable, "-m", "ipykernel_launcher", "-f", str(conn)]
     popen_kwargs: dict = {
         "stdin": subprocess.DEVNULL,
         "stdout": subprocess.DEVNULL,
         "stderr": subprocess.DEVNULL,
         "close_fds": True,
+        "cwd": conn.parent,
     }
     if sys.platform == "win32":
         DETACHED_PROCESS = 0x00000008
@@ -132,7 +134,7 @@ def start_kernel(conn: Path) -> None:
     else:
         raise RuntimeError(
             f"Kernel connection file not written to {conn} within {STARTUP_TIMEOUT}s. "
-            "Is `jupyter_client` installed in the active Python environment?"
+            "Is `ipykernel` installed in the active Python environment?"
         )
 
     # Phase 2: wait for the kernel itself to answer.
@@ -157,20 +159,17 @@ def stop_kernel(conn: Path) -> None:
     kc.load_connection_file(str(conn))
     kc.start_channels()
     try:
+        # Without the interrupt, a busy kernel would only stop at the end of its cell.
+        kc.control_channel.send(kc.session.msg("interrupt_request", content={}))
         kc.shutdown(restart=False)
+        # The kernel deletes its connection file when it exits. Wait for that, or it
+        # could delete the file of the next kernel, which has the same name.
+        deadline = time.time() + STARTUP_TIMEOUT
+        while conn.exists() and time.time() < deadline:
+            time.sleep(0.1)
     finally:
         kc.stop_channels()
-
-    # The kernel deletes its own connection file on shutdown on most platforms,
-    # but don't rely on it — clean up defensively.
-    for _ in range(10):
-        if not conn.exists():
-            break
-        try:
-            conn.unlink()
-            break
-        except (OSError, PermissionError):
-            time.sleep(0.1)
+    conn.unlink(missing_ok=True)
 
 
 def exec_code(conn: Path, code: str) -> int:
@@ -181,7 +180,11 @@ def exec_code(conn: Path, code: str) -> int:
 
     exit_code = 0
     try:
-        kc.wait_for_ready(timeout=10)
+        try:
+            kc.wait_for_ready(timeout=10)
+        except RuntimeError:
+            print("[kexec] still busy with an earlier cell: try again later, or --stop", file=sys.stderr)
+            return 2
         msg_id = kc.execute(code)
 
         # Drain iopub messages belonging to our execute request until the
@@ -189,12 +192,12 @@ def exec_code(conn: Path, code: str) -> int:
         # concurrent clients) are ignored via the parent_header check.
         while True:
             try:
-                msg = kc.get_iopub_msg(timeout=EXEC_TIMEOUT)
-            except Exception as e:
-                print(
-                    f"[kexec] timeout after {EXEC_TIMEOUT}s waiting for kernel output: {e}",
-                    file=sys.stderr,
-                )
+                msg = kc.get_iopub_msg(timeout=SILENCE_TIMEOUT)
+            except Empty:
+                # A long cell can be silent. Ask twice, because one heartbeat can come late.
+                if kc.is_alive() or kernel_alive(conn):
+                    continue
+                print("[kexec] the kernel died during this cell: all variables are gone", file=sys.stderr)
                 return 2
 
             if msg["parent_header"].get("msg_id") != msg_id:

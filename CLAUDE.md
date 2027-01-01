@@ -89,15 +89,15 @@ Prefer simplicity.
 
 ## Tool calling instructions
 - Prefer your core tools for working with files (Read, Write, Edit, Glob, Grep, ...) over bash to avoid unnecessary tool call user approvals. Tell this to your Explore subagents too.
-- Prefer reading library source files directly from site packages location over using Python introspection. Site packages may be in .venv, or /usr/local/lib/python3.12/site-packages if inside a Dev Container.
+- Prefer reading library source files directly from site packages location over using Python introspection. Site packages may be in .venv.
 
 ## Writing *_solution.py files
 
 Solution files are the **single source of truth**. The build system (`./build-instructions.sh`) parses each `*_solution.py` and produces:
 
 - **`*_instructions.md`** — Markdown document for participants. Top-level triple-quoted strings become prose; all other code becomes fenced Python blocks. Solution code is replaced with scaffolds.
-- **`*_test.py`** — extracted `test_*` functions with necessary imports, ready to run with pytest.
-- **`*_reference.py`** (with `./build-instructions.sh --reference` flag) — Python file containing only the solution blocks, for instructor use.
+- **`*_test.py`** — the `test_*` functions, the top-level imports and the `if "TEST_FIXTURE":` blocks. Participants import the tests and pass in their own functions.
+- **`*_reference.py`** (with `./build-instructions.sh --reference` flag) — the whole section with every solution filled in, for instructor use.
 
 Everything a content creator writes goes in the `*_solution.py` file. 
 
@@ -119,7 +119,7 @@ Adjacent code statements are merged into one code block. A new triple-quoted str
 
 Participants paste each code block into their answer file and run it cell by cell in VS Code, so the `# %%` lines in the *generated instructions* decide what one cell is. A pasted block without a leading `# %%` merges into the previous cell.
 
-The build keeps a `# %%` line only when it sits directly above an ordinary code statement:
+The build keeps a `# %%` line, like any other comment, only when it sits directly above an ordinary code statement:
 
 | `# %%` placed directly above… | In the instructions |
 |---|---|
@@ -130,7 +130,7 @@ The build keeps a `# %%` line only when it sits directly above an ordinary code 
 
 So follow these rules:
 
-- **Start every code block with a marker.** Put `# %%` on the line directly after the closing `"""` of each prose string that is followed by code. A `# %%` above the prose string is fine for navigating the solution file, but it does not reach the instructions.
+- **Start every code block with a marker.** Put `# %%` on the line directly after the closing `"""` of each prose string that is followed by code. A `# %%` above the prose string is fine for navigating the solution file, but it does not reach the instructions. If the code starts with `if "TEST_FIXTURE":` or a top-level `if "SOLUTION":`, put the `# %%` inside the block instead, as the first line that participants get (in the `else` body if there is one, otherwise in the fixture's `if` body).
 - **Make each cell one step.** Inside a longer block, add `# %%` so that a participant can re-run one step without repeating another:
   - the function participants implement, together with its test call;
   - a slow run (model calls, Docker, training), in its own cell after the tests;
@@ -163,15 +163,18 @@ def solve(data):
 
 - `if "SKIP":` — removed from **both** instructions and reference. Use for author-only debugging/testing code.
 - `if "REFERENCE_ONLY":` — removed from instructions but **kept** in the reference. Use for code participants shouldn't see but the reference implementation needs.
-- `if "TEST_FIXTURE":` — shared setup (sample data, API clients, constants) that belongs in all three outputs. The `if` body is **unwrapped to top level** in instructions, reference, and test files. If an `else:` branch is provided, the `else` body is shown in instructions (e.g. with a placeholder key) while the `if` body is used in the reference and test files (e.g. with the real value).
+- `if "TEST_FIXTURE":` — shared setup (sample data, API clients, constants) that belongs in all three outputs. The `if` body is **unwrapped to top level** in instructions, reference, and test files. If an `else:` branch is provided, the `else` body is shown in instructions (e.g. with a placeholder key) while the `if` body is used in the reference and test files (e.g. with the real value). Participants run this code twice: in their own cell, and again when they import the tests. Keep it cheap (a model in it is loaded twice), and don't compare its objects with `is`.
 
 ### Test functions
 
-Define `test_*` functions at the top level. The build system automatically extracts them into `*_test.py` with the necessary imports. They never appear in the instructions.
+Define `test_*` functions at the top level. The build system moves them into `*_test.py`, which otherwise gets only the top-level imports and the `if "TEST_FIXTURE":` blocks. So take the participant's function as a parameter, and define every constant or helper that a test uses inside the test, or in a `TEST_FIXTURE` block if participants may see it. Otherwise participants get a `NameError`, even though your solution file runs. Tests never appear in the instructions.
 
 ```python
-def test_solve():
-    assert solve([1, 2, 3]) == [2, 4, 6]
+def test_solve(solution):
+    assert solution([1, 2, 3]) == [2, 4, 6]
+
+
+test_solve(solve)
 ```
 
 ### Markdown features inside triple-quoted strings
@@ -402,7 +405,8 @@ Before submitting a solution file, verify:
 
 **Build**
 - [ ] `./build-instructions.sh <file>` runs without errors
-- [ ] The `*_solution.py` file is executalbe without errors
+- [ ] The `*_solution.py` file is executable without errors
+- [ ] `python aisb_utils/test_solutions.py --day D` passes: it runs your solutions against the tests in `*_test.py`, as participants do
 - [ ] No unintended `<!-- FIXME -->` comments remain (they trigger build warnings)
 - [ ] Generated `*_instructions.md` renders correctly (check in a Markdown previewer)
 

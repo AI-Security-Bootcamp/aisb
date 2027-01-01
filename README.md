@@ -70,7 +70,7 @@ The README background is part of the section: review it before beginning the exe
 
 For each section containing code, create a `day#_answers.py` file in that section's folder. Prose-only sections specify a Markdown answer file instead.
 
-The instructions will contain code snippets you need to complete. Add a new `# %%` line to your answers and paste the code snippet under that line. If you went through the setup instructions correctly (with VS Code), you should see "Run Cell" option above the `# %%` which will execute the code in a [Python Interactive Window](https://code.visualstudio.com/docs/python/jupyter-support-py#_jupyter-code-cells). The code snippets contain tests that should initially fail. Complete the TODOs in the code and run the cell until all the tests pass. 
+The instructions will contain code snippets you need to complete. Paste each one into your answers together with its `# %%` line. If a snippet has none, add one above it. If you went through the setup instructions correctly (with VS Code), you should see "Run Cell" option above the `# %%` which will execute the code in a [Python Interactive Window](https://code.visualstudio.com/docs/python/jupyter-support-py#_jupyter-code-cells). The code snippets contain tests that should initially fail. Complete the TODOs in the code and run the cell until all the tests pass. 
 
 Each section folder also contains a `*_solution.py` file (for example `section1_solution.py`) with the reference solution. Try each exercise yourself first and use the hints in the instructions. If you are spending more time than recommended, we recommend peeking at the solutions and skipping sections of the exercises.
 
@@ -93,7 +93,10 @@ git config pull.rebase true
 git config --type bool push.autoSetupRemote true
 git config user.name "YOUR NAME"
 git config user.email "YOUR GITHUB NOREPLY EMAIL"
+git remote set-branches origin "*"
 ```
+
+The last line makes Git fetch every branch: the clone on the RunPod machines only knows `main`.
 
 The repository is public, and so is the email in your commits. Use the noreply address GitHub gives you: turn on
 **Keep my email addresses private** in your [email settings](https://github.com/settings/emails) and copy the address shown there.
@@ -113,7 +116,7 @@ As you work, commit changes to your branch and push them to the repo. To make an
 ```bash
 git add :/
 git commit -m '<your commit message>'
-git push
+git push -u origin HEAD
 ```
 
 If you want to switch what computer you work on with your partner, they can check out the latest version of the branch with:
@@ -131,25 +134,32 @@ Fork and clone the **whole repository** onto the machine where you will run Pyth
 Push answers to your fork. Follow each section's README and the
 [exercise workflow](#completing-exercises), using the hints and reference solutions
 when needed. For API exercises, copy `.env.example` to `.env` in the repository
-root and add your own OpenRouter key; API costs depend on model and usage.
+root and add your own OpenRouter key. API costs depend on model and usage: a few cents
+for Day 1, and a few dollars each for Day 2 and 6.2 (December 2026).
+
+Some handouts describe the bootcamp's own machines: the RunPod machine, the Day 2 VM
+and the shared GPU server of Day 6. Skip the steps that connect to them or copy files
+from them. Use your clone and the environment from the table below instead.
 
 | Sections | Environment | Dependencies or setup |
 | --- | --- | --- |
-| Day 0 and Day 1 | CPU; Day 1 uses OpenRouter | [Day 1 requirements](1.1-llm-internals/requirements.txt), plus `requests` and `cryptography` for the Day 0 check |
+| Day 0 and Day 1 | CPU; Day 1 uses OpenRouter | [Day 1 requirements](1.1-llm-internals/requirements.txt), plus `requests` for Day 0 |
 | Day 2 | Linux with Docker and OpenRouter; no GPU needed | A separate `.venv-day2` with the [Day 2 requirements](requirements-control-arena.txt) |
-| Day 3 | CUDA GPU; the 3.3 setup uses 24 GB VRAM | [Pinned Day 3 requirements](3.1-tokenization/requirements.txt); [pod setup and repair](3.1-tokenization/setup/README.md) |
-| Days 4–5 | CUDA GPU; memory needs vary by section, and optional 4.4 recommends an A100 | [Main requirements](requirements.txt); see [4.4](4.4-safety-finetuning/README.md) for its separate environment |
+| Day 3 | CUDA GPU; 3.3 needs the most VRAM, about 9 GB | [Pinned Day 3 requirements](3.1-tokenization/requirements.txt); [pod setup and repair](3.1-tokenization/setup/README.md), only for a clone in `/workspace/aisb` |
+| Days 4–5 | CUDA GPU; 4.3 needs the most VRAM, about 22 GB, then 5.4 with about 13 GB; optional 4.4 recommends an A100 | [Main requirements](requirements.txt); see [4.4](4.4-safety-finetuning/README.md) for its separate environment |
 | Day 6 | Laptop for saved 6.1 traces; API access for 6.2 | [Saved traces](6.1-side-channel-monitoring/README.md#pre-captured-data) and [6.2 requirements](6.2-swarm-analysis/requirements.txt) |
 | 7.1 and 7.3 | Laptop; 7.3 is a CPU simulator | 7.1 is prose-only; 7.3 needs Python and `termcolor` |
 | 7.2 | Disposable Linux host with an NVIDIA GPU and the tested vulnerable stack | [Lab host setup](7.2-nvidia-container-toolkit/section2_instructions.md#host-setup-for-self-testing) |
 
-Use Python 3.11 and a separate virtual environment for each dependency set.
+Use Python 3.11 (3.11.5 or newer) and a separate virtual environment for each dependency set.
+If your system has no such version, [`uv python install 3.11`](https://docs.astral.sh/uv/guides/install-python/)
+downloads one.
 For example, from the repository root on Linux/macOS, prepare Day 0 and Day 1 with:
 
 ```bash
 python3.11 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r 1.1-llm-internals/requirements.txt requests cryptography
+python -m pip install -r 1.1-llm-internals/requirements.txt requests
 ```
 
 ## License
