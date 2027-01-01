@@ -68,6 +68,34 @@ The code runs in the Python environment set up for the machine (`python` in
 the active one; `--python <interpreter>` overrides them all. The same file can fix the port, for
 example `port = 8771`; without it, pairs sharing a machine each get a port of their own.
 
+### On the Day 2 VM
+
+Sections 2.2 and 2.3 run on a separate VM, where Workspace is installed too.
+
+1. Add the VM to your SSH config file, `~/.ssh/config`, with the IP address from the instructors and your usual SSH
+   key. It is your Day 0 entry with a new name and IP address, and without the `Port` line:
+
+   ```
+   Host aisb-day2
+       HostName {ip}
+       User root
+       IdentityFile {private-key-path}
+       IdentitiesOnly yes
+       PasswordAuthentication no
+       StrictHostKeyChecking accept-new
+   ```
+
+2. Connect with `ssh aisb-day2` and start Workspace from the repository, which is in `~/aisb` there:
+
+   ```bash
+   cd ~/aisb
+   aisb-workspace
+   ```
+
+3. On your laptop, forward the port it prints, as above, with `aisb-day2` as `<host>`. Then open the address.
+
+The lab starts with setting up Git on the VM.
+
 ## Your answers
 
 The first time you open a lab, such as `section2_workspace.py`, Workspace makes a copy next to it,
@@ -132,10 +160,11 @@ own computer, as Chrome, Edge and Firefox do.
   command again to find it later, and `aisb-workspace stop <name>` to stop it. The top bar shows
   which Workspace a page belongs to. Files the lab writes next to itself, such as Day 2's `prompts/`
   and `logs/`, are shared with the original.
-- **Editing the file elsewhere.** You can change the lab file in VS Code, with an agent, or with git
-  while Workspace has it open. Workspace takes the change in, marks every changed cell ("Changed
-  outside Workspace", with Revert), and says what changed, with Undo. While the file is not a valid
-  lab, Workspace keeps what is on screen and saves again once it is.
+- **Editing your answers elsewhere.** You can change your answers file (`*_answers.py`) in VS Code, with an
+  agent, or with git while Workspace has it open. Workspace takes the change in, marks every changed cell
+  ("Changed outside Workspace", with Revert), and says what changed, with Undo. While the file cannot be read
+  as a lab, Workspace keeps what is on screen and saves again once it can. Leave the handed-out
+  `*_workspace.py` as it is.
 
 ## Without Workspace
 
