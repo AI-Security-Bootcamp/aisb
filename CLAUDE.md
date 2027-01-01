@@ -474,6 +474,16 @@ Common patterns:
 - **Reference solutions**: `<summary>Solution</summary>` or `<summary>Reference solution</summary>` — for prose exercises
 - **Answers to questions**: `<summary>Answer</summary>` — for inline discussion questions
 
+## Diagrams and visualisations
+
+Use them wherever they explain something better than text: how the parts of a system connect, what an attack does step by step, how results change with a parameter. Be ambitious where it helps people understand:
+
+- **In the text:** an image in `resources/`, preferably an SVG. Workspace does not draw Mermaid diagrams.
+- **In a cell's output:** a plot, or something to interact with, such as HTML with JavaScript or ipywidgets.
+- **On a page of its own,** with a running backend if needed, such as a viewer for the data participants produced. Give the command that starts its server; it should listen on `127.0.0.1` only. Workspace forwards the port and offers to open the page (see "Terminal" in [WORKSPACE.md](WORKSPACE.md)); in the instructions, say how to reach it from VS Code. See `inspect view` in 2.2 and the viewer in 6.1.
+
+Keep the code for it in a file of its own when participants don't need to read it.
+
 ## Test function conventions
 
 - Import `from aisb_utils import report` and decorate test functions with `@report` so results are visible to participants
