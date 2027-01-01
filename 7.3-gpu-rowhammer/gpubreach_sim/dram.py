@@ -7,16 +7,17 @@ ACTIVATE command into the bank's row buffer.
 RowHammer (and GPUHammer, its GDDR6 variant) exploits charge leakage across
 adjacent rows: repeatedly ACTIVATEing two neighbouring rows faster than the
 device can refresh the row between them causes charge to bleed out of the
-victim row, flipping bits from 1 → 0 (and rarely 0 → 1).
+victim row and flips bits (on the RTX A6000 mostly 0 → 1).
 
-In the real hardware:
-  * GDDR6 refresh interval tREFW ≈ 32ms for the full array (we round up to
-    64ms to match DDR4/DDR5 numbers students often memorise).
-  * Per-ACTIVATE-PRECHARGE timing is ~60–70ns (tRC).
-  * Flips begin near ~150k activations per aggressor when double-sided, on
-    consumer parts with no TRR. See the GPUHammer paper by Jattke et al.
+The lab's numbers are its own, not those of GDDR6:
+  * Refresh window tREFW: 64ms, as in DDR3 and DDR4. GDDR6 has at most 32ms.
+  * ACTIVATE-PRECHARGE cycle tRC: 65ns. GDDR6 has about 45ns.
+  * Flips begin at 150k activations per aggressor, close to DDR3 (139k). An
+    RTX A6000 needs about 12k (see the GPUHammer paper by Lin et al.), but its
+    memory also refreshes the neighbours of hammered rows (TRR), which we
+    leave out.
 
-We pick values matching these numbers and bake in a deterministic single-bit
+We use these values and bake in a deterministic single-bit
 flip inside the victim row once the activation count crosses the threshold.
 That keeps the lab reproducible in plain Python while preserving the
 qualitative story: hammer enough, fast enough, and you flip a specific bit
@@ -43,8 +44,8 @@ hammered in one round, so a round costs 2 × ACTIVATE_PRECHARGE_NS."""
 
 HAMMER_THRESHOLD_ACTIVATIONS: int = 150_000
 """Minimum aggressor activations per aggressor to induce a flip in the victim
-row when hammering double-sided. Matches the GPUHammer paper's worst-case
-threshold on consumer RTX 3080/3090-class parts."""
+row when hammering double-sided. The lab's own value, close to the 139k
+measured on DDR3 (Kim et al., 2014)."""
 
 REFRESH_WINDOW_MS: int = 64
 """The DRAM refresh window. After this many milliseconds the DRAM controller
@@ -82,10 +83,8 @@ class DRAM:
       geometry of real double-sided attacks.
     * The flipped bit is deterministic — it lives at a configurable
       (byte, bit) position inside the victim row. In reality the flip
-      location depends on the specific DRAM device and data pattern, but
-      templates of known-flipping locations are published for consumer
-      parts, so "pick the PTE offset such that bit 1 flips" is a realistic
-      (if heavily pre-profiled) attacker capability.
+      location depends on the specific DRAM device and data pattern, so the
+      attacker first hammers that very card to find bits that flip.
     """
 
     rows: list[bytearray] = field(default_factory=list)
@@ -123,7 +122,7 @@ class DRAM:
         If ``|aggressor_a - aggressor_b| == 2``, the row between them is the
         victim and gets its activation counter incremented by 1 per
         aggressor (so +2 per round). Once the counter reaches the flip
-        threshold the configured bit is cleared in the victim row.
+        threshold the configured bit is flipped in the victim row.
         """
         if abs(aggressor_a - aggressor_b) == 2:
             victim = (aggressor_a + aggressor_b) // 2

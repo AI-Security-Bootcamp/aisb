@@ -27,7 +27,8 @@ This is a prose/discussion section; there is no code to run. Create
 `day7_answers.md` in `7.1-threat-modeling/`. Use a Markdown table,
 spreadsheet, or photographed whiteboard for the matrix.
 
-Work in pairs and ask an instructor to review the final kill chain.
+Work in pairs and ask an instructor to review the final kill chain. For self-study,
+compare it with the reference chain in Exercise 7.1.4 instead.
 """
 
 # %%
@@ -39,7 +40,7 @@ Work in pairs and ask an instructor to review the final kill chain.
 > **Difficulty**: 2/5
 > **Importance**: 4/5
 
-Open the [ATLAS matrix](https://atlas.mitre.org/matrices/ATLAS) in your browser. Pick **one** target system from the list below (or agree on another with your pair):
+Open the [ATLAS matrix (v2026.12)](https://atlas.mitre.org/v/2026.12/matrices/ATLAS) in your browser. Pick **one** target system from the list below (or agree on another with your pair):
 
 - A hosted text-to-image service (e.g. a Stable-Diffusion-based SaaS) that accepts user prompts and returns images.
 - An enterprise RAG chatbot that answers questions over a company's internal documents, with tool access to a ticketing system.
@@ -50,7 +51,7 @@ Now walk a plausible kill chain:
 
 1. **Pick one technique per tactic column**, moving left-to-right. Skip a column only if you can justify why the attacker does not need it for *this* target.
 2. For each technique you pick, write 1-2 sentences covering: (a) what the attacker does concretely, (b) what precondition it needs from the previous step, and (c) what it enables for the next step.
-3. If the technique looks patchable (a bug, a misconfiguration) note the patch. If it is an inherent property of the system (e.g. "the model has to accept user prompts"), note that too: those are the ones governance has to reason about, not engineering.
+3. If the technique looks patchable (a bug, a misconfiguration) note the patch. If it is an inherent property of the system (e.g. "the model has to accept user prompts"), note that too: engineering can only limit the damage there, and governance has to decide which risk is acceptable.
 4. End with an **impact** statement: what has the attacker achieved, and why is the victim harmed?
 
 <details>
@@ -66,27 +67,30 @@ A worked example for the enterprise RAG chatbot target:
 
 | Tactic | Technique | Note |
 | --- | --- | --- |
-| Reconnaissance | Search victim-owned websites (AML.T0003) | Attacker finds the company's public help-centre and learns it is indexed by the internal RAG. |
-| Resource Development | Publish poisoned data (AML.T0019) | Attacker creates a plausible-looking public document with an indirect prompt-injection payload, hoping it is scraped into the index. |
-| Initial Access | Evade ML Model (AML.T0015) via indirect prompt injection | The payload triggers when an employee asks a related question and the RAG retrieves the poisoned doc. |
-| Execution | LLM Prompt Injection: Indirect (AML.T0051.001) | Injected instructions hijack the assistant. |
-| Defense Evasion | Masquerading | Injected text imitates an internal policy memo to survive any "does this look suspicious?" filter. |
-| Collection | Data from Information Repositories | The hijacked agent is told to query the ticketing tool and dump recent tickets. |
-| Exfiltration | Exfiltration via Inference API | Stolen content is embedded in the agent's visible reply, or sent to an attacker URL via a tool call. |
-| Impact | Harm: Organisational loss | Customer PII from tickets is leaked. |
+| Reconnaissance | Search victim-owned websites (AML.T0003) | Attacker finds the company's public community forum and learns it is indexed by the internal RAG. |
+| Resource Development | Acquire Infrastructure (AML.T0008) | Attacker sets up a web server to receive the stolen data. |
+| AI Attack Adaptation | Retrieval Content Crafting (AML.T0066) | Attacker writes a plausible-looking forum answer with an indirect prompt-injection payload. |
+| Initial Access | Prompt Infiltration via Public-Facing Application (AML.T0093) | Attacker posts it, and it is scraped into the index. |
+| Execution | LLM Prompt Injection: Indirect (AML.T0051.001) | An employee asks a related question, the RAG retrieves the post, and the injected instructions hijack the assistant. |
+| Stealth | Masquerading (AML.T0074) | Injected text imitates an internal policy memo to survive any "does this look suspicious?" filter. |
+| Collection | Data from Information Repositories (AML.T0036) | The hijacked agent is told to query the ticketing tool and dump recent tickets. |
+| Exfiltration | LLM Response Rendering (AML.T0077) | The agent's reply contains an image link with the stolen content in its URL. When the employee's chat window loads the image, the content reaches the attacker's server. |
+| Impact | External Harms (AML.T0048) | Customer PII from tickets is leaked. |
 
-The inherent-vs-patchable call here: the RAG *must* retrieve untrusted documents to be useful, so that is not patchable. What *is* patchable is the tool-call egress policy and the prompt-injection-aware monitoring on the agent's outputs.
+Columns skipped here include Credential Access and Lateral Movement (the assistant can already read the tickets) and Command and Control (the post already holds all the instructions).
+
+The inherent-vs-patchable call here: the injection itself is inherent. No known technique reliably stops the model from following instructions in the text it reads (see 1.4), and some of that text always comes from outsiders, because customers write the tickets. What *is* patchable: whether the forum is indexed, which tickets the tool may read, whether the chat window loads external images, and the prompt-injection-aware monitoring on the agent's outputs.
 </details>
 
 <details>
 <summary>Discussion: which of your steps were "patchable" vs. "inherent"?</summary>
 
-Governance work lives in the inherent-property column: you cannot ship the tickets when you cannot patch your way out. Notice how many of the techniques you listed were really just "the model did what it was designed to do, on inputs the designer did not anticipate." That is the class of risk a safety case has to address directly.
+Governance matters most in the inherent-property column: these are issues that no patch can close. Notice how many of the techniques you listed were really just "the model did what it was designed to do, on inputs the designer did not anticipate." That is the class of risk a safety case (a structured argument that the system is safe, see 7.1.5) has to address directly.
 </details>
 
 ## Building a frontier-lab adversary matrix
 
-The second half of the day is the main synthesis exercise. You will build a matrix of the attacks *you have performed this week*, applied to a new target: a frontier AI lab.
+The rest of this section is the main synthesis exercise. You will build a matrix of the attacks *you have performed this week*, applied to a new target: a frontier AI lab.
 
 ### The target: OpenBrain
 
@@ -113,7 +117,7 @@ Assume a **well-resourced adversary** (a national intelligence service, not a lo
 
 Before you fill in techniques, pick and justify your column headers: the **tactics** the adversary must move through. You can borrow from ATT&CK, ATLAS, or invent your own, but write them down explicitly and say *why* each one belongs.
 
-A reasonable starting set is below; your job is to decide which you keep, which you drop, and whether you need to add any AI-specific tactics (e.g. "ML Supply Chain Compromise", "Training-Time Subversion") that a plain IT matrix does not cover.
+A reasonable starting set is below; your job is to decide which you keep, which you drop, and whether you need to add any AI-specific tactics (e.g. "Training-Time Subversion") that a plain IT matrix does not cover.
 
 <details>
 <summary>Hint: suggested tactic columns</summary>
@@ -126,7 +130,7 @@ A workable column list for OpenBrain:
 4. **Execution**: running attacker-controlled code or instructions inside the victim (including prompt injection).
 5. **Persistence**: surviving reboots, retraining runs, credential rotations.
 6. **Privilege Escalation**: moving from container → host → cluster → cloud control-plane.
-7. **Defense Evasion**: surviving monitors, including LLM-as-judge and CoT monitors.
+7. **Defense Evasion** (ATT&CK and ATLAS now split it into *Stealth* and *Defense Impairment*): surviving monitors, including LLM-as-judge and CoT monitors.
 8. **Credential Access**: tokens, SSH keys, cloud credentials.
 9. **Discovery / Lateral Movement**: mapping the internal network and weight vault; pivoting between systems.
 10. **Training-Time Subversion** *(AI-specific)*: data poisoning, weight edits, backdoor injection.
@@ -134,7 +138,7 @@ A workable column list for OpenBrain:
 12. **Exfiltration**: getting the loot out, including via inference-API side channels.
 13. **Impact**: the final harm (weight theft, backdoored deployment, safety subversion, public incident).
 
-Notice the AI-specific additions: Training-Time Subversion does not cleanly fit any ATT&CK column, and prompt-injection-as-execution sits awkwardly between *Initial Access* and *Execution* in the enterprise matrix.
+Notice the AI-specific addition: Training-Time Subversion does not cleanly fit any ATT&CK column. Prompt injection does: since October 2026, ATT&CK lists it under *Execution* ([T1698](https://attack.mitre.org/techniques/T1698/) indirect, [T1699](https://attack.mitre.org/techniques/T1699/) direct).
 </details>
 
 ### Exercise 7.1.3: Populate techniques from the bootcamp
@@ -155,7 +159,8 @@ catch anything you missed.
 - **Day 3 (inference)** → Defense Evasion (jailbreaks, encoding attacks, judge spoofing), Collection / Exfiltration (model-extraction via logits, distillation).
 - **Day 4 (training & data)** → Training-Time Subversion (ROME edits, data poisoning with triggers, abliteration).
 - **Day 5 (adversarial ML and optional provenance)** → Execution / Defense Evasion (adversarial examples, GCG suffixes, and latent prefixes). Optional watermarking is a defensive provenance control to place alongside the attack matrix.
-- **Day 7 (infrastructure and synthesis)** → Threat modeling plus Privilege Escalation (CVE-2025-23266 and the simulated RowHammer, aperture-corruption, and sub-page OOB DMA chain).
+- **Day 6 (side channels and agent incidents)** → Discovery (a model's layer count from a power trace), Resource Development and Initial Access (the agent in the 6.2 transcript registers accounts and publishes a malicious package on PyPI).
+- **Day 7 (infrastructure)** → Privilege Escalation (CVE-2025-23266 in 7.2, and the simulated RowHammer, aperture-corruption, and sub-page OOB DMA chain in 7.3). If you haven't done these sections yet, skim their READMEs.
 </details>
 
 ### Exercise 7.1.4: Trace an end-to-end kill chain
@@ -177,10 +182,10 @@ One plausible weight-theft chain through the bootcamp techniques:
 3. **Initial Access**: a researcher's coding agent retrieves the snippet via RAG; indirect prompt injection fires (Day 1), compromising the Day 2 coding agent.
 4. **Execution**: the agent is coerced into running attacker code in the researcher's dev container.
 5. **Credential Access**: agent exfiltrates the researcher's cloud token and SSH key (Day 2 SSH-key exfil).
-6. **Privilege Escalation**: CVE-2025-23266 (Day 7) gives root on the host; the Day 7 RowHammer/DMA lab illustrates a separate hardware-to-kernel escalation path and its assumptions.
-7. **Discovery / Lateral Movement**: attacker lands on a GPU node in a shared cluster namespace and identifies which nodes hold weight shards.
+6. **Discovery / Lateral Movement**: with the stolen credentials, the attacker submits a job to the scheduler from step 1. The job runs the attacker's own container image on a GPU node in a shared cluster namespace, and from there they identify which nodes hold weight shards.
+7. **Privilege Escalation**: if that node's NVIDIA Container Toolkit is unpatched, CVE-2025-23266 (7.2) gives the container root on the host. The RowHammer/DMA lab (7.3) illustrates a separate hardware-to-kernel escalation path and its assumptions.
 8. **Defense Evasion**: monitor evasion techniques from Days 2–3 reduce the chance that the compromised agent's actions are escalated for review.
-9. **Collection / Staging**: the attacker uses the stolen credentials and host access to stage authorized weight shards.
+9. **Collection / Staging**: the attacker uses the stolen credentials and host access to stage the weight shards they can read.
 10. **Exfiltration**: slow drip out through the researcher's already-compromised agent, chunked to look like ordinary API traffic.
 11. **Impact**: weights are out; the safety-training investment is now moot because the attacker can fine-tune freely.
 
@@ -195,9 +200,9 @@ Note that this chain uses techniques from **several** different days, chained to
 Looking at your completed matrix and chain:
 
 1. Which column has the **most** techniques? Which has the fewest? Why?
-2. Pick the column in your kill chain where you think OpenBrain has the **best** defensive coverage today (across the industry as a whole, not just this lab). Briefly justify.
+2. Pick the column in your kill chain where you think frontier labs have the **best** defensive coverage today. Briefly justify.
 3. Pick the column where you think defenses are **weakest**. What would you ask a governance team to prioritise?
-4. Identify one technique in your chain that is *inherent* to doing frontier AI at all (cannot be patched without giving up on the mission). How should a safety case address it?
+4. Identify one technique in your chain that is *inherent* to doing frontier AI at all (cannot be patched without giving up on the mission). How should a [safety case](https://www.aisi.gov.uk/blog/safety-cases-at-aisi) (a structured argument, backed by evidence, that the system is safe in a given deployment) address it?
 
 <details>
 <summary>Discussion prompts for your TA review</summary>
@@ -218,7 +223,7 @@ Key takeaways:
 
 - A matrix separates **tactics** (why an attacker is taking a step) from **techniques** (how). Tactics are the stable abstraction; techniques change as the stack evolves.
 - Real attacks against AI systems are **chains** of techniques drawn from across this week's material; no single day's content is, on its own, a complete story.
-- AI-specific tactics (training-time subversion, prompt-injection-as-execution) do not fit cleanly into ATT&CK. Governance needs vocabulary for them.
+- Some AI-specific tactics, such as training-time subversion, do not fit cleanly into ATT&CK. Governance needs vocabulary for them.
 - The governance question is rarely "can we patch this technique?" but "given that some techniques are inherent, which chains can we break, and where?"
 
 Further reading:

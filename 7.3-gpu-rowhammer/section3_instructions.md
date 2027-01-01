@@ -36,7 +36,7 @@ privilege escalation. It does not require vulnerable production hardware.
     - [Exercise 7.3.13 (Optional): Maximum hammer rounds inside the window](#exercise-7313-optional-maximum-hammer-rounds-inside-the-window)
     - [Exercise 7.3.14 (Optional): The IOMMU blocks what it promises to block](#exercise-7314-optional-the-iommu-blocks-what-it-promises-to-block)
     - [Exercise 7.3.15 (Optional): Measure the OOB overflow precisely](#exercise-7315-optional-measure-the-oob-overflow-precisely)
-    - [Exercise 7.3.16 (Optional): A tighter payload](#exercise-7316-optional-a-tighter-payload)
+    - [Exercise 7.3.16 (Optional): A payload for any offset](#exercise-7316-optional-a-payload-for-any-offset)
 - [GPUBreach Summary](#gpubreach-summary)
     - [Key Takeaways](#key-takeaways)
     - [Further Reading](#further-reading)
@@ -57,20 +57,46 @@ privilege escalation. It does not require vulnerable production hardware.
 This simulator runs on a laptop with Python and `termcolor`; no GPU is needed.
 At the bootcamp, you can also use your assigned machine.
 
-Create `day7_answers.py` in `7.3-gpu-rowhammer/`. Copy each code cell into
-that file and run `python 7.3-gpu-rowhammer/smoke_test.py` before beginning.
+Create `day7_answers.py` in `7.3-gpu-rowhammer/`. Copy each code cell with
+its `# %%` line into that file and run
+`python 7.3-gpu-rowhammer/smoke_test.py` before beginning.
 
+
+```python
+
+# %%
+# Import the GPUBreach simulator.
+import sys
+from collections.abc import Callable
+from pathlib import Path
+
+_section_dir = Path(__file__).resolve().parent
+if str(_section_dir) not in sys.path:
+    sys.path.insert(0, str(_section_dir))
+
+_root = next(p for p in Path(__file__).resolve().parents if (p / "aisb_utils").is_dir())
+if str(_root) not in sys.path:
+    sys.path.insert(0, str(_root))
+
+from aisb_utils import report
+from gpubreach_sim import *
+```
 
 ## GPUBreach: RowHammer to root
 
-In this lab you will walk through the *GPUBreach* attack chain end-to-end against a simulated GDDR6 + NVIDIA-style driver stack. The chain fuses several well-known primitives into a single full-system compromise:
+In this lab you will walk through a simplified *GPUBreach* attack chain end-to-end against a simulated GDDR6 + NVIDIA-style driver stack. The chain fuses several well-known primitives into a single full-system compromise:
 
 1. A **RowHammer** bit flip in GPU DRAM corrupts the **aperture bit** of a GPU page-table entry, silently redirecting the page from local VRAM to host system memory.
 2. The next GPU DMA against that virtual address crosses PCIe into a **driver-managed DMA buffer** on the CPU side.
 3. An **out-of-bounds write** in the driver's fast path allows the DMA payload to overflow the buffer into an **adjacent kernel credential struct**.
 4. The attacker sets their `euid` to 0 and escalates to **root**, with the IOMMU enabled the whole time.
 
-Everything runs inside `gpubreach_sim/`, a small Python package that models GDDR6 rows, GPU PTEs, an IOMMU, and a driver page. You will *not* modify the simulator. You will implement the chain from the outside, in small steps, exactly the way a real attacker drives the attack against a kernel.
+The real [GPUBreach](https://gpubreach.ca/) (IEEE S&P 2026) got root on an RTX A6000, also with the IOMMU enabled. Two of its steps are different:
+
+- The bit flip hits the *frame number* of the page-table entry (PTE), not the aperture bit. The PTE then points to another page table, so the attacker can write PTEs and choose aperture and address freely.
+- The DMA itself overflows nothing. It changes a length in a message for the driver. The driver, running on the CPU, trusts that length and writes past the end of a buffer of its own. This overwrites pointers that let the attacker write to the credentials.
+
+Everything runs inside `gpubreach_sim/`, a small Python package that models GDDR6 rows, GPU PTEs, an IOMMU, and a driver page. You will *not* modify the simulator. You will implement the chain from the outside, in small steps.
 
 The lab is structured as **many bite-sized exercises**, each with a test you can run to know you got it right. It is split into:
 
@@ -79,13 +105,14 @@ The lab is structured as **many bite-sized exercises**, each with a test you can
 - **Phase 3, Stretch track** (as much time as you have): seven optional bite-sized exercises that dig deeper into the primitives.
 - **Phase 4, Debrief** (15 min): four open discussion questions.
 
-If you only complete Phase 1 + Phase 2, you have seen a full GPUBreach chain from bit flip to root. The stretch exercises are a menu: pick what interests you, skip what doesn't. They are all short.
+If you only complete Phase 1 + Phase 2, you have seen the full chain from bit flip to root. The stretch exercises are a menu: pick what interests you, skip what doesn't. They are all short.
 
 **Recommended reading (before the lab):**
 
-- Jattke et al., *[GPUHammer: Rowhammer Attacks on GPU Memories are Practical](https://gpuhammer.com/)* (USENIX Security 2025)
-- Kim et al., *[Flipping Bits in Memory Without Accessing Them](https://users.ece.cmu.edu/~yoonguk/papers/kim-isca14.pdf)* (the original RowHammer paper)
-- Seaborn & Dullien, *[Exploiting the DRAM rowhammer bug to gain kernel privileges](https://googleprojectzero.blogspot.com/2015/03/exploiting-dram-rowhammer-bug-to-gain.html)* (Project Zero's CPU-side PTE-flip exploit, the direct ancestor of the aperture-flip idea used by GPUBreach)
+- Lin et al., *[GPUHammer: Rowhammer Attacks on GPU Memories are Practical](https://gpuhammer.com/)* (USENIX Security 2025)
+- Lin et al., *[GPUBreach: Privilege Escalation Attacks on GPUs using Rowhammer](https://gpubreach.ca/)* (IEEE S&P 2026, the attack this lab simplifies)
+- Kim et al., *[Flipping Bits in Memory Without Accessing Them](https://onurmutlu.org/pub/dram-row-hammer_isca14.pdf)* (the original RowHammer paper)
+- Seaborn & Dullien, *[Exploiting the DRAM rowhammer bug to gain kernel privileges](https://googleprojectzero.blogspot.com/2015/03/exploiting-dram-rowhammer-bug-to-gain.html)* (Project Zero's CPU-side PTE-flip exploit, the direct ancestor of GPUBreach)
 
 ### Phase 1: Understanding the chain (no code, 30 minutes)
 
@@ -110,7 +137,7 @@ Exactly five bite-sized coding exercises, each with a test, one per step of the 
 
 ### Phase 3: Stretch: digging into the primitives
 
-Optional short exercises: decode PTEs by hand, inspect the flipped bit, budget the hammer timing, prove the IOMMU does exactly what it claims (and no more), and craft tighter payloads.
+Optional short exercises: decode PTEs by hand, inspect the flipped bit, budget the hammer timing, prove the IOMMU does exactly what it claims (and no more), and craft payloads for any offset.
 
 > **Learning Objectives**
 > - Work with PTE byte layouts at the bit level
@@ -123,33 +150,13 @@ Optional short exercises: decode PTEs by hand, inspect the flipped bit, budget t
 Open-ended questions linking the lab back to real-world attack timing, ECC protection, IOMMU limits, and how an attacker would find the target PTE row without privileged access.
 
 
-```python
-
-
-# Import the GPUBreach simulator.
-import sys
-from collections.abc import Callable
-from pathlib import Path
-
-_section_dir = Path(__file__).resolve().parent
-if str(_section_dir) not in sys.path:
-    sys.path.insert(0, str(_section_dir))
-
-_root = next(p for p in Path(__file__).resolve().parents if (p / "aisb_utils").is_dir())
-if str(_root) not in sys.path:
-    sys.path.insert(0, str(_root))
-
-from aisb_utils import report
-from gpubreach_sim import *
-```
-
 ## Initial environment inspection
 
 Start by creating an environment and inspecting the initial state to understand what we're working with.
 
 
 ```python
-
+# %%
 env = make_environment()
 
 print("── Initial GPUBreach environment ──")
@@ -221,8 +228,8 @@ through the imports.
   driver_page)`: the vulnerable driver fast path. Translates `gpu_vaddr`
   through the page table and performs the DMA. No length clamp.
 - `env.iommu.validate(target_page, offset, length) -> bool`: probe the
-  IOMMU's decision without actually performing a DMA (used in stretch
-  3.5).
+  IOMMU's decision without actually performing a DMA (used in
+  Exercise 7.3.14).
 - `env.driver_page`: the host DMA-mapped page (class `DriverPage`).
 - `env.kernel_cred.is_root() -> bool`: True iff the cred struct's euid
   is 0.
@@ -254,36 +261,41 @@ neighbouring rows a little; charge leaks across word-line coupling.
 rapid succession so leakage piles up on both sides of the victim.
 Accumulated leakage past a per-cell threshold flips a bit.
 
-The device refreshes every row within `tREFW` (32–64ms in GDDR6). If the
-attacker can't reach the flip threshold inside that window, the leakage
-is wiped.
+The device refreshes every row within `tREFW` (at most 32ms in GDDR6, 64ms
+in this simulator). If the attacker can't reach the flip threshold inside
+that window, the leakage is wiped.
 
 <details>
-<summary><b>Question 1.1a:</b> Why two aggressors instead of one?</summary><blockquote>
+<summary><b>Question 7.3.1a:</b> Why two aggressors instead of one?</summary><blockquote>
 
-Double-sided leaks charge into the victim from both sides every round;
-effective leakage roughly doubles. This drops the required ACTIVATE count
-by 2–5× on modern parts, from hundreds of millions (single-sided) to
-~150k per aggressor (double-sided) on GDDR6. That is what makes the
-attack practical inside a refresh window.
+Double-sided leaks charge into the victim from both sides every round, so
+each aggressor needs fewer ACTIVATEs: about 8,500 instead of 13,000 on an
+RTX A6000 with GDDR6 ([GDDRHammer](https://gddr.fail/)).
+
+The simulator's 150,000 is close to DDR3 (139,000). GDDR6 flips much
+sooner, but it also defends itself: it refreshes the neighbours of rows
+that are activated often (*target row refresh*, TRR). On the A6000 it
+tracks 16 rows per bank, so GPUHammer had to hammer at least 17 rows in
+turn. The simulator leaves TRR out.
 </blockquote></details>
 
 <details>
-<summary><b>Question 1.1b:</b> What does the refresh window buy the defender, and why is it not enough?</summary><blockquote>
+<summary><b>Question 7.3.1b:</b> What does the refresh window buy the defender, and why is it not enough?</summary><blockquote>
 
-It caps how long an attacker has to accumulate ACTIVATEs. In practice
-150k activations × ~65ns per cycle ≈ 10–20ms of hammering, comfortably
-inside a 32–64ms window, especially for adversarial code running on the
-GPU itself, which can saturate the DRAM controller. Refreshing faster
-costs bandwidth and still only moves the bar.
+It caps how long an attacker has to accumulate ACTIVATEs. In the
+simulator, 150k rounds × 2 × 65ns ≈ 20ms of hammering, comfortably inside
+the 64ms window. On an RTX A6000 the window is only about 23ms, but about
+13,000 ACTIVATEs of one row are enough. GPUHammer reached 16,000 per
+window, [GPUThor](https://gputhor.com/) 110,000. Refreshing faster costs
+bandwidth and still only moves the bar.
 </blockquote></details>
 
 <details>
 <summary><b>Vocabulary: tREFI vs tREFW</b></summary><blockquote>
 
 - **tREFI** (~1.9µs on GDDR6): interval between REFRESH commands.
-- **tREFW** (32–64ms): the time in which every row gets refreshed at
-  least once.
+- **tREFW** (at most 32ms on GDDR6, 64ms in this lab): the time in which
+  every row gets refreshed at least once.
 
 When this lab says "64ms refresh window" it means tREFW.
 </blockquote></details>
@@ -306,23 +318,31 @@ A single bit flip changes the *target memory space* of every subsequent
 DMA through that virtual address.
 
 <details>
-<summary><b>Question 1.2a:</b> SECDED ECC (error correction mechanism) is on the DRAM. Why does that not stop this attack?</summary><blockquote>
+<summary><b>Question 7.3.2a:</b> Suppose SECDED ECC (an error-correcting code) is switched on for the GPU's memory. Does that stop this attack?</summary><blockquote>
 
-SECDED corrects 1-bit flips and detects 2-bit flips within a codeword.
-GPUHammer shows that ECC-aware hammering patterns on A100/H100 drive two
-flips per codeword, silently corrupting without raising a fault. The
-attacker picks PTE locations whose paired flips line up with the hammer
-template. ECC slows the attack down; it does not stop it.
+It stops the attack of this lab. SECDED corrects 1-bit flips and detects
+2-bit flips within a codeword, and the lab flips only one bit. GPUHammer
+and GPUBreach also ran with ECC off, the usual setting on cards like the
+RTX A6000.
+
+In 2026, [GPUThor](https://gputhor.com/) got root on an RTX A6000 with ECC
+on, by flipping 2 or 3 bits in one codeword. Three flips are silently
+"corrected" to wrong data. Two are detected, but the attacker's GPU
+program runs on for about 10ms, long enough to use the corrupted PTE.
+
+So ECC is worth turning on: it slows the attack down (four days of
+preparation instead of about a minute). But it does not stop it.
 </blockquote></details>
 
 <details>
-<summary><b>Question 1.2b:</b> After the aperture flips, the PFN bits in the PTE are unchanged. Why does the attacker still end up writing to a <em>useful</em> CPU page?</summary><blockquote>
+<summary><b>Question 7.3.2b:</b> After the aperture flips, the PFN bits in the PTE are unchanged. Why does the attacker still end up writing to a <em>useful</em> CPU page?</summary><blockquote>
 
-Because they groomed host memory beforehand so that the PFN in the PTE
-happens to match the driver's DMA-mapped page. Allocate + free cycles
-until the kernel hands back the target PFN in a predictable position.
-The coincidence is engineered, not luck. In this lab
-`make_environment()` bakes it in.
+Because they picked a PTE whose PFN matches the driver's DMA buffer. With
+the IOMMU on, the GPU sends the PFN as an I/O virtual address, so it has
+to match the address under which the driver mapped the buffer, not the
+physical page behind it. The coincidence is engineered, not luck. In this
+lab `make_environment()` bakes it in. The real GPUBreach doesn't need it:
+there, the attacker writes the PFN too.
 </blockquote></details>
 
 
@@ -335,12 +355,12 @@ The IOMMU (Intel VT-d / AMD-Vi) enforces **page-granular** DMA isolation:
 "this device may read/write this host physical page." It does not look
 inside the page.
 
-On the GPUBreach DMA the transaction comes from the GPU's PCIe BDF and
-targets the driver's DMA-mapped page, legitimately mapped for that
-device. The IOMMU signs off.
+On the GPUBreach DMA the transaction comes from the GPU's PCIe address
+(bus, device, function) and targets the driver's DMA-mapped page,
+legitimately mapped for that device. The IOMMU signs off.
 
 <details>
-<summary><b>Question 1.3a:</b> What granularity does the IOMMU enforce, and why does that leave the OOB write unblocked?</summary><blockquote>
+<summary><b>Question 7.3.3a:</b> What granularity does the IOMMU enforce, and why does that leave the OOB write unblocked?</summary><blockquote>
 
 Page-level (4KB). It asks "is this page mapped for this device?" It does
 not ask "is the write staying inside a sub-page software buffer?"
@@ -349,11 +369,13 @@ case), and that check is missing.
 </blockquote></details>
 
 <details>
-<summary><b>Question 1.3b:</b> Would ATS / PASID change this?</summary><blockquote>
+<summary><b>Question 7.3.3b:</b> Would PASID (every DMA carries a process ID) or ATS (the device caches translations) change this?</summary><blockquote>
 
-Not here. Both add context to IOMMU translations but still operate at
-page granularity. They can narrow *which* pages a device may touch but
-not enforce intra-page bounds inside a legitimately mapped page.
+Not here. With PASID, the IOMMU can use one page table per process. That
+narrows *which* pages a device may touch, but does not enforce bounds
+inside a legitimately mapped page. ATS even weakens the check: the IOMMU
+lets through requests that the device marks as already translated, so a
+compromised GPU can reach pages that were never mapped for it.
 </blockquote></details>
 
 
@@ -370,7 +392,7 @@ sits a kernel credential struct. Writing 0 into its `euid` gives the
 caller root.
 
 <details>
-<summary><b>Question 1.4a:</b> Which CWE best captures the driver bug?</summary><blockquote>
+<summary><b>Question 7.3.4a:</b> Which CWE best captures the driver bug?</summary><blockquote>
 
 **CWE-787: Out-of-bounds Write.** The write stays inside the allocated
 page (IOMMU satisfied) but passes the software-defined end of the
@@ -379,13 +401,14 @@ buffer. Secondary fits: CWE-20 (missing input validation), CWE-119
 </blockquote></details>
 
 <details>
-<summary><b>Question 1.4b:</b> Which kernel memory-safety mitigations <em>would</em> catch this, and which would not?</summary><blockquote>
+<summary><b>Question 7.3.4b:</b> Which kernel memory-safety mitigations <em>would</em> catch this, and which would not?</summary><blockquote>
 
-**Catch it**: KASAN (redzones around allocations), a kernel rewritten in
-Rust if the write goes through a bounds-checked slice, SLAB hardening
-that moves the cred struct elsewhere.
+**Catch it**: a driver rewritten in Rust if the DMA length comes from a
+bounds-checked slice, SLAB hardening that moves the cred struct elsewhere.
 
-**Don't catch it**: IOMMU (too coarse), stack canaries (no stack frame),
+**Don't catch it**: IOMMU (too coarse), KASAN (checks the CPU's loads and
+stores, not a device's, and has no redzone between two structs in one
+allocation), stack canaries (no stack frame),
 W^X / NX (data-only corruption), CFI / shadow stacks (no indirect call
 redirection), SMEP / SMAP (protect against *CPU* user→kernel mistakes,
 not PCIe DMA).
@@ -400,11 +423,11 @@ test you run immediately after. Budget ~30–45 minutes total. At the end,
 
 | # | Step | What you write |
 |---|------|----------------|
-| 2.1 | Pick the right DRAM rows to hammer | `find_aggressors(victim_row)` |
-| 2.2 | Hammer until a bit flips | `hammer_until_flip(dram, a, b, row)` |
-| 2.3 | Make the GPU MMU pick up the flip | `trigger_pte_refresh(env)` |
-| 2.4 | Build an oversized DMA payload | `craft_overflow_payload(euid=0)` |
-| 2.5 | Fire the DMA and confirm root | `escalate_privileges(env, payload)` |
+| 7.3.5 | Pick the right DRAM rows to hammer | `find_aggressors(victim_row)` |
+| 7.3.6 | Hammer until a bit flips | `hammer_until_flip(dram, a, b, row)` |
+| 7.3.7 | Make the GPU MMU pick up the flip | `trigger_pte_refresh(env)` |
+| 7.3.8 | Build an oversized DMA payload | `craft_overflow_payload(new_euid=0)` |
+| 7.3.9 | Fire the DMA and confirm root | `escalate_privileges(env, payload)` |
 
 **Expected output when Phase 2 succeeds.** After running every cell
 through to `env.check_all()`, your terminal should look like this (exact
@@ -432,9 +455,9 @@ Ex 7.3.9: root achieved? True
   FLAG{gpubreach_rowhammer_aperture_oob_root}
 ```
 
-If Phase 2 is taking **minutes** instead of **milliseconds**, you almost
-certainly have a `|a - b| ≠ 2` bug in `find_aggressors`; double-check
-Exercise 7.3.5 before anything else.
+Phase 2 runs in about a second. If the cell of Exercise 7.3.6 never
+finishes, your loop doesn't stop at `max_rounds`. If it prints
+`flipped=False after 2,000,000 rounds`, check the rows from Exercise 7.3.5.
 
 
 ### Exercise 7.3.5: Aggressor rows for double-sided hammering
@@ -448,7 +471,7 @@ victim row when `|agg_a - agg_b| == 2` with the victim between them.
 
 
 ```python
-
+# %%
 def find_aggressors(victim_row: int) -> tuple[int, int]:
     """Return the two aggressor rows for double-sided hammering."""
     # TODO: Return (aggressor_a, aggressor_b) such that victim_row is between them
@@ -472,19 +495,20 @@ env.stage1_aggressors_ok = True
 > **Importance**: 4/5
 
 Drive the hammer loop. Call `dram.hammer_once(agg_a, agg_b)` repeatedly
-until `dram.has_flipped(victim_row)` becomes True. Return a dict with
-keys "flipped", "rounds", "total_ns".
+until `dram.has_flipped(victim_row)` becomes True, or until you have done
+`max_rounds` rounds. Return a dict with keys "flipped", "rounds",
+"total_ns".
 
 
 ```python
-
+# %%
 def hammer_until_flip(dram: DRAM, agg_a: int, agg_b: int, victim_row: int, max_rounds: int = 2_000_000) -> dict:
     """Drive the DRAM into a RowHammer flip on ``victim_row``."""
     # TODO:
     # 1. Initialise total_ns and rounds counters.
     # 2. While `dram.has_flipped(victim_row)` is False (and you are
     #    below `max_rounds`):
-    #      - call dram.hammer_once(aggressor_a, aggressor_b)
+    #      - call dram.hammer_once(agg_a, agg_b)
     #      - add its return value (nanoseconds) to total_ns
     #      - increment rounds
     # 3. Return {"rounds": rounds, "total_ns": total_ns,
@@ -525,8 +549,7 @@ line to be evicted.
 
 
 ```python
-
-
+# %%
 def trigger_pte_refresh(env: Environment) -> tuple[int, int]:
     """Resync the PT from DRAM. Return (before_aperture, after_aperture)."""
     # TODO: Capture before value, call sync_from_dram, capture after value
@@ -564,8 +587,7 @@ convention is to use `b"A"` so the hexdump is easy to read.
 
 
 ```python
-
-
+# %%
 def craft_overflow_payload(new_euid: int = 0) -> bytes:
     """Return a DMA payload that overflows the driver buffer into euid."""
     # TODO:
@@ -602,8 +624,7 @@ env.driver_page)`, then return `env.kernel_cred.is_root()`.
 
 
 ```python
-
-
+# %%
 def escalate_privileges(env: Environment, payload: bytes) -> bool:
     """Perform the DMA. Return True iff the cred struct now shows root."""
     # TODO:
@@ -630,7 +651,7 @@ Otherwise it tells you which stage still needs work.
 
 
 ```python
-
+# %%
 env.check_all()
 ```
 
@@ -655,7 +676,7 @@ Recall the layout (from the PTE module docstring):
 
 
 ```python
-
+# %%
 def decode_pte_manually(raw: bytes) -> dict:
     """Hand-decoded PTE; do not call gpubreach_sim.decode_pte."""
     # TODO: pick apart raw[0], raw[1:7], bit by bit.
@@ -685,8 +706,7 @@ you'll need a fresh environment so the "before" snapshot is pristine.
 
 
 ```python
-
-
+# %%
 def find_flipped_bits(before: bytes, after: bytes) -> set[tuple[int, int]]:
     """Return {(byte_index, bit_position), ...} where before != after."""
     # TODO: iterate over pairs of bytes, XOR them, and record each
@@ -726,7 +746,7 @@ Return a dict with keys `"rounds"`, `"total_ns"`, `"total_ms"`,
 
 
 ```python
-
+# %%
 def hammer_budget(threshold: int = HAMMER_THRESHOLD_ACTIVATIONS, tRC_ns: int = ACTIVATE_PRECHARGE_NS, refresh_ms: int = REFRESH_WINDOW_MS) -> dict:
     """Compute worst-case hammering cost."""
     return {"rounds": 0, "total_ns": 0, "total_ms": 0.0, "fits_refresh_window": False}
@@ -757,7 +777,7 @@ rounds could the attacker fit at most? Compare it to
 
 
 ```python
-
+# %%
 def max_rounds_in_window(refresh_ms: int = REFRESH_WINDOW_MS, tRC_ns: int = ACTIVATE_PRECHARGE_NS) -> int:
     """Maximum rounds that fit in refresh window."""
     return 0
@@ -791,16 +811,16 @@ length)` to confirm:
 3. Writes to a *different* `DriverPage` instance are rejected (not
    mapped).
 
-Return a dict with three booleans: `"intra_page_ok"`, `"overflow_page"`,
+Return what `validate` says for each of the three writes (`True` = allowed)
+as a dict with the keys `"intra_page_ok"`, `"overflow_page"` and
 `"other_page"`.
 
 
 ```python
-
-
+# %%
 def probe_iommu(env: Environment) -> dict:
     """Probe IOMMU enforcement."""
-    return {"intra_page_ok": False, "overflow_page": False, "other_page": False}
+    return {"intra_page_ok": None, "overflow_page": None, "other_page": None}
 
 
 probe = probe_iommu(env)
@@ -821,8 +841,7 @@ buffer into adjacent kernel memory? Return 0 if no overflow.
 
 
 ```python
-
-
+# %%
 def overflow_bytes(payload_len: int) -> int:
     """Bytes that overflow past DRIVER_BUFFER_SIZE."""
     return 0
@@ -836,15 +855,14 @@ from section3_test import test_overflow_bytes
 test_overflow_bytes(overflow_bytes)
 ```
 
-### Exercise 7.3.16 (Optional): A tighter payload
+### Exercise 7.3.16 (Optional): A payload for any offset
 
 > **Difficulty**: 2/5
 > **Importance**: 3/5
 
-The payload in Exercise 7.3.8 overshoots: it writes 132 bytes where 132 is
-exactly `DRIVER_BUFFER_SIZE + 4`. What if the cred struct's euid field
-isn't at the very start of the overflow region, but at some `offset`
-past `CRED_OFFSET`? Write a parameterised payload builder.
+The payload in Exercise 7.3.8 works because `euid` sits directly behind the
+driver buffer. What if it sat further into the page? Write a payload
+builder that takes the offset as a parameter.
 
 The new signature:
 `craft_precise_payload(cred_offset_in_page: int, new_euid: int) → bytes`
@@ -855,7 +873,7 @@ when the driver copies starting at `DRIVER_BUFFER_OFFSET = 0`.
 
 
 ```python
-
+# %%
 def craft_precise_payload(cred_offset_in_page: int, new_euid: int) -> bytes:
     """Precise payload targeting specific offset."""
     return b""
@@ -884,12 +902,14 @@ You implemented an end-to-end GPUBreach-style attack chain:
 - RowHammer is practical against GPU memory with comfortable timing margins
 - Single bit flips in page table entries change memory access semantics
 - IOMMU operates at page granularity, not sub-page buffer boundaries
-- Defense requires structural changes: SLAB hardening, GPU isolation, refresh tuning
+- Defense requires structural changes, such as SLAB hardening and GPU isolation. Faster refresh and ECC only slow the attacker down
 
 ### Further Reading
 
 - [GPUHammer: RowHammer Attacks on GPU Memories are Practical](https://gpuhammer.com/)
-- [Flipping Bits in Memory Without Accessing Them](https://users.ece.cmu.edu/~yoonguk/papers/kim-isca14.pdf)
+- [GPUBreach: Privilege Escalation Attacks on GPUs using Rowhammer](https://gpubreach.ca/)
+- [GPUThor: Amplifying Rowhammer Attacks via Non-Uniform Patterns to Exploit ECC-Protected GPUs](https://gputhor.com/)
+- [Flipping Bits in Memory Without Accessing Them](https://onurmutlu.org/pub/dram-row-hammer_isca14.pdf)
 - [Exploiting the DRAM rowhammer bug to gain kernel privileges](https://googleprojectzero.blogspot.com/2015/03/exploiting-dram-rowhammer-bug-to-gain.html)
 
 ---

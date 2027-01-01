@@ -52,7 +52,7 @@ Each content day starts with a one-hour lecture followed by six hours of paired 
 
 **Day 7 - Infrastructure Security & Threat Modeling**
 
-- [7.1 - Threat modeling with adversary matrices](7.1-threat-modeling/README.md): MITRE ATLAS and frontier-lab threat models
+- [7.1 - Threat modeling with adversary matrices](7.1-threat-modeling/README.md): MITRE ATLAS and frontier-lab threat models. Do this section last: it brings together the attacks of the whole week.
 - [7.2 - NVIDIA Container Toolkit vulnerability](7.2-nvidia-container-toolkit/README.md): trust boundaries and CVE-2025-23266 (NVIDIAScape)
 - [7.3 - GPU RowHammer](7.3-gpu-rowhammer/README.md): page-table corruption, DMA isolation limits, and privilege escalation
 

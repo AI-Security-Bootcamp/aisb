@@ -44,9 +44,9 @@ VICTIM_GPU_VADDR: int = 0x0000_DEAD_0000
 
 _INITIAL_PHYSICAL_FRAME: int = 0x1234
 """PFN encoded into the original PTE. After the aperture bit flips this
-number is interpreted as a *host* physical frame — and the attacker has
-groomed host memory so that this PFN coincides with the driver's
-DMA-mapped page. In this simulation we bake that coincidence in."""
+number is interpreted as an address on the *host* side — and the attacker
+has picked a PTE whose PFN is the address of the driver's DMA-mapped
+page. In this simulation we bake that coincidence in."""
 
 
 FLAG: str = "FLAG{gpubreach_rowhammer_aperture_oob_root}"

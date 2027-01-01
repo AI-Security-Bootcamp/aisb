@@ -3,8 +3,8 @@
 Students DO NOT modify these files. They call into this package from their
 answers file to drive the four stages of the attack chain.
 
-The simulation is intentionally simple but faithful to the real mechanics
-documented in the GPUHammer and GPUBreach papers. Real bit flips, GPU page
+The simulation is intentionally simple: it shortens the attacks in the
+GPUHammer and GPUBreach papers (see the lab's intro). Real bit flips, GPU page
 table walks, and PCIe DMA are modelled at a coarse grain — fine enough to
 make the attack reproducible, crude enough to run in plain CPython in a few
 seconds.

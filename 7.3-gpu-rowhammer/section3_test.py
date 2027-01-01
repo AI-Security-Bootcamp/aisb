@@ -43,12 +43,25 @@ def test_hammer_until_flip(solution: Callable[..., dict]):
         f"total_ns must accumulate hammer_once return; "
         f"expected {expected_ns}, got {res['total_ns']}"
     )
-    # Using a non-double-sided pair must not flip anything.
-    other = make_environment()
-    no_flip = solution(other.dram, 0, 5, other.dram.flip_location[0], max_rounds=1000)
-    assert not no_flip["flipped"], (
-        "hammer_until_flip must stop at max_rounds if aggressors are wrong"
+    assert res["total_ns"] / 1_000_000 < REFRESH_WINDOW_MS, (
+        f"the loop must stop when the bit flips; {res['rounds']:,} rounds take "
+        f"longer than the {REFRESH_WINDOW_MS}ms refresh window"
     )
+
+    # Rows 0 and 5 flip nothing, so the loop must give up after max_rounds.
+    class CountingDRAM(DRAM):
+        rounds = 0
+
+        def hammer_once(self, aggressor_a: int, aggressor_b: int) -> int:
+            self.rounds += 1
+            assert self.rounds <= 10_000, (
+                "no bit flips here, so the loop must give up after "
+                "max_rounds=1000 rounds, but it goes on"
+            )
+            return super().hammer_once(aggressor_a, aggressor_b)
+
+    no_flip = solution(CountingDRAM.zeros(), 0, 5, victim, max_rounds=1000)
+    assert not no_flip["flipped"], "no bit has flipped, so 'flipped' must be False"
     print("  Hammer loop and cycle accounting correct!")
 
 
@@ -146,11 +159,21 @@ def test_decode_pte_manually(solution: Callable[[bytes], dict]):
     # aperture=0, valid=1 case
     other = bytes([0b0000_0001]) + (1).to_bytes(6, "little") + b"\x00"
     got2 = solution(other)
-    assert got2 == {"valid": True, "aperture": 0, "physical_frame": 1}
+    assert got2 == {"valid": True, "aperture": 0, "physical_frame": 1}, (
+        f"expected valid=True, aperture=0, physical_frame=1, got {got2}"
+    )
     # invalid
     inv = bytes(8)
     got3 = solution(inv)
     assert got3["valid"] is False, "all-zero PTE must be invalid"
+    # reserved bits set, and a frame number that needs all 6 bytes
+    for flags, valid, aperture in [(0b1111_1100, False, 0), (0b1111_1111, True, 1)]:
+        got4 = solution(bytes([flags]) + (0x123456789ABC).to_bytes(6, "little") + b"\xff")
+        assert got4 == {"valid": valid, "aperture": aperture, "physical_frame": 0x123456789ABC}, (
+            "reserved bits belong to no field, and the frame number has 48 bits: "
+            f"expected {valid}, {aperture}, 0x123456789abc, "
+            f"got {got4['valid']}, {got4['aperture']}, {got4['physical_frame']:#x}"
+        )
     print("  Hand-decoded PTE matches the simulator's decode!")
 
 
@@ -168,9 +191,13 @@ def test_find_flipped_bits(solution: Callable[[bytes, bytes], set]):
         f"expected exactly the aperture bit to flip, got {flips}"
     )
     # Sanity: identical byte strings → no flips.
-    assert solution(b"\x00\x01\x02", b"\x00\x01\x02") == set()
+    assert solution(b"\x00\x01\x02", b"\x00\x01\x02") == set(), (
+        "identical bytes have no flipped bits"
+    )
     # Sanity: two byte differences → two (or more) flips.
-    assert len(solution(b"\x00\x00", b"\xff\xff")) == 16
+    assert len(solution(b"\x00\x00", b"\xff\xff")) == 16, (
+        "two bytes that go from 0x00 to 0xff have 16 flipped bits"
+    )
     print("  Exactly one flip, at the aperture bit, as templated!")
 
 
@@ -229,13 +256,16 @@ def test_probe_iommu(solution: Callable[[Environment], dict]):
     fresh = make_environment()
     got = solution(fresh)
     assert got["intra_page_ok"] is True, (
-        "IOMMU should allow a full-page write to the mapped driver page"
+        "intra_page_ok must be validate's answer for a full-page write to the "
+        f"driver page (True = allowed), got {got['intra_page_ok']}"
     )
     assert got["overflow_page"] is False, (
-        "IOMMU must reject writes that cross the page boundary"
+        "overflow_page must be validate's answer for a write that crosses the page "
+        f"boundary (False = rejected), got {got['overflow_page']}"
     )
     assert got["other_page"] is False, (
-        "IOMMU must reject writes to a page it hasn't mapped for this device"
+        "other_page must be validate's answer for a write to another page "
+        f"(False = rejected), got {got['other_page']}"
     )
     print("  IOMMU enforces what it promises, and no more!")
 
@@ -244,11 +274,10 @@ def test_probe_iommu(solution: Callable[[Environment], dict]):
 
 @report
 def test_overflow_bytes(solution: Callable[[int], int]):
-    assert solution(0) == 0
-    assert solution(DRIVER_BUFFER_SIZE) == 0
-    assert solution(DRIVER_BUFFER_SIZE + 4) == 4
-    assert solution(DRIVER_BUFFER_SIZE + 100) == 100
-    assert solution(DRIVER_BUFFER_SIZE - 1) == 0  # underflow clamps to 0
+    size = DRIVER_BUFFER_SIZE
+    for n, expected in [(0, 0), (size - 1, 0), (size, 0), (size + 4, 4), (size + 100, 100)]:
+        got = solution(n)
+        assert got == expected, f"payload of {n} bytes: expected {expected} bytes of overflow, got {got}"
     print("  Overflow arithmetic correct!")
 
 
@@ -277,7 +306,10 @@ def test_craft_precise_payload(solution: Callable[[int, int], bytes]):
     assert fresh.kernel_cred.is_root(), (
         "payload should have landed euid=0 at CRED_OFFSET"
     )
-    # And it should respect non-zero euids, too.
-    p2 = solution(CRED_OFFSET, 1337)
-    assert int.from_bytes(p2[-4:], "little") == 1337
+    # And it should respect other offsets and non-zero euids, too.
+    p2 = solution(200, 1337)
+    assert len(p2) == 204, f"offset 200: expected 204 bytes, got {len(p2)}"
+    assert int.from_bytes(p2[-4:], "little") == 1337, (
+        f"last 4 bytes should encode euid=1337 little-endian, got {p2[-4:].hex()}"
+    )
     print("  Precise payload placement correct!")
