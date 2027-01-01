@@ -444,6 +444,12 @@ their SSH connection (VS Code forwards the port by itself), so the network rules
 stay as they are. The assistant bills the VM's OpenRouter key and has no spending
 limit of its own; cap it on the key.
 
+Once started (`aisb-workspace`), Workspace runs in the background and keeps its port,
+so a participant's dropped connection does not stop their lab's Python, and pairs
+sharing one account each get a port of their own. Nothing in the setup scripts changes
+for this; `aisb-workspace list` and `aisb-workspace stop` on the machine show and stop
+a checkout's Workspaces.
+
 ### When a VM fails or breaks
 
 ```bash
